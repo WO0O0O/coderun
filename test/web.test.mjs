@@ -81,11 +81,11 @@ test('router: a second go during a transition skips, and a click inside 300 ms a
   assert.ok(!(await r.go('dash', { fromClick: true })).ignored);
 });
 
-test('placeholder pool: 37 valid records, day -6 to 30, unique ids, flagged as placeholders, both kinds present', () => {
+test('pool: 37 valid records, day -6 to 30, unique ids, two real cases (days 0 and 1), the other 35 flagged as placeholders, both kinds present', () => {
   assert.equal(puzzles.length, 37);
   assert.ok(puzzles.every(validPuzzle));
   assert.equal(new Set(puzzles.map((p) => p.id)).size, 37);
-  assert.ok(puzzles.every((p) => p.lang === 'sql' && p.placeholder === true));
+  assert.ok(puzzles.every((p) => p.lang === 'sql' && (p.placeholder === true || p.day === 0 || p.day === 1)));
   assert.deepEqual([...new Set(puzzles.map((p) => p.kind))].sort(), ['read', 'write']);
 });
 

@@ -1,10 +1,11 @@
 // Pure game model: day numbers, puzzle choice, result view model, streak. No DOM, no storage, runs in Node and the browser.
 // The scorer is engine/score.mjs itself (the page runs the same file the tests run).
 import { attemptScore } from '../engine/score.mjs';
+import { schemaSql } from '../engine/schema.mjs';
 
 // LAUNCH_DAY: day 0 of the puzzle calendar, as YYYY-MM-DD in the player's local calendar. THE ONLY PLACE the launch date is written.
 // PLACEHOLDER: there is no launch date yet; the game launches when it is finished. Set the real date at the end of the build.
-export const LAUNCH_DAY = '2026-12-01';
+export const LAUNCH_DAY = '2026-11-24';
 export const LAUNCH_DAY_IS_PLACEHOLDER = true;
 const [LY, LM, LD] = LAUNCH_DAY.split('-').map(Number);
 export const LAUNCH = { y: LY, m: LM - 1, d: LD }; // m is a JS month index (0 to 11)
@@ -50,12 +51,21 @@ export function calendarState(n, today, entry) {
 }
 
 // Field-by-field check of a puzzle record before the page uses it. A bad record is dropped, never repaired.
-// For now this checks the common fields only; the per-kind fields (tables, check, reveal) are validated when the engine step adds them.
+// Common fields for every record; a record flagged placeholder stops there. A real record also needs its tables, check and reveal.
+const isStr = (x) => typeof x === 'string' && x.length > 0;
+const isResult = (r) => !!r && Array.isArray(r.columns) && r.columns.length > 0 && Array.isArray(r.rows) && r.rows.every((row) => Array.isArray(row) && row.length === r.columns.length);
 export function validPuzzle(p) {
   try {
-    return !!p && Number.isInteger(p.day) && typeof p.id === 'string' && p.id.length > 0 && typeof p.lang === 'string' && p.lang.length > 0 &&
-      (p.kind === 'write' || p.kind === 'read') && Number.isInteger(p.level) && p.level >= 1 && p.level <= 7 &&
-      typeof p.title === 'string' && typeof p.question === 'string' && p.question.length > 0;
+    const common = !!p && Number.isInteger(p.day) && isStr(p.id) && isStr(p.lang) && (p.kind === 'write' || p.kind === 'read') &&
+      Number.isInteger(p.level) && p.level >= 1 && p.level <= 7 && typeof p.title === 'string' && isStr(p.question);
+    if (!common) return false;
+    if (p.placeholder === true) return true;
+    schemaSql(p.tables); // throws on a bad table, column, type or row
+    if (!p.tables.length || !p.check || !p.reveal || !isStr(p.reveal.idea) || !isStr(p.hint)) return false;
+    if (p.kind === 'write') {
+      return p.check.kind === 'resultset' && isResult(p.check.expected) && isStr(p.reference) && Array.isArray(p.check.needAlias || []);
+    }
+    return isStr(p.query) && p.check.kind === 'answer' && p.check.type === 'number' && typeof p.check.answer === 'number' && Number.isFinite(p.check.answer) && isResult(p.check.result);
   } catch (e) {
     return false;
   }
