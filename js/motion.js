@@ -1,6 +1,6 @@
-// Motion layer (PRD 8.7 to 8.9). OPTIONAL: app.js loads this file with a dynamic import inside try/catch, and the router swaps screens
+// Motion layer. OPTIONAL: app.js loads this file with a dynamic import inside try/catch, and the router swaps screens
 // instantly when it is missing, throws, or the browser has no Element.animate. transform and opacity only; no layout properties.
-// Timings are the values built and measured in the mock (ui-learnings section 4), with about 40 ms headroom under the PRD limits.
+// Timings are the values built and measured in the mock, with about 40 ms headroom under the timing limits.
 export const MOTION = {
   easeOut: 'cubic-bezier(0.22,1,0.36,1)',
   easeBack: 'cubic-bezier(0.34,1.56,0.64,1)',
@@ -12,7 +12,7 @@ export const MOTION = {
   calmOut: 120, calmIn: 160,
   hangGuard: 500, // an animation whose finished promise has not settled this long after its end is abandoned
 };
-// Budgets in ms from the committing input to settled (PRD 8.7 timing rule and exemptions E1 and E2).
+// Budgets in ms from the committing input to settled.
 export const BUDGET = { entrance: 600, cascade: 450, lock: 450, shatter: 800, wipe: 450, zoom: 450, fade: 450 };
 
 export function createMotion(doc = document) {

@@ -1,6 +1,6 @@
-// Scorer (PRD 5.3): total 100 = call points (best 70, others at most 35) + catch points (30). Pure arithmetic only:
+// Scorer: total 100 = call points (best 70, others at most 35) + catch points (30). Pure arithmetic only:
 // no transcendental functions, so this file can run in the browser and give identical results everywhere.
-// Constants are PROPOSED (spec/feel-table.md, D12). callBest, otherCap, catchMax, catchMiss are TUNED-TO-BARS.
+// Constants are PROPOSED. callBest, otherCap, catchMax, catchMiss are TUNED-TO-BARS.
 export const K = {
   pAlt: 0.4, // default prior probability of a real effect (a scenario supplies its own winRate)
   tau: 4, // sd of the real effect when there is one (percent)

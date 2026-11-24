@@ -1,10 +1,9 @@
 // Pure game model: day numbers, puzzle choice, result view model, streak. No DOM, no storage, runs in Node and the browser.
-// The scorer is engine/score.mjs itself (PRD 6.1: the page runs the same file the tests run).
+// The scorer is engine/score.mjs itself (the page runs the same file the tests run).
 import { totalScore } from '../engine/score.mjs';
 
 // LAUNCH_DAY: day 0 of the puzzle calendar, as YYYY-MM-DD in the player's local calendar. THE ONLY PLACE the launch date is written.
-// PLACEHOLDER value: the real launch date is not chosen yet. Set it here, nowhere else (test/launch.test.mjs and test/deploy.test.mjs check this).
-export const LAUNCH_DAY = '2026-11-22';
+export const LAUNCH_DAY = '2026-11-24';
 const [LY, LM, LD] = LAUNCH_DAY.split('-').map(Number);
 export const LAUNCH = { y: LY, m: LM - 1, d: LD }; // m is a JS month index (0 to 11)
 export const BACKLOG_DAYS = 6; // days -6 to -1 are published before launch so a new player has something in the archive (6 days before, 30 after)
@@ -63,7 +62,7 @@ export function calendarState(n, today, entry) {
   return n < 0 ? 'open' : 'missed';
 }
 
-// Field-by-field check of a scenario record before the page uses it (PRD 6). A bad record is dropped, never repaired.
+// Field-by-field check of a scenario record before the page uses it. A bad record is dropped, never repaired.
 // This is the display-side subset of engine/scenario.mjs validateRecord: that one also runs the solver, which stays offline.
 export function validScenario(sc) {
   const num = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -130,7 +129,7 @@ export function buildResult(sc, call, picks) {
   };
 }
 
-// Streak from the stored days (PRD 9): consecutive day numbers played on their own day, not archive plays.
+// Streak from the stored days: consecutive day numbers played on their own day, not archive plays.
 // Current streak counts back from today if today is played, else from yesterday (a streak is alive until midnight).
 export function streakInfo(days, today) {
   const own = (n) => days[n] && !days[n].arch;

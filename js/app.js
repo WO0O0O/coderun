@@ -1,4 +1,4 @@
-// Ship or Wait, guest game. app.js owns state and screens and works on its own; motion.js is an optional enhancement (PRD 8.8).
+// Ship or Wait, guest game. app.js owns state and screens and works on its own; motion.js is an optional enhancement.
 // Guest only: no accounts, no network except the one data file. Progress lives in localStorage with an in-memory fallback.
 import { shareLine } from '../engine/share.mjs';
 import { createRouter, SCREENS } from './router.js';
@@ -16,7 +16,7 @@ async function loadScenarios() {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
-// The first screen must show within the 600 ms first-load budget (E1, PRD 8.7) even if motion.js hangs: boot waits for the motion layer
+// The first screen must show within the 600 ms first-load budget even if motion.js hangs: boot waits for the motion layer
 // only until this deadline (counted from boot start), then goes on without it and attaches it later (from the next screen on).
 const MOTION_WAIT_MS = 300;
 async function loadMotion() {

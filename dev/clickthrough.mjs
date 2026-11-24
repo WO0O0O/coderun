@@ -70,6 +70,7 @@ listeners.push((d) => {
     cdp(block ? 'Fetch.failRequest' : 'Fetch.continueRequest', block ? { requestId: p.requestId, errorReason: 'BlockedByClient' } : { requestId: p.requestId }).catch(() => {});
   }
 });
+blockedUrls.push('/_vercel/insights/script.js'); // Vercel Web Analytics: same-origin on the host, 404 on the local server; the one path allowed to fail here
 if (BLOCK_MOTION) blockedUrls.push('motion.js');
 if (BLOCK_FONTS) blockedUrls.push('/fonts/');
 if (BLOCK_DATA) blockedUrls.push('scenarios.json');

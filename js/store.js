@@ -1,4 +1,4 @@
-// Guest progress in localStorage (PRD 9): key sow.v1, validated field by field on load, a bad record is dropped, never repaired.
+// Guest progress in localStorage: key sow.v1, validated field by field on load, a bad record is dropped, never repaired.
 // Every storage call is in try/catch. If storage is blocked or full the game keeps working from memory and says so.
 import { TRAPS } from '../engine/score.mjs';
 

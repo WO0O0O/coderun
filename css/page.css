@@ -1,4 +1,7 @@
 /* Plain text pages (privacy, not found). Same tokens as the game; no script, no inline style. */
+@font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/Anton-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/BarlowSemiCondensed-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/BarlowSemiCondensed-700-latin.woff2) format('woff2')}
 :root{color-scheme:dark;--black:#0A0A0A;--white:#FFFFFF;--hue:#8B5CFF}
 html,body{margin:0;background:var(--black);color:var(--white)}
 body{font-family:'Barlow Semi Condensed','Arial Narrow',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:18px;line-height:1.5;padding:32px 20px 64px}

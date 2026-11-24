@@ -1,6 +1,6 @@
 /* Ship or Wait: screen layouts (decided layouts: call and catch layout B, archive layout A). Desktop landscape first, phone below 700 px. */
 
-/* top bar: brand, home, motion toggle (reachable from every screen, PRD 8.9) */
+/* top bar: brand, home, motion toggle (reachable from every screen) */
 .bar{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;min-height:56px;padding:6px 0;border-bottom:3px solid var(--hue)}
 .bar .brand-s{display:flex;align-items:center;gap:10px;font-size:26px;color:var(--white)}
 .bar .brand-s .ico{font-size:30px}

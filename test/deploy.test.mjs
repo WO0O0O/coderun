@@ -64,18 +64,20 @@ test('third-party requests: none (no foreign host in any shipped file; the only 
 });
 
 test('no analytics, tracking or account code ships', () => {
-  const bad = /googletagmanager|google-analytics|gtag\(|plausible|posthog|mixpanel|segment\.io|hotjar|_vercel\/(insights|speed-insights)|supabase|resend|auth0|clerk\.|sentry/i;
+  const bad = /googletagmanager|google-analytics|gtag\(|plausible|posthog|mixpanel|segment\.io|hotjar|_vercel\/speed-insights|supabase|resend|auth0|clerk\.|sentry/i;
   for (const f of textFiles()) assert.ok(!bad.test(read(f)), f + ' mentions an analytics, auth or mail service');
 });
 
 test('no secrets, personal data or internal notes in the shipped bytes', () => {
   const secret = /sk_(live|test)_|service_role|eyJ[A-Za-z0-9_-]{20,}|\bre_[A-Za-z0-9]{20,}|api[_-]?key|BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}/i;
+  const docref = /\bPRD\b|\bD[0-9]{1,2}\b|\bM[0-9]\b|\bE[12]\b|\bG[0-9]{1,2}\b|spec\/|ui-learnings|feel-table/; // internal doc references in comments; not checked in svg path data
   const internal = /Droideka|Daniel|danwooster|WO0O0O|\/Users\/|milestone|changelog|STATUS\.md|Atlus|Persona ?5/i; // TUNED-TO-BARS stays allowed: it is the honest label on the scoring constants in score.mjs
   for (const f of files) {
     if (/\.(woff2)$/.test(f)) continue;
     const s = readFileSync(join(out, f), 'utf8');
     assert.ok(!secret.test(s), f + ': key-like string');
     if (!f.startsWith('fonts/')) assert.ok(!internal.test(s), f + ': internal note or personal name: ' + (s.match(internal) || [''])[0]);
+    if (!f.startsWith('fonts/') && !f.endsWith('.svg')) assert.ok(!docref.test(s), f + ': internal doc reference: ' + (s.match(docref) || [''])[0]);
   }
 });
 
@@ -111,7 +113,16 @@ test('headers in vercel.json: self-only CSP and the hardening set', () => {
 
 test('privacy page and 404 page: plain facts, no cookie or analytics claim that the code contradicts', () => {
   const p = read('privacy.html');
-  for (const w of ['localStorage', 'sow.v1', 'cookies', 'analytics', 'Vercel', 'clear']) assert.ok(p.includes(w), 'privacy page lacks "' + w + '"');
+  for (const w of ['localStorage', 'sow.v1', 'cookies', 'Vercel Web Analytics', 'no personal data', 'clear']) assert.ok(p.includes(w), 'privacy page lacks "' + w + '"');
   assert.match(read('404.html'), /href="\/?"|href="index\.html"/);
   assert.ok(read('index.html').includes('privacy.html'), 'the game links to the privacy page');
+});
+
+test('Vercel Web Analytics: exactly one same-origin script in index.html, no other _vercel path anywhere', () => {
+  for (const f of textFiles()) {
+    const hits = [...read(f).matchAll(/_vercel[^"'\s)]*/g)].map((m) => m[0]);
+    if (f === 'index.html') assert.deepEqual(hits, ['_vercel/insights/script.js'], f);
+    else assert.deepEqual(hits, [], f + ' mentions _vercel');
+  }
+  assert.match(read('index.html'), /<script defer src="\/_vercel\/insights\/script\.js"><\/script>/);
 });

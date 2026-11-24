@@ -77,3 +77,13 @@ test('chart: the zero label is always present and the data fit inside the plot',
     for (const p of g.line.concat(g.band)) assert.ok(p[0] >= g.X0 && p[0] <= g.X1 + 0.01 && p[1] >= g.YT - 0.01 && p[1] <= g.YB + 0.01, `day ${sc.day}: point outside the plot`);
   }
 });
+
+test('chart: the "today" label never prints a signed zero', () => {
+  const base = scenarios[2];
+  for (const last of [0.3, -0.3, 0, -0.49, 0.49, 2, -2]) {
+    const sc = { ...base, daily: [...base.daily.slice(0, -1), [last, 0.5]] };
+    const t = chartGeometry(sc).label.text;
+    if (Math.abs(last) < 0.5) assert.equal(t, 'today 0%', 'last ' + last);
+    else assert.equal(t, 'today ' + (last > 0 ? '+' : '-') + '2%', 'last ' + last);
+  }
+});

@@ -1,5 +1,5 @@
-// "You vs other players" (PRD 5.5): an ESTIMATE from one fixed population of simulated player types. Exact arithmetic, no random numbers.
-// Weights and per-type rules are identical to POP in spec/pool-check.mjs and are never tuned after a result is seen.
+// "You vs other players": an ESTIMATE from one fixed population of simulated player types. Exact arithmetic, no random numbers.
+// Weights and per-type rules are fixed in code and are never tuned after a result is seen.
 // There are no real players yet; the screen says so. Ties are reported as ties, never folded into "beat".
 import { catchScore, TRAPS } from '../engine/score.mjs';
 

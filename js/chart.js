@@ -1,9 +1,9 @@
-// Hand-written SVG chart of the cumulative relative lift per day with its 95 percent interval (PRD 5.1). Numbers come from the scenario only.
+// Hand-written SVG chart of the cumulative relative lift per day with its 95 percent interval. Numbers come from the scenario only.
 // Layout (SVG units, viewBox 320 x 196): label strip on top (the "today" box), plot in the middle, x tick labels and the x title below it, y tick labels
 // and the rotated y title to the left. Nothing is drawn on the line or the band except the dot. All text is one size (CSS, 15 units) so the 12 px
 // rendered GATE in dev/clickthrough.mjs covers every label.
 const f1 = (x) => (Math.round(x * 10) / 10).toString();
-const pct = (x) => (x > 0 ? '+' : x < 0 ? '-' : '') + Math.round(Math.abs(x)) + '%';
+const pct = (x) => { const r = Math.round(Math.abs(x)); return (r === 0 ? '' : x > 0 ? '+' : '-') + r + '%'; };
 // estimated text width in SVG units at 15 units (a little wide on purpose; dev/clickthrough.mjs measures the real one)
 const tw = (s, bold) => s.length * (bold ? 8.2 : 7.5);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
