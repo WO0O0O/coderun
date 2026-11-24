@@ -54,6 +54,7 @@ const cdp = (method, params) => send(method, params, sessionId);
 
 // ---- collectors ----
 const consoleErrors = [], expected = [], foreign = [], csp = [];
+const engineReq = []; // requests for the SQL engine or its worker: the shell must make none until a query is run (lazy)
 const blockedUrls = [];
 const isBlocked = (u) => blockedUrls.some((p) => u && u.includes(p));
 listeners.push((d) => {
@@ -62,6 +63,7 @@ listeners.push((d) => {
   if (d.method === 'Runtime.exceptionThrown') consoleErrors.push('exception: ' + (p.exceptionDetails.exception?.description || p.exceptionDetails.text).slice(0, 200));
   if (d.method === 'Runtime.consoleAPICalled' && p.type === 'error') { const t = p.args.map((a) => a.value || a.description || '').join(' ').slice(0, 200); (isBlocked(t) ? expected : consoleErrors).push('console.error: ' + t); }
   if (d.method === 'Log.entryAdded' && p.entry.level === 'error') { const t = (p.entry.text + ' ' + (p.entry.url || '')).slice(0, 220); (isBlocked(t) ? expected : consoleErrors).push('log: ' + t); }
+  if (d.method === 'Network.requestWillBeSent' && /\/(vendor|worker)\//.test(p.request.url)) engineReq.push(p.request.url);
   if (d.method === 'Network.requestWillBeSent') { try { const o = new URL(p.request.url).origin; if (o !== origin && !p.request.url.startsWith('data:')) foreign.push(p.request.url); } catch (e) { /* ignore */ } }
   if (d.method === 'Fetch.requestPaused') {
     const u = p.request.url;
@@ -387,6 +389,7 @@ await harvest();
 const rows = allRows, cspv = allCsp;
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
 if (BLOCK_STORAGE === false && DATE >= dayIso(0)) { /* storage is exercised by the reload check above */ }
+check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs)', engineReq.length === 0, engineReq.slice(0, 3).join(' '));
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' || '));
 check('no CSP violations', cspv.length === 0, cspv.slice(0, 4).join(' || '));
 check('no request to a foreign origin', foreign.length === 0, foreign.slice(0, 4).join(' '));
