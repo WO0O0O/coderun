@@ -1,0 +1,117 @@
+// Stage 4 deploy-set checks. The deploy set is what tools/make-dist.mjs puts in dist/ (an allowlist), which is what vercel.json tells
+// the host to serve. These tests build it and read the files, so they test the shipped bytes, not the repo.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDist } from '../tools/make-dist.mjs';
+import { LAUNCH_DAY } from '../js/model.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+let out, files;
+const read = (f) => readFileSync(join(out, f), 'utf8');
+const textFiles = () => files.filter((f) => ['.html', '.css', '.js', '.mjs', '.json', '.svg'].includes(extname(f)));
+before(() => { out = mkdtempSync(join(tmpdir(), 'sow-dist-')); files = buildDist(root, out); });
+after(() => { if (out) rmSync(out, { recursive: true, force: true }); });
+
+test('deploy set: allowlist only, nothing from dev, test, research, spec, mockups, tools or the generator', () => {
+  for (const f of ['index.html', '404.html', 'privacy.html', 'favicon.svg', 'icons.svg', 'data/scenarios.json', 'engine/score.mjs', 'engine/share.mjs', 'js/app.js', 'css/theme.css']) assert.ok(files.includes(f), 'missing ' + f);
+  for (const f of files) {
+    assert.ok(!/^(dev|test|tools|research|spec|mockups|node_modules|\.git|dist)\//.test(f), 'excluded folder: ' + f);
+    assert.ok(!f.split('/').some((p) => p.startsWith('.')), 'dotfile: ' + f);
+    if (f.startsWith('engine/')) assert.ok(f === 'engine/score.mjs' || f === 'engine/share.mjs', 'generator file shipped: ' + f);
+    assert.ok(!/\.(md|log|map|env)$|package\.json|vercel\.json/.test(f), 'non-site file: ' + f);
+    assert.ok(statSync(join(out, f)).isFile());
+  }
+});
+
+test('every import in the shipped JS resolves inside the deploy set', () => {
+  for (const f of files.filter((x) => /\.(js|mjs)$/.test(x))) {
+    const src = read(f);
+    for (const m of src.matchAll(/(?:from\s*|import\s*\(\s*(?:\/\*[^*]*\*\/\s*)?)'(\.{1,2}\/[^']+)'/g)) {
+      const target = join(dirname(f), m[1]).split('\\').join('/');
+      assert.ok(files.includes(target), f + ' imports ' + m[1] + ' which is not shipped');
+    }
+  }
+});
+
+test('no inline script or style, no event-handler attributes, no javascript: URLs', () => {
+  for (const f of files.filter((x) => x.endsWith('.html'))) {
+    const h = read(f);
+    for (const m of h.matchAll(/<script\b([^>]*)>/gi)) assert.match(m[1], /\bsrc="/, f + ': inline script');
+    assert.ok(!/<style\b/i.test(h), f + ': style element');
+    assert.ok(!/\sstyle\s*=/i.test(h), f + ': style attribute');
+    assert.ok(!/\son[a-z]+\s*=/i.test(h), f + ': event-handler attribute');
+    assert.ok(!/javascript:/i.test(h), f + ': javascript: URL');
+  }
+  for (const f of files.filter((x) => x.endsWith('.svg'))) assert.ok(!/<script|\son[a-z]+\s*=/i.test(read(f)), f + ': script in svg');
+});
+
+test('third-party requests: none (no foreign host in any shipped file; the only fetch is the scenario file)', () => {
+  const ok = new Set(['shiporwait.wo0.dev', 'www.w3.org']);
+  for (const f of textFiles()) for (const m of read(f).matchAll(/(?:https?:)?\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
+    if (/^\/\//.test(m[0]) && /^[a-z]+$/i.test(m[1])) continue;
+    if (!ok.has(m[1].toLowerCase())) assert.fail(f + ' names host ' + m[1]);
+  }
+  const js = files.filter((x) => x.endsWith('.js') || x.endsWith('.mjs')).map((f) => [f, read(f)]);
+  const fetches = js.flatMap(([f, s]) => [...s.matchAll(/\bfetch\s*\(([^)]*)\)/g)].map((m) => f + ': ' + m[1]));
+  assert.equal(fetches.length, 1, fetches.join(' | '));
+  assert.match(fetches[0], /data\/scenarios\.json/);
+  for (const [f, s] of js) for (const bad of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'document.cookie', 'eval(', 'new Function', 'importScripts', 'serviceWorker', 'document.write'])
+    assert.ok(!s.includes(bad), f + ' uses ' + bad);
+});
+
+test('no analytics, tracking or account code ships', () => {
+  const bad = /googletagmanager|google-analytics|gtag\(|plausible|posthog|mixpanel|segment\.io|hotjar|_vercel\/(insights|speed-insights)|supabase|resend|auth0|clerk\.|sentry/i;
+  for (const f of textFiles()) assert.ok(!bad.test(read(f)), f + ' mentions an analytics, auth or mail service');
+});
+
+test('no secrets, personal data or internal notes in the shipped bytes', () => {
+  const secret = /sk_(live|test)_|service_role|eyJ[A-Za-z0-9_-]{20,}|\bre_[A-Za-z0-9]{20,}|api[_-]?key|BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}/i;
+  const internal = /Droideka|Daniel|danwooster|WO0O0O|\/Users\/|milestone|changelog|STATUS\.md|Atlus|Persona ?5|TUNED-TO-BARS/i;
+  for (const f of files) {
+    if (/\.(woff2)$/.test(f)) continue;
+    const s = readFileSync(join(out, f), 'utf8');
+    assert.ok(!secret.test(s), f + ': key-like string');
+    if (!f.startsWith('fonts/')) assert.ok(!internal.test(s), f + ': internal note or personal name: ' + (s.match(internal) || [''])[0]);
+  }
+});
+
+test('LAUNCH_DAY is held in js/model.js only (the page and the data never repeat it)', () => {
+  for (const f of files) {
+    if (f === 'js/model.js' || f.endsWith('.woff2')) continue;
+    assert.ok(!readFileSync(join(out, f), 'utf8').includes(LAUNCH_DAY), f + ' repeats the launch date');
+  }
+});
+
+test('headers in vercel.json: self-only CSP and the hardening set', () => {
+  const cfg = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'));
+  assert.equal(cfg.outputDirectory, 'dist');
+  assert.equal(cfg.buildCommand, 'node tools/make-dist.mjs');
+  const all = cfg.headers.find((h) => h.source === '/(.*)').headers;
+  const H = Object.fromEntries(all.map((h) => [h.key.toLowerCase(), h.value]));
+  const csp = Object.fromEntries(H['content-security-policy'].split(';').map((s) => s.trim()).filter(Boolean).map((s) => { const [k, ...v] = s.split(/\s+/); return [k, v]; }));
+  for (const [k, v] of Object.entries(csp)) assert.ok(v.every((x) => x === "'self'" || x === "'none'"), k + ' allows ' + v.join(' '));
+  assert.deepEqual(csp['default-src'], ["'self'"]);
+  assert.deepEqual(csp['script-src'], ["'self'"]);
+  assert.deepEqual(csp['style-src'], ["'self'"]);
+  for (const k of ['frame-ancestors', 'base-uri', 'object-src']) assert.deepEqual(csp[k], ["'none'"], k);
+  assert.equal(H['x-content-type-options'], 'nosniff');
+  assert.equal(H['x-frame-options'], 'DENY');
+  assert.equal(H['referrer-policy'], 'strict-origin-when-cross-origin');
+  assert.match(H['strict-transport-security'], /max-age=(\d+)/);
+  assert.ok(Number(H['strict-transport-security'].match(/max-age=(\d+)/)[1]) >= 31536000);
+  assert.equal(H['cross-origin-opener-policy'], 'same-origin');
+  assert.equal(H['cross-origin-resource-policy'], 'same-origin');
+  for (const f of ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'browsing-topics']) assert.ok(H['permissions-policy'].includes(f + '=()'), f);
+  assert.ok(H['permissions-policy'].includes('clipboard-write=(self)'), 'the Copy button needs clipboard-write for self');
+});
+
+test('privacy page and 404 page: plain facts, no cookie or analytics claim that the code contradicts', () => {
+  const p = read('privacy.html');
+  for (const w of ['localStorage', 'sow.v1', 'cookies', 'analytics', 'Vercel', 'clear']) assert.ok(p.includes(w), 'privacy page lacks "' + w + '"');
+  assert.match(read('404.html'), /href="\/?"|href="index\.html"/);
+  assert.ok(read('index.html').includes('privacy.html'), 'the game links to the privacy page');
+});

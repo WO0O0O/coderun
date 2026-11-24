@@ -1,0 +1,44 @@
+// The launch date is ONE constant (LAUNCH_DAY in js/model.js). Changing it there must move day 0 everywhere, so the checks here
+// derive every expectation from the constant and never repeat its value.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LAUNCH_DAY, dayNumberOf, dateOfDay, scenarioFor, lastDayOf } from '../js/model.js';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const [y, m, d] = String(LAUNCH_DAY).split('-').map(Number);
+const at = (n, h = 12, min = 0) => new Date(y, m - 1, d + n, h, min);
+
+test('LAUNCH_DAY is an ISO date string that names a real calendar day', () => {
+  assert.match(LAUNCH_DAY, /^\d{4}-\d{2}-\d{2}$/);
+  const t = at(0);
+  assert.equal(t.getFullYear(), y);
+  assert.equal(t.getMonth(), m - 1);
+  assert.equal(t.getDate(), d, 'month and day exist (no roll-over such as 2026-02-30)');
+});
+
+test('day number is 0 on LAUNCH_DAY, rolls at local midnight, counts both ways', () => {
+  assert.equal(dayNumberOf(at(0, 0, 5)), 0);
+  assert.equal(dayNumberOf(at(0, 23, 55)), 0);
+  assert.equal(dayNumberOf(at(1, 0, 5)), 1);
+  assert.equal(dayNumberOf(at(-1, 23, 55)), -1);
+  assert.equal(dayNumberOf(at(-6)), -6);
+  assert.equal(dayNumberOf(at(30)), 30);
+  assert.equal(dayNumberOf(at(31)), 31);
+  assert.equal(dayNumberOf(at(400)), 400, 'holds across month, year and DST boundaries');
+});
+
+test('dateOfDay is the inverse of dayNumberOf and day 0 is LAUNCH_DAY', () => {
+  const z = dateOfDay(0);
+  assert.deepEqual([z.getFullYear(), z.getMonth() + 1, z.getDate()], [y, m, d]);
+  for (let n = -6; n <= 40; n++) assert.equal(dayNumberOf(dateOfDay(n)), n, 'day ' + n);
+});
+
+test('the shipped pool is addressed by day number only, so it moves with LAUNCH_DAY', () => {
+  const scenarios = JSON.parse(readFileSync(join(here, '..', 'data', 'scenarios.json'), 'utf8'));
+  assert.equal(lastDayOf(scenarios), 30);
+  assert.equal(dayNumberOf(at(0)), scenarioFor(scenarios, 0).day);
+  assert.ok(!JSON.stringify(scenarios).includes(LAUNCH_DAY), 'no calendar date inside the data');
+});
