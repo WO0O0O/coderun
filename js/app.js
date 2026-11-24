@@ -1,18 +1,17 @@
-// Ship or Wait, guest game. app.js owns state and screens and works on its own; motion.js is an optional enhancement.
+// coderun, guest game. app.js owns state and screens and works on its own; motion.js is an optional enhancement.
 // Guest only: no accounts, no network except the one data file. Progress lives in localStorage with an in-memory fallback.
 import { shareLine } from '../engine/share.mjs';
 import { createRouter, SCREENS } from './router.js';
 import { createStore } from './store.js';
-import { buildResult, streakInfo, dayNumberOf, scenarioFor, validScenario, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
-import { buildComparison } from './compare.js';
-import { buildStatic, setEcho, applyCss, fillHome, fillDash, fillCall, renderCalls, fillCatch, renderCatch, fillReveal, fillShare, fillArch, fillSettings, fillErr } from './screens.js';
+import { buildResult, streakInfo, dayNumberOf, puzzleFor, validPuzzle, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
+import { buildStatic, setEcho, applyCss, fillHome, fillDash, fillCall, fillReveal, fillShare, fillArch, fillSettings, fillErr } from './screens.js';
 
 const doc = document;
 const $ = (s) => doc.querySelector(s);
 const $$ = (s) => Array.prototype.slice.call(doc.querySelectorAll(s));
 
-async function loadScenarios() {
-  const r = await fetch(/*SCENARIO_URL*/ 'data/scenarios.json', { cache: 'no-cache' });
+async function loadPuzzles() {
+  const r = await fetch(/*PUZZLE_URL*/ 'data/puzzles.json', { cache: 'no-cache' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -31,12 +30,10 @@ async function loadMotion() {
 const store = createStore();
 const S = {
   today: dayNumberOf(new Date(nowMs())),
-  scenarios: [],
+  puzzles: [],
   last: -1, // last published day number, from the loaded data
   mode: 'full',
-  view: null, // the puzzle being played or viewed: { dayN, arch, sc, entry, call, picks, res, cmp }
-  sel: null,
-  picks: [],
+  view: null, // the puzzle being played or viewed: { dayN, arch, pz, entry, res }
   archSel: null,
   motion: null,
 };
@@ -47,22 +44,19 @@ const els = {};
 SCREENS.forEach((id) => { els[id] = $('#s-' + id); });
 
 function openDay(n) {
-  const sc = scenarioFor(S.scenarios, n);
-  S.view = { dayN: n, arch: n !== S.today, sc, entry: store.played(n), call: null, picks: [], res: null, cmp: null };
-  S.sel = null;
-  S.picks = [];
+  const pz = puzzleFor(S.puzzles, n);
+  S.view = { dayN: n, arch: n !== S.today, pz, entry: store.played(n), res: null };
 }
 const streakNow = () => streakInfo(store.days(), S.today);
 
 function prep(to) {
   if (to === 'home') { S.today = dayNumberOf(new Date(nowMs())); fillHome(doc, { today: S.today, last: S.last, played: store.played(S.today), notice: store.notice, persistent: store.persistent }); }
   else if (to === 'dash') fillDash(doc, Object.assign({ streak: streakNow().current }, S.view));
-  else if (to === 'call') { fillCall(doc, S.view); renderCalls(doc, S.sel, S.view.sc); }
-  else if (to === 'catch') { fillCatch(doc, S.view); renderCatch(doc, S.picks); }
+  else if (to === 'call') fillCall(doc, S.view);
   else if (to === 'reveal') fillReveal(doc, S.view);
   else if (to === 'share') {
     const v = S.view;
-    fillShare(doc, { res: v.res, cmp: v.cmp, arch: v.arch, streak: streakNow(), today: S.today, dayN: v.dayN, days: store.days(), text: shareLine(puzzleNumber(v.dayN), v.res.callPts, v.res.catchPts) });
+    fillShare(doc, { res: v.res, arch: v.arch, streak: streakNow(), today: S.today, dayN: v.dayN, days: store.days(), text: shareLine(puzzleNumber(v.dayN), v.res.attempts, v.res.tries, v.res.solved) });
   } else if (to === 'arch') {
     const list = archiveDays(S.today, S.last);
     // past the last published day there is no "today" cell: nothing is selected until the player picks a day
@@ -84,7 +78,7 @@ const router = createRouter({
   motion: null,
   prep,
   focus: focusTo,
-  report: (d) => { doc.dispatchEvent(new CustomEvent('sow:transition', { detail: d })); },
+  report: (d) => { doc.dispatchEvent(new CustomEvent('coderun:transition', { detail: d })); },
   now: () => performance.now(),
 });
 const nav = (to, opts) => router.go(to, Object.assign({ fromClick: true }, opts)).catch(() => {});
@@ -99,32 +93,22 @@ function setMode(m) {
 }
 
 // ---------- play flow ----------
-function lockCall() {
-  if (!S.sel) return;
-  S.view.call = S.sel;
-  const btn = $$('[data-call="' + S.sel + '"]').filter((x) => x.offsetParent !== null)[0] || $('#lockCall');
-  S.picks = [];
-  nav('catch', { kind: 'lock', btn });
-}
-function lockCatch() {
-  if (!S.picks.length || !S.view.call) return;
+// PLACEHOLDER: the puzzle screen has no editor yet. The button finishes the puzzle as solved on the first attempt so that the
+// reveal, share, streak and archive screens can be exercised. The real answer check arrives with the engine step.
+function finishPlaceholder() {
   const v = S.view;
-  v.picks = S.picks.slice();
-  v.res = buildResult(v.sc, v.call, v.picks);
-  v.cmp = buildComparison(v.sc, v.res.total);
-  v.entry = { verdict: v.call, score: v.res.total, callPts: v.res.callPts, catchPts: v.res.catchPts, picks: v.picks, puzzle: puzzleNumber(v.sc.day), arch: v.arch, ts: Math.floor(nowMs() / 1000) };
+  if (!v || v.entry) return;
+  v.entry = { solved: true, attempts: 1, score: 100, hint: false, tries: ['hit'], runs: 1, puzzle: puzzleNumber(v.dayN), arch: v.arch, ts: Math.floor(nowMs() / 1000) };
+  v.res = buildResult(v.entry);
   store.recordPlay(v.dayN, v.entry);
-  nav('reveal', { kind: 'shatter', score: v.res.total, btn: $('#lockCatch') });
+  nav('reveal', { kind: 'shatter', score: v.res.score, btn: $('#lockCall') });
 }
 function viewResult(n) {
-  if (!scenarioFor(S.scenarios, n)) return; // a stored play for a day the data no longer has: nothing to show
+  if (!puzzleFor(S.puzzles, n)) return; // a stored play for a day the data no longer has: nothing to show
   openDay(n);
   const e = S.view.entry;
   if (!e) return;
-  S.view.call = e.verdict;
-  S.view.picks = e.picks;
-  S.view.res = buildResult(S.view.sc, e.verdict, e.picks);
-  S.view.cmp = buildComparison(S.view.sc, S.view.res.total);
+  S.view.res = buildResult(e);
   nav('reveal');
 }
 function copyShare() {
@@ -160,13 +144,13 @@ doc.addEventListener('click', (e) => {
   if (t.id === 'motionBtn') { setMode(S.mode === 'calm' ? 'full' : 'calm'); return; }
   if (t.id === 'errBtn') { if (t.dataset.act === 'reload') location.reload(); else nav('home'); return; }
   if (t.dataset.view) { viewResult(Number(t.dataset.view)); return; }
-  if (t.dataset.play) { if (!scenarioFor(S.scenarios, Number(t.dataset.play))) return; openDay(Number(t.dataset.play)); nav('dash', { kind: 'zoom', btn: t }); return; }
+  if (t.dataset.play) { if (!puzzleFor(S.puzzles, Number(t.dataset.play))) return; openDay(Number(t.dataset.play)); nav('dash', { kind: 'zoom', btn: t }); return; }
   if (t.dataset.go) {
     const to = t.dataset.go;
     if (to === 'dash') {
-      if (!S.scenarios.length) { fillErr(doc, 'load'); nav('err'); return; } // boot failed or no data: say so, never an empty dashboard
+      if (!S.puzzles.length) { fillErr(doc, 'load'); nav('err'); return; } // boot failed or no data: say so, never an empty dashboard
       if (S.today < 0) { fillErr(doc, 'soon'); nav('err'); return; }
-      if (!scenarioFor(S.scenarios, S.today)) { fillErr(doc, 'later'); nav('err'); return; } // past the last published day: say so, never repeat an old puzzle
+      if (!puzzleFor(S.puzzles, S.today)) { fillErr(doc, 'later'); nav('err'); return; } // past the last published day: say so, never repeat an old puzzle
       openDay(S.today);
     }
     if (to === 'call' && (!S.view || S.view.entry)) return;
@@ -174,26 +158,7 @@ doc.addEventListener('click', (e) => {
     nav(to, { btn: t });
     return;
   }
-  if (t.dataset.call) {
-    const k = t.dataset.call;
-    if (S.sel === k) { lockCall(); return; }
-    S.sel = k;
-    renderCalls(doc, S.sel, S.view.sc);
-    if (S.motion) { S.motion.pop($$('[data-call="' + k + '"]')[0]); const h = $('#panelB .hero'); if (h) S.motion.slideIn(h.firstChild, 0); }
-    return;
-  }
-  if (t.dataset.trap) {
-    const k = t.dataset.trap;
-    const i = S.picks.indexOf(k);
-    if (i > -1) S.picks.splice(i, 1);
-    else if (k === 'clean') S.picks = ['clean'];
-    else { S.picks = S.picks.filter((x) => x !== 'clean'); if (S.picks.length >= 2) S.picks.shift(); S.picks.push(k); }
-    renderCatch(doc, S.picks);
-    if (S.motion) { S.motion.pop(t); if (S.picks.length === 2) S.motion.pop($('#cntB'), 1.15); }
-    return;
-  }
-  if (t.id === 'lockCall') { lockCall(); return; }
-  if (t.id === 'lockCatch') { lockCatch(); return; }
+  if (t.id === 'lockCall') { finishPlaceholder(); return; }
   if (t.dataset.day) {
     S.archSel = Number(t.dataset.day);
     fillArch(doc, { today: S.today, last: S.last, days: store.days(), sel: S.archSel });
@@ -232,10 +197,10 @@ async function boot() {
   const loading = loadMotion();
   let first = 'home';
   try {
-    const raw = await loadScenarios();
-    S.scenarios = (Array.isArray(raw) ? raw : []).filter(validScenario);
-    if (!S.scenarios.length) throw new Error('no valid scenarios');
-    S.last = lastDayOf(S.scenarios);
+    const raw = await loadPuzzles();
+    S.puzzles = (Array.isArray(raw) ? raw : []).filter(validPuzzle);
+    if (!S.puzzles.length) throw new Error('no valid puzzles');
+    S.last = lastDayOf(S.puzzles);
   } catch (e) {
     fillErr(doc, 'load');
     first = 'err';

@@ -47,5 +47,5 @@ export function startServer(port = 8080, host = '127.0.0.1', siteRoot = root) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.argv[2]) || 8080;
   const s = await startServer(port, '127.0.0.1', process.argv[3] ? join(process.cwd(), process.argv[3]) : root);
-  console.log('Ship or Wait: http://127.0.0.1:' + s.address().port + '/   (Ctrl+C to stop)');
+  console.log('coderun: http://127.0.0.1:' + s.address().port + '/   (Ctrl+C to stop)');
 }

@@ -23,14 +23,14 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --dist: serve the built deploy set (tools/make-dist.mjs) instead of the repo root, so the run sees only what the host serves.
-const DIST_DIR = arg('dist', false) ? mkdtempSync(join(tmpdir(), 'sow-dist-run-')) : '';
+const DIST_DIR = arg('dist', false) ? mkdtempSync(join(tmpdir(), 'coderun-dist-run-')) : '';
 if (DIST_DIR) buildDist(join(import.meta.dirname, '..'), DIST_DIR);
 const server = arg('url', '') ? null : await startServer(0, '127.0.0.1', DIST_DIR || undefined);
 const BASE = arg('url', '') || 'http://127.0.0.1:' + server.address().port + '/';
 const origin = new URL(BASE).origin;
 
 // ---- Chrome and a minimal CDP client ----
-const profile = mkdtempSync(join(tmpdir(), 'sow-chrome-'));
+const profile = mkdtempSync(join(tmpdir(), 'coderun-chrome-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const wsUrl = await new Promise((res, rej) => {
   let buf = '';
@@ -66,14 +66,14 @@ listeners.push((d) => {
   if (d.method === 'Fetch.requestPaused') {
     const u = p.request.url;
     if (HANG_MOTION && u.includes('/js/motion.js')) return; // never answered: the module import hangs
-    const block = (BLOCK_MOTION && u.includes('/js/motion.js')) || (BLOCK_FONTS && u.includes('/fonts/')) || (BLOCK_DATA && u.includes('/data/scenarios.json'));
+    const block = (BLOCK_MOTION && u.includes('/js/motion.js')) || (BLOCK_FONTS && u.includes('/fonts/')) || (BLOCK_DATA && u.includes('/data/puzzles.json'));
     cdp(block ? 'Fetch.failRequest' : 'Fetch.continueRequest', block ? { requestId: p.requestId, errorReason: 'BlockedByClient' } : { requestId: p.requestId }).catch(() => {});
   }
 });
 blockedUrls.push('/_vercel/insights/script.js'); // Vercel Web Analytics: same-origin on the host, 404 on the local server; the one path allowed to fail here
 if (BLOCK_MOTION) blockedUrls.push('motion.js');
 if (BLOCK_FONTS) blockedUrls.push('/fonts/');
-if (BLOCK_DATA) blockedUrls.push('scenarios.json');
+if (BLOCK_DATA) blockedUrls.push('puzzles.json');
 await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Network.enable');
 await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: W < 700 });
 if (PRM) await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -83,17 +83,17 @@ if (BLOCK_MOTION || BLOCK_FONTS || BLOCK_DATA || HANG_MOTION) await cdp('Fetch.e
 const [dy, dm, dd] = DATE.split('-').map(Number);
 const probe = `
 (() => {
-  window.__sowNow = ${new Date(dy, dm - 1, dd, 12).getTime()};
+  window.__coderunNow = ${new Date(dy, dm - 1, dd, 12).getTime()};
   ${STUB === 'remove' ? 'Element.prototype.animate = undefined;' : ''}
   ${STUB === 'noop' ? 'Element.prototype.animate = function () { return undefined; };' : ''}
   ${BREAK_BOOT ? "const sa = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (this.id === 'motionBtn' && k === 'aria-pressed') throw new Error('injected boot failure'); return sa.call(this, k, v); };" : ''}
   ${BLOCK_STORAGE ? "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });" : ''}
-  ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('sow.v1')) { const e = (verdict, callPts, catchPts, picks, puzzle, arch) => ({ verdict, score: callPts + catchPts, callPts, catchPts, picks, puzzle, arch, ts: 1 });
-    localStorage.setItem('sow.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, days: { '-6': e('kill', 35, 30, ['novelty'], 1, true), '-5': e('ship', 70, 0, ['clean'], 2, true), '-3': e('wait', 18, 15, ['peeking', 'under'], 4, true), '0': e('wait', 70, 30, ['peeking'], 7, false), '1': e('ship', 0, 0, ['srm'], 8, false) } })); } } catch (e) { /* storage unavailable */ }` : ''}
+  ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('coderun.v1')) { const e = (puzzle, arch) => ({ solved: true, attempts: 1, score: 100, hint: false, tries: ['hit'], runs: 1, puzzle, arch, ts: 1 });
+    localStorage.setItem('coderun.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-6': e(1, true), '-5': e(2, true), '-3': e(4, true), '0': e(7, false), '1': e(8, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
   window.__tl = []; window.__frames = []; window.__csp = []; window.__flashes = 0; window.__lastInput = 0; window.__inputs = [];
   document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);
   ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { window.__lastInput = performance.now(); window.__inputs.push(window.__lastInput); }, true));
-  document.addEventListener('sow:transition', (e) => { window.__tl.push(Object.assign({}, e.detail, { t: performance.now(), input: window.__lastInput, flashes: window.__flashes })); window.__flashes = 0; });
+  document.addEventListener('coderun:transition', (e) => { window.__tl.push(Object.assign({}, e.detail, { t: performance.now(), input: window.__lastInput, flashes: window.__flashes })); window.__flashes = 0; });
   let last = 0; const loop = (t) => { if (last) window.__frames.push([t, t - last]); last = t; if (window.__frames.length < 40000) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   document.addEventListener('DOMContentLoaded', () => { const f = document.getElementById('flash'); if (f) new MutationObserver(() => { if (!f.hidden) window.__flashes++; }).observe(f, { attributes: true, attributeFilter: ['hidden'] }); });
 })();`;
@@ -116,12 +116,7 @@ async function state(name, wantShot = true) {
   reached.push(name);
   const m = await ev(`(() => { const de = document.documentElement; let min = 99, who = ''; document.querySelectorAll('.stage *, .bar *').forEach((e) => { if (e.closest('svg') || e.closest('[hidden]') || e.offsetParent === null || !e.childNodes.length) return; if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return; if (getComputedStyle(e).position === 'absolute' && e.className && String(e.className).includes('sr')) return; const s = parseFloat(getComputedStyle(e).fontSize); if (s < min) { min = s; who = e.tagName + '.' + e.className; } }); return { sw: de.scrollWidth, iw: window.innerWidth, body: parseFloat(getComputedStyle(document.body).fontSize), app: parseFloat(getComputedStyle(document.getElementById('app')).fontSize), minFont: min, who, screen: document.getElementById('app').dataset.screen, motion: document.getElementById('app').dataset.motion, h: Math.max(de.scrollHeight, document.body.scrollHeight) }; })()`);
   check(`${name}: no horizontal scroll`, m.sw <= m.iw, `scrollWidth ${m.sw} vs ${m.iw}`);
-  check(`${name}: text 16px or more (HTML text; the chart is checked below)`, m.minFont >= 16, `min ${m.minFont}px (${m.who})`);
-  // chart text is SVG: its rendered size is the CSS font size (SVG units) times the scale of the SVG on screen
-  const ch = await ev(`(() => { let min = 99; document.querySelectorAll('.stage svg.chart text').forEach((t) => { const sv = t.ownerSVGElement; if (!sv || sv.getBoundingClientRect().width < 1) return; const c = t.getScreenCTM(); const s = parseFloat(getComputedStyle(t).fontSize) * (c ? Math.hypot(c.a, c.b) : 1); if (s < min) min = s; }); return min; })()`);
-  if (ch < 99) check(`${name}: chart text 12px or more rendered`, ch >= 12, `min ${ch.toFixed(2)}px`);
-  const axt = await ev(`(() => { const t = [...document.querySelectorAll('.stage svg.chart')].filter((s) => s.getBoundingClientRect().width > 1); return t.length ? t.map((s) => [...s.querySelectorAll('text')].map((x) => x.textContent)).map((a) => a.includes('Day of test') && a.includes('Lift vs control')) : null; })()`);
-  if (axt) check(`${name}: chart has both axis titles (Day of test, Lift vs control)`, axt.every(Boolean), JSON.stringify(axt));
+  check(`${name}: text 16px or more`, m.minFont >= 16, `min ${m.minFont}px (${m.who})`);
   const au = await ev(AUDIT_SRC);
   if (au.calls.length) LAYOUT.calls = au.calls;
   for (const k of ['overlap', 'clip', 'outside']) {
@@ -129,9 +124,6 @@ async function state(name, wantShot = true) {
     if (k === 'overlap') LAYOUT.viaGuide += au[k].filter((s) => s.includes('.guide')).length;
     check(`${name}: layout ${k} (${W}x${H} ${MODE})`, au[k].length === 0, au[k].slice(0, 6).join(' || ') + (au[k].length > 6 ? ` (+${au[k].length - 6} more)` : ''));
   }
-  // SANITY (no bar): balance of the two result columns, shorter over taller (1 is equal). The empty left column at 1920 was a Droideka M3b finding.
-  const bal = await ev("(() => { const s = document.getElementById('s-reveal'); if (!s || s.hidden) return null; const c = [...s.querySelectorAll('.rv-cols > div')].map((d) => d.getBoundingClientRect().height); return c.length === 2 ? +(Math.min(...c) / Math.max(...c)).toFixed(2) : null; })()");
-  if (bal !== null) LAYOUT.balance = bal;
   if (shotDir && wantShot) {
     const shot =await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: W, height: Math.min(Math.max(m.h, H), 4000), scale: 1 } });
     writeFileSync(join(shotDir, String(++shotN).padStart(2, '0') + '-' + name + '.png'), Buffer.from(shot.data, 'base64'));
@@ -170,7 +162,7 @@ async function harvest() {
 // Heuristics: a finding can be a false positive (list shows both selectors); none is silenced. It is GATE: 0 findings required.
 // Not covered (D18): rendered contrast (dev/contrast.mjs checks the token pairs only), real phone, Safari, Firefox, screen reader.
 function auditLayout() {
-  const out = { overlap: [], clip: [], outside: [], calls: [] };
+  const out = { overlap: [], clip: [], outside: [], calls: [] }; // calls stays empty: the per-call bars of the copy were removed
   const vw = window.innerWidth;
   const cls = (e) => ((e.getAttribute && e.getAttribute('class')) || '').split(/\s+/).filter((c) => c && !/^(rl|r[123]|up|dn|wd|sp|slab|lay|disp|num|k|w|h)$/.test(c)).slice(0, 3).join('.');
   const nm = (e) => { const s = e.closest && e.closest('.scr'); const t = (e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24); return (s ? s.id + ' ' : '') + e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (cls(e) ? '.' + cls(e) : '') + (t ? ' "' + t + '"' : ''); };
@@ -218,62 +210,6 @@ function auditLayout() {
     const a = slabEls[i], b = slabEls[j];
     if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
     if (hit(shrink(a.r, 2), shrink(b.r, 2))) add('overlap', 'slab ' + nm(a.e) + '  X  slab ' + nm(b.e));
-  }
-  // "All three calls": each call is one group box holding its own bar; groups apart, and farther apart than the inside of a group
-  const grp = Array.prototype.slice.call(document.querySelectorAll('#allCalls .arow')).filter(shown);
-  grp.forEach((g, i) => {
-    const r = g.getBoundingClientRect(), m = g.querySelector('.meter'), mr = m && m.getBoundingClientRect();
-    if (!m || mr.top < r.top - 1 || mr.bottom > r.bottom + 1) add('overlap', 'All three calls: the bar is not inside its own group ' + nm(g));
-    const nx = grp[i + 1];
-    if (nx && mr) {
-      // inside = from the bottom of the group's first line (its tallest item, the flag may wrap on a phone) to the top of its bar.
-      // (First version measured from the name's own bottom, which counts the centring slack of a taller row: changed after matrix run 1, logged.)
-      const nr = nx.getBoundingClientRect(), lb = Math.max.apply(null, Array.prototype.slice.call(g.children).filter((c) => c !== m && getComputedStyle(c).display !== 'none').map((c) => c.getBoundingClientRect().bottom));
-      const inside = Math.max(0, mr.top - lb), between = nr.top - r.bottom;
-      const nmEl = g.querySelector('.nm'); // diagnostic only: the first (stricter) measure, from the name's own bottom, printed next to the one that is checked
-      out.calls.push({ group: i + 1, inside: +inside.toFixed(1), insideFromName: nmEl ? +Math.max(0, mr.top - nmEl.getBoundingClientRect().bottom).toFixed(1) : null, between: +between.toFixed(1) });
-      if (between < 8 || between < inside * 1.5) add('overlap', 'All three calls: group ' + (i + 1) + ' and ' + (i + 2) + ' are ' + between.toFixed(0) + ' px apart, inside a group ' + inside.toFixed(0) + ' px');
-    }
-  });
-  // chart labels (SVG text is not in the units above). Every chart text is checked against: every other chart text, the end-point dot, the line,
-  // the grey band (95 percent interval), the baseline and the axes, and must lie inside the SVG viewBox; the "today" text must lie inside its box.
-  // SENSITIVITY, stated plainly: a text box is the 20 percent top and bottom trimmed client box (glyphs, not line slack) grown by CLEAR (3 rendered px),
-  // so a label that only comes within 3 px of a line or another label is flagged. The line, band and dot are tested by sampled points (2 px grid) through
-  // isPointInStroke and isPointInFill on the real geometry (stroke width included); straight lines (baseline, axes) by their client box grown by half the stroke.
-  // Texts closer than 3 px to each other count as touching. Heuristic: a finding can be a false positive, none is silenced.
-  const cg = document.querySelector('#app svg.chart');
-  if (cg && shown(cg.parentElement)) {
-    const CLEAR = 3;
-    const ct = Array.prototype.slice.call(cg.querySelectorAll('text')).map((e) => ({ e, r: e.getBoundingClientRect() }));
-    const gb = (r) => ({ l: r.left - CLEAR, r: r.right + CLEAR, t: r.top + r.height * 0.2 - CLEAR, b: r.bottom - r.height * 0.2 + CLEAR });
-    const over = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 0.5 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 0.5;
-    const name = (a) => 'chart text "' + a.e.textContent + '"';
-    ct.forEach((a, i) => {
-      ct.slice(i + 1).forEach((b) => { if (over(gb(a.r), gb(b.r))) add('overlap', name(a) + '  X  ' + name(b)); });
-      const tb = gb(a.r);
-      Array.prototype.slice.call(cg.querySelectorAll('circle, line, polyline, polygon')).forEach((s) => {
-        const tag = s.tagName.toLowerCase(), m = s.getScreenCTM(), what = tag === 'circle' ? 'end-point dot' : tag === 'polygon' ? 'grey band' : tag === 'polyline' ? 'line' : (s.getAttribute('class') || 'axis line');
-        if (!m) return;
-        if (tag === 'line' || tag === 'circle') {
-          const lr = s.getBoundingClientRect(), sw = (parseFloat(getComputedStyle(s).strokeWidth) || 1) * m.a / 2;
-          if (over(tb, { l: lr.left - sw, r: lr.right + sw, t: lr.top - sw, b: lr.bottom + sw })) add('overlap', name(a) + '  X  chart ' + what);
-          return;
-        }
-        const inv = m.inverse();
-        for (let x = tb.l; x <= tb.r; x += 2) for (let y = tb.t; y <= tb.b; y += 2) {
-          const p = new DOMPoint(x, y).matrixTransform(inv);
-          if (s.isPointInStroke(p) || s.isPointInFill(p)) { add('overlap', name(a) + '  X  chart ' + what); return; }
-        }
-      });
-    });
-    const vb = cg.viewBox.baseVal, m0 = cg.getScreenCTM();
-    if (m0) ct.forEach((a) => {
-      // glyph box (top and bottom 20 percent of the line box trimmed: digits have no descender, so the slack is not ink)
-      const top = a.r.top + a.r.height * 0.2, bot = a.r.bottom - a.r.height * 0.2;
-      if (a.r.left < m0.e - 0.5 || top < m0.f - 0.5 || a.r.right > m0.e + vb.width * m0.a + 0.5 || bot > m0.f + vb.height * m0.d + 0.5) add('clip', name(a) + '  outside the chart SVG box');
-    });
-    const td = cg.querySelector('text.td'), tdb = cg.querySelector('rect.tdb');
-    if (td && tdb) { const a = td.getBoundingClientRect(), b = tdb.getBoundingClientRect(); if (a.left < b.left || a.right > b.right || a.top < b.top - 0.5 || a.bottom > b.bottom + 0.5) add('clip', name({ e: td }) + '  outside its label box'); }
   }
   // (b) clip
   units.forEach((u) => {
@@ -381,21 +317,10 @@ try {
     await state('home');
     // home -> dash by keyboard (default focus, one Enter)
     let n = await tlen(); await key('Enter'); let r = await waitTl(n); await state('dash');
-    // dash -> call
-    n = await tlen(); await click('[data-go="call"]'); r = await waitTl(n); await state('call');
-    await click('[data-call="ship"]'); await sleep(200); await state('call-selected');
-    await click('[data-call="wait"]'); await sleep(200);
-    check('lock button enabled after a pick', (await ev("!document.getElementById('lockCall').disabled")), '');
-    // lock by pressing the same slab again
-    n = await tlen(); await click('[data-call="wait"]'); r = await waitTl(n); await state('catch');
-    await click('[data-trap="peeking"]'); await sleep(80); await click('[data-trap="under"]'); await sleep(200); await state('catch-two-picked');
-    await click('[data-trap="srm"]'); await sleep(150);
-    check('third pick replaces the first (max 2)', (await ev("[...document.querySelectorAll('[data-trap][aria-pressed=true]')].map((b) => b.dataset.trap).join()")) === 'under,srm', '');
-    await click('[data-trap="clean"]'); await sleep(100);
-    check('clean is exclusive', (await ev("[...document.querySelectorAll('[data-trap][aria-pressed=true]')].map((b) => b.dataset.trap).join()")) === 'clean', '');
-    await click('[data-trap="peeking"]'); await sleep(100);
-    // lock catch -> reveal (E2), then test skip: click during the transition, then a second click inside the 300 ms window must be ignored
-    n = await tlen(); await click('#lockCatch');
+    // dash -> puzzle screen (placeholder), finish it -> reveal (E2), then test skip: click during the transition, then a second click inside 300 ms must be ignored
+    n = await tlen(); await click('[data-go="call"]'); r = await waitTl(n); await state('puzzle');
+    check('puzzle screen shows the placeholder question', (await ev("document.getElementById('puzzleQ').textContent")).length > 10, '');
+    n = await tlen(); await click('#lockCall');
     if (MODE === 'full' && !BLOCK_MOTION && !STUB) {
       await sleep(70); const c = await center('.bar #motionBtn'); const t1 = Date.now(); await mouse(c.x, c.y); r = await waitTl(n); const tSkip = Date.now() - t1;
       check('input during the reveal skips it to the end state', r.skipped === true || r.used === 'instant', JSON.stringify({ skipped: r.skipped, used: r.used }));
@@ -410,7 +335,7 @@ try {
     n = await tlen(); await click('[data-go="share"]'); r = await waitTl(n); await state('share');
     await click('#shareBtn'); await sleep(300);
     check('copy gives feedback', (await ev("!!document.querySelector('.copied')")), '');
-    check('share text under 100 characters, no verdict word', await ev("(() => { const t = document.getElementById('shareTxt').textContent.replace(/https?:[^ ]*/, ''); return t.length < 100 && !/ship|wait|kill|peeking|under|srm|novelty/i.test(t.replace(/Ship or Wait/i, '')); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    check('share text under 100 characters and names coderun SQL', await ev("(() => { const t = document.getElementById('shareTxt').textContent; return t.length < 100 && t.startsWith('coderun SQL #'); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
     // share -> archive -> play an earlier day -> dash (archive banner)
     n = await tlen(); await click('[data-go="arch"]'); r = await waitTl(n); await state('archive');
     const tiles = await ev("[...document.querySelectorAll('[data-day]')].map((b) => b.dataset.day + ':' + b.className.includes('un')).join()");
@@ -421,8 +346,7 @@ try {
     n = await tlen(); await click('[data-play]'); r = await waitTl(n); await state('archive-dash');
     check('archive play shows the streak banner', await ev("[...document.querySelectorAll('[data-banner]')].some((b) => !b.hidden && b.offsetParent !== null)"), '');
     n = await tlen(); await click('[data-go="call"]'); r = await waitTl(n);
-    await click('[data-call="kill"]'); await sleep(100); n = await tlen(); await click('#lockCall'); r = await waitTl(n);
-    await click('[data-trap="novelty"]'); await sleep(100); n = await tlen(); await click('#lockCatch'); r = await waitTl(n); await sleep(500); await state('archive-reveal');
+    n = await tlen(); await click('#lockCall'); r = await waitTl(n); await sleep(500); await state('archive-reveal');
     // Home via the bar -> how -> home -> settings -> home
     n = await tlen(); await click('#homeBtn'); r = await waitTl(n);
     check('home after a play shows the played score', (await ev("document.getElementById('playNo').textContent")).startsWith('played'), await ev("document.getElementById('playNo').textContent"));

@@ -10,7 +10,7 @@ export const ALLOW = [
   ['', /^(index|404|privacy)\.html$|^(favicon|icons)\.svg$/],
   ['css', /^[a-z-]+\.css$/],
   ['js', /^[a-z-]+\.js$/],
-  ['data', /^scenarios\.json$/],
+  ['data', /^puzzles\.json$/],
   ['fonts', /^[A-Za-z0-9-]+\.woff2$|^OFL-[A-Za-z]+\.txt$/],
   ['engine', /^(score|share)\.mjs$/], // the page runs the scorer itself (PRD 6.1); the generator, solvers and bars stay off the site
 ];
@@ -38,7 +38,7 @@ export function buildDist(root, out) {
       if (!files.includes(target)) throw new Error(`${f} imports ${m[1]}, which is not in the deploy set`);
     }
   }
-  for (const must of ['index.html', 'data/scenarios.json', 'js/app.js']) if (!files.includes(must)) throw new Error('deploy set lacks ' + must);
+  for (const must of ['index.html', 'data/puzzles.json', 'js/app.js']) if (!files.includes(must)) throw new Error('deploy set lacks ' + must);
   return files.sort();
 }
 

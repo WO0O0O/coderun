@@ -1,13 +1,11 @@
 {
-  "name": "ship-or-wait",
+  "name": "coderun",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Ship or Wait: a daily game about calling A/B tests. No runtime dependencies.",
+  "description": "coderun: a daily SQL puzzle game. No runtime dependencies.",
   "scripts": {
-    "test": "node --test",
-    "gate": "node engine/generate.mjs gate",
-    "verify": "node engine/verify.mjs"
+    "test": "node --test"
   },
   "engines": { "node": ">=20" }
 }

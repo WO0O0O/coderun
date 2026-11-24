@@ -1,50 +1,14 @@
-// Scorer: total 100 = call points (best 70, others at most 35) + catch points (30). Pure arithmetic only:
-// no transcendental functions, so this file can run in the browser and give identical results everywhere.
-// Constants are PROPOSED. callBest, otherCap, catchMax, catchMiss are TUNED-TO-BARS.
-export const K = {
-  pAlt: 0.4, // default prior probability of a real effect (a scenario supplies its own winRate)
-  tau: 4, // sd of the real effect when there is one (percent)
-  horizonWeeks: 26, // each week of delay forfeits 1/26 of the benefit
-  fWait: 0.4, // fixed cost of extending a test, lift-equivalent percent (the displayed extendCost is fWait x valuePerPct)
-  shapeK: 2, // non-best call: otherCap * ((EV - worst EV) / (best EV - worst EV)) ^ shapeK
-  callBest: 70,
-  otherCap: 35,
-  catchMax: 30,
-  catchMiss: 15,
-};
-export const TRAPS = ['peeking', 'under', 'srm', 'novelty']; // plus the exclusive option 'clean'
+// Scorer for one puzzle, pure arithmetic (runs in the browser and in the tests).
+// Rule: by attempts, 100 / 80 / 60 / 40 / 20, a hint costs 10, unsolved scores 0.
+// A puzzle where the hint was used and not solved scores 0.
+// PLACEHOLDER constants: they are tuned when the scoring is reviewed, and any change is written down first. TUNED-TO-BARS applies once bars exist.
+export const ATTEMPT_POINTS = [100, 80, 60, 40, 20];
+export const MAX_ATTEMPTS = ATTEMPT_POINTS.length;
+export const HINT_COST = 10;
 
-// Call points for the three verdicts from their expected values, in the order [ship, kill, wait].
-export function callPoints(vals) {
-  const best = Math.max(...vals);
-  const worst = Math.min(...vals);
-  return vals.map((v) => (v === best ? K.callBest : Math.round(K.otherCap * ((v - worst) / (best - worst)) ** K.shapeK)));
-}
-
-// Catch points. truth: trap ids present (empty array = clean). picks: 1 or 2 ids from TRAPS, or ['clean'] alone.
-// Empty truth: only ['clean'] scores (catchMax). Non-empty truth: clean scores 0, otherwise
-// max(0, catchMax * hits / |truth| - catchMiss * misses). Invalid pick sets (none, over 2, duplicates, clean mixed) throw.
-export function catchScore(truth, picks) {
-  const ok = picks.length >= 1 && picks.length <= 2 && new Set(picks).size === picks.length && picks.every((p) => p === 'clean' || TRAPS.includes(p));
-  if (!ok || (picks.includes('clean') && picks.length > 1)) throw new Error('invalid pick set: ' + JSON.stringify(picks));
-  if (truth.length === 0) return picks[0] === 'clean' ? K.catchMax : 0;
-  if (picks[0] === 'clean') return 0;
-  const hits = picks.filter((p) => truth.includes(p)).length;
-  const misses = picks.length - hits;
-  return Math.max(0, (K.catchMax * hits) / truth.length - K.catchMiss * misses);
-}
-
-// Every legal pick set: clean, 4 singles, 6 pairs (11 in all).
-export function allPicks() {
-  const o = [['clean'], ...TRAPS.map((t) => [t])];
-  for (let i = 0; i < TRAPS.length; i++) for (let j = i + 1; j < TRAPS.length; j++) o.push([TRAPS[i], TRAPS[j]]);
-  return o;
-}
-
-// Total for one play. call: 'ship' | 'wait' | 'kill'. points: scenario.points. picks as in catchScore.
-export function totalScore(points, call, truth, picks) {
-  if (!(call in points)) throw new Error('invalid call: ' + call);
-  const callPts = points[call];
-  const catchPts = catchScore(truth, picks);
-  return { call: callPts, catch: catchPts, total: callPts + catchPts };
+// attempts: runs that reached the checker (1 to MAX_ATTEMPTS). solved: did the last one match. hint: was the hint opened.
+export function attemptScore(attempts, solved, hint) {
+  if (!Number.isInteger(attempts) || attempts < 1 || attempts > MAX_ATTEMPTS) throw new Error('invalid attempts: ' + attempts);
+  if (!solved) return 0;
+  return Math.max(0, ATTEMPT_POINTS[attempts - 1] - (hint ? HINT_COST : 0));
 }

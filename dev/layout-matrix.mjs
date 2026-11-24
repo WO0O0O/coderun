@@ -1,4 +1,4 @@
-// Runs dev/contrast.mjs (token pairs), then dev/clickthrough.mjs for every viewport x mode (1920x1080, 1470x956, 820x1180, 390x844; Full and Calm),
+// Runs dev/contrast.mjs (token pairs), then dev/clickthrough.mjs for every viewport x mode (1920x1080, 1470x956, 820x1180, 390x844; Full and Calm; laptop widths first, 390 phone is secondary),
 // the two boot-failure runs (motion hung, boot throws) at 1470x956, and the date runs of M4 (launch day, day 30 at two widths, after day 30),
 // and prints one line per run with the layout finding counts (overlap, clip, outside) and the result-column balance (SANITY).
 // Runs from 2026-11-24 on play with a seeded history (--history): three backlog days played from the archive, days 0 and 1 played on their day.

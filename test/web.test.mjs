@@ -186,7 +186,7 @@ test('store: corrupt localStorage loads without throwing and is reported, never 
 });
 
 test('store: one bad day is dropped, good days kept, prefs kept', () => {
-  const raw = JSON.stringify({ v: 1, langs: { sql: { days: { 4: play(), 5: play({ score: 99 }), 6: play({ tries: ['hit', 'zap'] }), 7: play({ attempts: 6 }), 8: play({ solved: false, score: 0, tries: ['miss', 'miss', 'miss', 'miss', 'miss'], attempts: 5 }) } } }, prefs: { motion: 'calm', sound: 'on' } });
+  const raw = JSON.stringify({ v: 1, langs: { sql: { days: { 4: play(), 5: play({ score: 99 }), 6: play({ tries: ['hit', 'zap'] }), 7: play({ attempts: 6 }), 8: play({ solved: false, score: 0, tries: ['miss', 'miss', 'miss', 'miss', 'miss'], attempts: 5, runs: 5 }) } } }, prefs: { motion: 'calm', sound: 'on' } });
   const r = parseState(raw);
   assert.deepEqual(Object.keys(r.state.langs.sql.days), ['4', '8']);
   assert.equal(r.corrupt, true);

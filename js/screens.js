@@ -1,7 +1,6 @@
 // Screen renderers. Markup is built from strings with every value escaped; no inline style attributes (the CSP forbids them):
 // a value that CSS needs (a width, a position) travels as data-css="prop:value;prop:value" and applyCss() sets it through the CSSOM.
-import { CALL_ORDER, CALL_INFO, TRAP_ORDER, TRAP_INFO, callCosts, dateOfDay, fmtInt, fmtMoney, fmtP, fmtSigned, puzzleNumber, archiveDays, calendarDays, calendarState } from './model.js';
-import { buildChart } from './chart.js';
+import { dateOfDay, puzzleNumber, archiveDays, calendarDays, calendarState } from './model.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const ico = (id, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#' + id + '"/></svg>';
@@ -40,7 +39,7 @@ export function ransom(el, text, rot) {
   if (keep) el.appendChild(keep);
 }
 
-// Home scene: receding flat chart bars (own subject, no characters), from a fixed seed so it never changes.
+// Home scene: receding flat bars (placeholder subject from the copy; replaced by table rows in the UI step), from a fixed seed so it never changes.
 export function buildScene(el) {
   const VX = 1120, VY = 330;
   let o = '', seed = 11;
@@ -89,8 +88,8 @@ export function setEcho(doc, text) {
 
 export function fillHome(doc, v) {
   const out = v.today > v.last; // past the last published day: no puzzle today, the archive still works
-  $(doc, '#homeSub').textContent = out ? 'A daily experiment call' : 'A daily experiment call. Puzzle #' + puzzleNumber(v.today);
-  $(doc, '#playNo').textContent = v.played ? 'played ' + v.played.score : out ? 'none today' : '#' + puzzleNumber(v.today);
+  $(doc, '#homeSub').textContent = out ? 'A daily SQL puzzle' : 'A daily SQL puzzle. Puzzle #' + puzzleNumber(v.today);
+  $(doc, '#playNo').textContent = v.played ? (v.played.solved ? 'played ' + v.played.score : 'played, not solved') : out ? 'none today' : '#' + puzzleNumber(v.today);
   const note = $(doc, '#homeNote');
   const msg = v.notice === 'corrupt' ? 'Saved progress on this device could not be read and was reset.' : !v.persistent ? 'Progress is not being saved on this device (storage is blocked). You can still play.' : '';
   note.textContent = msg;
@@ -99,122 +98,67 @@ export function fillHome(doc, v) {
 
 function banners(doc, arch) { $$(doc, '[data-banner]').forEach((b) => { b.hidden = !arch; }); }
 
+// Today's puzzle card (placeholder content until the puzzle formats are built).
 export function fillDash(doc, v) {
-  const { sc, dayN, entry } = v;
+  const { pz, dayN, entry } = v;
   banners(doc, v.arch);
   $(doc, '#dashNo').textContent = '#' + puzzleNumber(dayN);
-  $(doc, '#dashDay').textContent = v.arch ? 'Archive' : 'Today'; // not "Day N": a second number next to the puzzle number and the experiment's own days run
+  $(doc, '#dashDay').textContent = v.arch ? 'Archive' : 'Today';
   $(doc, '#dashDate').textContent = fmtDate(dayN);
   $(doc, '#dashStreak').textContent = v.streak;
-  $(doc, '#ctxQ').textContent = sc.context + '.';
-  const ro = sc.readout;
+  $(doc, '#ctxQ').textContent = pz.title + ': ' + pz.question;
   const row = (k, val) => '<div><dt>' + esc(k) + '</dt><dd class="num">' + esc(val) + '</dd></div>';
-  $(doc, '#ctxDl').innerHTML = row('Metric', sc.metric + ', control ' + ro.rateA.toFixed(2) + '%') + row('A win is worth', fmtMoney(sc.valuePerPct) + ' a year per 1% relative lift') +
-    row('Rollout cost', fmtMoney(sc.rolloutCost)) + row('Wait longer', sc.extendDays + ' more days, ' + fmtMoney(sc.extendCost)) +
-    row('Track record', Math.round(sc.winRate * 100) + '% of past tests of this kind won');
-  const [A, B] = sc.arms;
-  $(doc, '#rdTable').innerHTML = '<caption class="sr">Readout, day ' + sc.daysRun + ' of ' + sc.plannedDays + '</caption><thead><tr><th scope="col">Arm</th><th scope="col">Visitors</th><th scope="col"><span class="lg">Conversions</span><span class="sm">Conv.</span></th><th scope="col">Rate</th></tr></thead><tbody>' +
-    '<tr><th scope="row">Control</th><td>' + fmtInt(A.n) + '</td><td>' + fmtInt(A.conv) + '</td><td>' + ro.rateA.toFixed(2) + '%</td></tr>' +
-    '<tr><th scope="row">Variant</th><td>' + fmtInt(B.n) + '</td><td>' + fmtInt(B.conv) + '</td><td>' + ro.rateB.toFixed(2) + '%</td></tr></tbody>';
-  $(doc, '#rdKv').innerHTML = row('Relative lift', fmtSigned(ro.lift)) + row('95% interval', fmtSigned(ro.lo) + ' to ' + fmtSigned(ro.hi)) + row('p-value', fmtP(ro.p)) +
-    row('Days run', sc.daysRun + ' of ' + sc.plannedDays) + row('Traffic split', sc.split.a.toFixed(1) + ' / ' + sc.split.b.toFixed(1)) + row('Split test p', fmtP(sc.split.chiP)) +
-    row('Last 7 days lift', fmtSigned(sc.last7.lift) + ' (' + Math.min(7, sc.daysRun) + ' days)');
-  $(doc, '#rdChart').innerHTML = buildChart(sc);
+  $(doc, '#ctxDl').innerHTML = row('Format', pz.kind === 'write' ? 'Write the query' : 'Read the query') + row('Level', pz.level + ' of 7') + row('Language', 'SQL');
   const act = $(doc, '#dashActions');
   if (entry) {
     act.innerHTML = '<div class="slab h played-band" role="status"><span class="big disp num">' + entry.score + '</span><span><b>' + (v.arch ? 'Played: ' : 'Today: played, score ') + entry.score + '/100</b><br>Your result is saved on this device.</span></div>' +
       '<button class="slab h btn" data-view="' + dayN + '"><span class="sk">See your result<span class="ar" aria-hidden="true">&rarr;</span></span></button>' +
       '<button class="slab k btn" data-go="arch"><span class="sk">Play an earlier puzzle</span></button>';
   } else {
-    act.innerHTML = '<button class="slab h btn" data-go="call"><span class="sk">Make your call<span class="ar" aria-hidden="true">&rarr;</span></span></button><p class="hint">One call, final. The catch is asked after.</p>';
+    act.innerHTML = '<button class="slab h btn" data-go="call"><span class="sk">Open the puzzle<span class="ar" aria-hidden="true">&rarr;</span></span></button><p class="hint">Placeholder puzzle: the real puzzles arrive with the engine.</p>';
   }
 }
 
+// The puzzle screen (id s-call is kept from the copy so the transitions and layout rules stay in place). Placeholder body.
 export function fillCall(doc, v) {
-  const { sc } = v;
+  const { pz } = v;
   banners(doc, v.arch);
-  $(doc, '#recap').innerHTML = '<span>Day <b>' + sc.daysRun + '</b> of ' + sc.plannedDays + '</span><span>Lift <b>' + fmtSigned(sc.readout.lift) + '</b></span><span>p <b>' + fmtP(sc.readout.p) + '</b></span><span>Rollout <b>' + fmtMoney(sc.rolloutCost) + '</b></span>';
-  const costs = callCosts(sc);
-  $(doc, '#callsB').innerHTML = '<div class="stackB">' + CALL_ORDER.map((k, i) => '<div data-st><button class="slab call row" data-css="--i:' + i + '" data-call="' + k + '" aria-pressed="false" aria-label="' + CALL_INFO[k].label + ', ' + esc(costs[k]) + '">' +
-    ico(CALL_INFO[k].icon, 'gl') + '<span class="nm disp">' + CALL_INFO[k].label + '</span><span class="cost">' + esc(costs[k]) + '</span></button></div>').join('') + '</div><div class="slab h lay panelB" data-st id="panelB"></div>';
-  applyCss($(doc, '#callsB'));
-}
-export function renderCalls(doc, sel, sc) {
-  $$(doc, '[data-call]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.call === sel)));
-  const costs = callCosts(sc);
-  const c = sel && CALL_INFO[sel];
-  $(doc, '#panelB').innerHTML = c ? '<div class="hero" aria-hidden="true">' + ico(c.icon) + '</div><div class="nm disp">' + c.label + '</div><div class="cost">' + esc(costs[sel]) + '</div>'
-    : '<div class="hero" aria-hidden="true">' + ico('i-beaker') + '</div><div class="nm disp">Pick one</div><div class="cost">Three calls. One is final.</div>';
-  $(doc, '#lockCall').disabled = !sel;
-  $(doc, '#lockCallT').textContent = sel ? 'Lock in ' + CALL_INFO[sel].label : 'Lock in call';
-  $(doc, '#callHint').textContent = sel ? 'Press ' + CALL_INFO[sel].label + ' again, or this button, to lock it in.' : 'Pick one. Press it again, or this button, to lock it in.';
-}
-
-export function fillCatch(doc, v) {
-  banners(doc, v.arch);
-  $(doc, '#catchB').innerHTML = '<div class="stackC">' + TRAP_ORDER.map((k, i) => '<div data-st><button class="slab rowc" data-css="--i:' + i + '" data-trap="' + k + '" aria-pressed="false">' + ico(TRAP_INFO[k].icon, 'gl') +
-    '<span class="nm disp">' + esc(TRAP_INFO[k].label) + '</span><span class="tk">' + ico('i-tick') + '<span class="tkw">PICKED</span></span></button></div>').join('') +
-    '</div><div class="slab h lay panelC" data-st><div class="hero" id="heroC" aria-hidden="true"></div><div class="big disp num" id="cntB">0 of 2</div><div class="disp sm">picked</div></div>';
-  applyCss($(doc, '#catchB'));
-}
-export function renderCatch(doc, picks) {
-  $$(doc, '[data-trap]').forEach((b) => b.setAttribute('aria-pressed', String(picks.indexOf(b.dataset.trap) > -1)));
-  $(doc, '#cntB').textContent = picks.length + ' of 2';
-  const last = picks[picks.length - 1];
-  $(doc, '#heroC').innerHTML = last ? ico(TRAP_INFO[last].icon) : ico('i-beaker');
-  $(doc, '#lockCatch').disabled = !picks.length;
-}
-
-function compareHtml(cmp) {
-  return cmp.buckets.map((b) => '<div class="hrow' + (b.mine ? ' me' : '') + '"><span>Score ' + b.lo + '-' + b.hi + '</span><span class="bar2"><i data-css="width:' + (b.share * 100).toFixed(1) + '%"></i></span><span>' + b.pct + '%</span>' + (b.mine ? '<span class="you">YOU</span>' : '<span></span>') + '</div>').join('');
+  $(doc, '#recap').innerHTML = '<span>Puzzle <b>#' + puzzleNumber(v.dayN) + '</b></span><span>Level <b>' + pz.level + '</b></span><span>' + (pz.kind === 'write' ? 'Write' : 'Read') + '</span>';
+  $(doc, '#puzzleQ').textContent = pz.question;
 }
 
 export function fillReveal(doc, v) {
-  const { res, sc, cmp } = v;
+  const { res } = v;
   banners(doc, v.arch);
   const y = $(doc, '#mkYou');
   // the marker slab is about 230 px wide on desktop and 210 px on a phone: near the ends it hangs from its edge instead of its centre
   const narrow = typeof matchMedia === 'function' && matchMedia('(max-width:700px)').matches;
   const edge = narrow ? 32 : 12;
-  y.className = 'mk mkyou ' + (res.total < edge ? 'a-l' : res.total > 100 - edge ? 'a-r' : '');
-  y.style.setProperty('--p', res.total);
+  y.className = 'mk mkyou ' + (res.score < edge ? 'a-l' : res.score > 100 - edge ? 'a-r' : '');
+  y.style.setProperty('--p', res.score);
   const b = $(doc, '#mkBest');
   b.style.setProperty('--p', 100);
   b.className = 'mk mkbest a-r';
   const sn = $(doc, '#scoreNum');
-  sn.textContent = res.total;
-  sn.dataset.final = String(res.total);
+  sn.textContent = res.score;
+  sn.dataset.final = String(res.score);
   $(doc, '#mkYouLb').textContent = 'Your score';
-  $(doc, '#endYou').innerHTML = ico(CALL_INFO[res.call].icon) + '<span>Your call: ' + CALL_INFO[res.call].label + '</span>';
-  $(doc, '#endBest').innerHTML = ico(CALL_INFO[res.best].icon) + '<span>Best call: ' + CALL_INFO[res.best].label + '</span>';
-  $(doc, '#reasons').innerHTML = res.reasons.map((t, i) => '<li class="slab w" data-st><span class="n disp">' + (i + 1) + '</span><span>' + esc(t) + '</span></li>').join('');
-  $(doc, '#parts').innerHTML = '<span>Call ' + res.callPts + ' of 70</span><span>Catch ' + res.catchPts + ' of 30</span><span>Total ' + res.total + ' of 100</span>';
-  $(doc, '#allCalls').innerHTML = res.callRank.map((r) => {
-    const fl = r.mine && r.best ? 'Your call + best' : r.mine ? 'Your call' : r.best ? 'Best' : '';
-    // one box per call: its name, flag and points on the first line, its own bar directly under them    return '<div class="arow' + (r.best ? ' best' : '') + '">' + ico(CALL_INFO[r.id].icon) + '<span class="nm disp">' + CALL_INFO[r.id].label + '</span><span class="fl">' + fl + '</span><span class="pt">' + r.pts + '</span><span class="meter"><i data-css="width:' + (r.pts / 70 * 100).toFixed(1) + '%"></i></span></div>';
-  }).join('');
-  const word = { right: 'caught', absent: 'not present', missed: 'missed', wrong: 'wrong' };
-  $(doc, '#tags').innerHTML = res.tags.map((t) => {
-    const clean = t.id === 'clean';
-    const state = clean ? (t.state === 'right' ? 'correct' : 'wrong') : word[t.state];
-    return '<span class="slab tg ' + (t.state === 'right' ? 'h' : t.state === 'absent' ? 'w' : 'k') + '">' + ico(TRAP_INFO[t.id].icon) + esc(TRAP_INFO[t.id].label) + ': ' + state + '</span>';
-  }).join('');
-  $(doc, '#hist').innerHTML = compareHtml(cmp);
-  $(doc, '#cmpl').innerHTML = '<li><b>' + esc(cmp.head) + '.</b> ' + esc(cmp.sentence) + '</li>' + cmp.lines.map((l) => '<li>You ' + l.verb + ' <b>' + esc(l.n) + '</b> (average ' + l.mean + ' today).</li>').join('');
-  $(doc, '#hindsight').innerHTML = '<b>Hindsight:</b> the true lift was ' + esc(fmtSigned(res.trueLift)) + '. You were scored on the evidence, not the outcome.';
-  $(doc, '#live').textContent = 'Result. You called ' + CALL_INFO[res.call].label + ' and scored ' + res.total + ' out of 100: call ' + res.callPts + ' of 70, catch ' + res.catchPts + ' of 30. The best call was ' + CALL_INFO[res.best].label + '. ' + cmp.head + '.';
+  $(doc, '#endYou').innerHTML = ico('i-flag') + '<span>' + (res.solved ? 'Solved in ' + res.attempts : 'Not solved') + '</span>';
+  $(doc, '#endBest').innerHTML = ico('i-seal') + '<span>Best: 1 attempt</span>';
+  $(doc, '#revNote').textContent = 'Placeholder result. The real reveal (the model query, the idea behind the puzzle and why wrong answers fail) arrives with the puzzle formats.';
+  $(doc, '#live').textContent = 'Result. ' + (res.solved ? 'Solved in ' + res.attempts + ' attempts. ' : 'Not solved. ') + 'Score ' + res.score + ' out of 100.';
   applyCss($(doc, '#s-reveal'));
 }
 
 export function fillShare(doc, v) {
-  const { res, cmp, streak, today, dayN, text, days } = v;
+  const { res, streak, today, dayN, text, days } = v;
   banners(doc, v.arch);
   $(doc, '#shareTxt').textContent = text;
   $(doc, '#stkN').textContent = streak.current;
   $(doc, '#stkTx').textContent = 'day streak (best ' + streak.best + ')';
   $(doc, '#burst').hidden = !(streak.current >= 2 && !v.arch);
   const run = new Set();
-  const head = days[today] && !days[today].arch ? today : today - 1;
+  const head = days[today] && !days[today].arch && days[today].solved ? today : today - 1;
   for (let k = 0; k < streak.current; k++) run.add(head - k);
   let cells = '';
   for (const n of calendarDays(today)) {
@@ -223,15 +167,8 @@ export function fillShare(doc, v) {
     cells += '<div class="slab dc' + (n === today ? ' today' : '') + (e ? '' : ' un') + '">' + (run.has(n) ? ico('i-flame') : ico('i-flag')) + '<span>#' + puzzleNumber(n) + '</span><span class="st">' + st + '</span></div>';
   }
   $(doc, '#days').innerHTML = cells;
-  $(doc, '#cmpHead').textContent = cmp.head;
-  $(doc, '#cmpSent').textContent = cmp.sentence;
-  // the strip has no text inside segments (narrow buckets overprinted); alternate fill (s1) and the highlighted bucket (me) are repeated on the legend swatches
-  const sc = (b, i) => (b.mine ? ' me' : i % 2 ? ' s1' : '');
-  $(doc, '#cmpStrip').innerHTML = '<div class="seg2" aria-hidden="true">' + cmp.buckets.map((b, i) => '<div class="sg' + sc(b, i) + '" data-css="flex:' + Math.max(b.share * 100, 4).toFixed(2) + ' 1 0"><i></i></div>').join('') + '</div>' +
-    '<ul class="sleg">' + cmp.buckets.map((b, i) => '<li class="' + sc(b, i).trim() + '"><i class="sw"></i><span>Score ' + b.lo + '-' + b.hi + ': ' + b.pct + '%</span>' + (b.mine ? '<span class="you">YOU</span>' : '') + '</li>').join('') + '</ul>';
-  $(doc, '#cmpModel').innerHTML = cmp.weights.map((w) => '<li><span>' + esc(w.n) + '</span><b>' + w.pct + '%</b></li>').join('');
   $(doc, '#bandNo').textContent = (v.arch ? 'Puzzle #' : 'Today #') + puzzleNumber(dayN);
-  $(doc, '#bandTxt').textContent = 'You scored ' + res.total + '/100. Best call: ' + CALL_INFO[res.best].label + '.';
+  $(doc, '#bandTxt').textContent = 'You scored ' + res.score + '/100.';
   applyCss($(doc, '#s-share'));
 }
 
@@ -250,14 +187,14 @@ export function fillArch(doc, v) {
     const dom = dateOfDay(n).getDate();
     if (list.indexOf(n) < 0) { g += '<div class="mt" aria-hidden="true">' + dom + '</div>'; continue; }
     const e = days[n];
-    g += '<button class="slab day' + (e ? '' : ' un') + '" data-day="' + n + '" aria-pressed="' + (n === sel) + '" aria-label="Puzzle ' + puzzleNumber(n) + ', ' + esc(fmtDateShort(n)) + ', ' + (e ? 'score ' + e.score : 'not played') + '">' +
-      '<span class="dn">' + dom + (dom === 1 || n === first ? ' ' + mon(n, { month: 'short' }) : '') + '</span>' + (e ? '<span class="sc disp num">' + e.score + '</span>' + ico(CALL_INFO[e.verdict].icon, 'gl') : '<span class="un">open</span>') + '</button>';
+    g += '<button class="slab day' + (e ? '' : ' un') + '" data-day="' + n + '" aria-pressed="' + (n === sel) + '" aria-label="Puzzle ' + puzzleNumber(n) + ', ' + esc(fmtDateShort(n)) + ', ' + (e ? (e.solved ? 'score ' + e.score : 'not solved') : 'not played') + '">' +
+      '<span class="dn">' + dom + (dom === 1 || n === first ? ' ' + mon(n, { month: 'short' }) : '') + '</span>' + (e ? '<span class="sc disp num">' + e.score + '</span>' + ico(e.solved ? 'i-tick' : 'i-flag', 'gl') : '<span class="un">open</span>') + '</button>';
   }
   const e = days[sel];
   const isToday = sel === today;
   let dt;
   if (sel === null || sel === undefined) dt = '<span class="big disp">No puzzle today</span><p>The next batch is not out yet. Pick an earlier day to play it.</p>';
-  else if (e) dt = '<span class="big disp num">' + e.score + '</span><p><b>Puzzle #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '<br>Your call: ' + CALL_INFO[e.verdict].label + '</p><button class="slab h btn small" data-view="' + sel + '"><span class="sk">See result</span></button>';
+  else if (e) dt = '<span class="big disp num">' + e.score + '</span><p><b>Puzzle #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '<br>' + (e.solved ? 'Solved in ' + e.attempts : 'Not solved') + '</p><button class="slab h btn small" data-view="' + sel + '"><span class="sk">See result</span></button>';
   else dt = '<span class="big disp">' + (isToday ? 'Today' : 'Not played') + '</span><p><b>Puzzle #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '</p>' + (isToday ? '' : '<p class="banner slab h">Does not count for your streak</p>') +
     '<button class="slab h btn small" data-play="' + sel + '"><span class="sk">' + (isToday ? 'Play today' : 'Play this day') + '</span></button>';
   g += '</div></div><div class="slab w dtl" id="dtl">' + dt + '</div>';

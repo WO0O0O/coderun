@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ship or Wait</title>
-<meta name="description" content="A daily game: read one A/B test result, then SHIP, WAIT or KILL. Scored on the decision, not the outcome.">
+<title>coderun</title>
+<meta name="description" content="A daily SQL puzzle. One small dataset, one question, a new puzzle every day.">
 <meta name="color-scheme" content="dark">
-<meta property="og:title" content="Ship or Wait">
-<meta property="og:description" content="A daily game: read one A/B test result, then SHIP, WAIT or KILL. Scored on the decision, not the outcome.">
-<meta property="og:url" content="https://shiporwait.wo0.dev/">
+<meta property="og:title" content="coderun">
+<meta property="og:description" content="A daily SQL puzzle. One small dataset, one question, a new puzzle every day.">
+<meta property="og:url" content="https://coderun.wo0.dev/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Ship or Wait">
-<meta name="twitter:description" content="A daily game: read one A/B test result, then SHIP, WAIT or KILL. Scored on the decision, not the outcome.">
+<meta name="twitter:title" content="coderun">
+<meta name="twitter:description" content="A daily SQL puzzle. One small dataset, one question, a new puzzle every day.">
 <link rel="preload" href="fonts/Anton-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/BarlowSemiCondensed-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -24,26 +24,26 @@
 <div class="wrap">
 
 <header class="bar" aria-label="Game controls">
-  <div class="brand-s disp"><svg class="ico hue" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#i-beaker"/></svg>Ship or Wait</div>
+  <div class="brand-s disp"><svg class="ico hue" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#i-beaker"/></svg>coderun</div>
   <div class="grp">
     <button class="seg" id="homeBtn" data-go="home" hidden>Home</button>
     <button class="seg" id="motionBtn" aria-pressed="false" aria-label="Motion mode: Full. Press to switch to Calm.">Motion: Full</button>
   </div>
 </header>
 
-<noscript><p class="stage-note">Ship or Wait needs JavaScript to run. Nothing is sent anywhere; your progress stays on this device.</p></noscript>
+<noscript><p class="stage-note">coderun needs JavaScript to run. Nothing is sent anywhere; your progress stays on this device.</p></noscript>
 
 <main class="stage" id="stage">
   <div class="flashlayer" id="flashlayer"><div class="flash" id="flash" hidden></div></div>
 
   <!-- LOADING SHELL: plain HTML and CSS, painted before any script runs; app.js hides it when the first screen is ready -->
-  <div class="boot" id="boot" role="status"><div class="slab k lay"><div class="nm disp">Ship or Wait</div><div class="sub">Loading today's puzzle</div></div></div>
+  <div class="boot" id="boot" role="status"><div class="slab k lay"><div class="nm disp">coderun</div><div class="sub">Loading today's puzzle</div></div></div>
 
   <!-- HOME -->
   <section class="scr home" id="s-home" data-shear="14" tabindex="-1" aria-labelledby="h-home" hidden>
     <svg class="scene" id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
-    <h2 id="h-home" class="sr">Ship or Wait, main menu</h2>
-    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">Ship or Wait</div><div class="sub" id="homeSub">A daily experiment call</div></div></div>
+    <h2 id="h-home" class="sr">coderun, main menu</h2>
+    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">coderun</div><div class="sub" id="homeSub">A daily SQL puzzle</div></div></div>
     <div class="echo disp" id="echo" aria-hidden="true" data-st></div>
     <nav class="menu" aria-label="Main menu" id="menu">
       <button class="slab mi cur" id="menuPlay" data-go="dash" data-echo="Play" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-rocket"/></svg><span class="nm disp">Play today</span><span class="no num" id="playNo"></span></button>
@@ -57,7 +57,7 @@
   <!-- DASHBOARD -->
   <section class="scr" id="s-dash" data-shear="6" tabindex="-1" aria-labelledby="h-dash" hidden>
     <div class="hd">
-      <div class="slab k lay t ttl" data-st><h2 id="h-dash" class="disp" data-r="Ship or Wait"><span class="b hue-txt" id="dashNo"></span></h2></div>
+      <div class="slab k lay t ttl" data-st><h2 id="h-dash" class="disp" data-r="coderun"><span class="b hue-txt" id="dashNo"></span></h2></div>
       <div class="side">
         <div class="slab h banner" data-banner data-st hidden>Archive puzzle: does not count for your streak</div>
         <div class="slab h pill breathe" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-flag"/></svg><span class="big num" id="dashDay"></span><span id="dashDate"></span></div>
@@ -69,47 +69,21 @@
         <p class="q" id="ctxQ"></p>
         <dl id="ctxDl"></dl>
       </div>
-      <div class="slab w rdo" data-st>
-        <h3 class="disp"><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-bars"/></svg>Experiment readout</h3>
-        <table class="rd" id="rdTable"></table>
-        <dl class="kv" id="rdKv"></dl>
-        <div id="rdChart"></div>
-        <ul class="clg" aria-label="Chart key">
-          <li><i class="sw ln"></i>Lift so far (variant vs control)</li>
-          <li><i class="sw bnd"></i>95% interval</li>
-          <li><i class="sw dsh"></i>0% = no difference</li>
-          <li><i class="sw end"></i>Right edge = planned end</li>
-        </ul>
-        <p class="foot">Synthetic data, not real experiments. Not statistical or business advice.</p>
-      </div>
     </div>
     <div class="actions" id="dashActions" data-st></div>
   </section>
 
-  <!-- CALL -->
+  <!-- PUZZLE (placeholder body; the id s-call is kept from the copy) -->
   <section class="scr" id="s-call" data-shear="12" tabindex="-1" aria-labelledby="h-call" hidden>
     <div class="hd">
-      <div class="slab k lay t" data-st><h2 id="h-call" class="disp" data-r="Your call"></h2></div>
+      <div class="slab k lay t" data-st><h2 id="h-call" class="disp" data-r="Today's puzzle"></h2></div>
       <div class="side">
         <div class="slab h banner" data-banner data-st hidden>Archive puzzle: does not count for your streak</div>
         <div class="recap slab k pill" data-st id="recap"></div>
       </div>
     </div>
-    <div class="callsB" role="group" aria-label="Choose SHIP, WAIT or KILL" id="callsB"></div>
-    <div class="actions" data-st><button class="slab h btn" id="lockCall" disabled><span class="sk" id="lockCallT">Lock in call</span></button><p class="hint" id="callHint">Pick one. Press it again, or this button, to lock it in.</p></div>
-  </section>
-
-  <!-- CATCH -->
-  <section class="scr" id="s-catch" data-shear="10" tabindex="-1" aria-labelledby="h-catch" hidden>
-    <div class="hd">
-      <div class="slab k lay t" data-st><h2 id="h-catch" class="disp" data-r="What is the catch?"></h2></div>
-      <div class="side">
-        <div class="slab h banner" data-banner data-st hidden>Archive puzzle: does not count for your streak</div>
-        <div class="slab k pill" data-st><span>Call locked.</span><span class="dim">Pick 1 or 2.</span></div>
-      </div>
-    </div>
-    <div class="catchB" id="catchB" role="group" aria-label="Choose one or two catches"></div>
-    <div class="actions" data-st><button class="slab h btn" id="lockCatch" disabled><span class="sk">Lock catch</span></button><p class="hint">No hint until you lock. Asking after the call never reveals it.</p></div>
+    <div class="slab w ctx" data-st><p class="q" id="puzzleQ"></p><p class="hint">Placeholder: the table view and the query editor arrive with the engine.</p></div>
+    <div class="actions" data-st><button class="slab h btn" id="lockCall"><span class="sk" id="lockCallT">Finish placeholder puzzle</span></button><p class="hint" id="callHint">Records a first-attempt solve so the result, share and archive screens can be tried.</p></div>
   </section>
 
   <!-- RESULT -->
@@ -126,29 +100,7 @@
       <div class="mk mkyou" id="mkYou"><div class="slab h lay"><span class="sc disp num" id="scoreNum" data-final="0">0</span><span class="lb" id="mkYouLb">Your score</span></div></div>
       <div class="mk mkbest" id="mkBest"><i class="dm"></i><span class="lb">Perfect: 100</span></div>
     </div>
-    <div class="rv-cols">
-      <div class="rv-l">
-        <ol class="reasons" id="reasons"></ol>
-        <div class="tags" id="tags" data-st></div>
-        <div class="slab w all" data-st>
-          <h3 class="disp">Your score, in parts</h3>
-          <div class="parts num" id="parts"></div>
-          <h3 class="disp">All three calls</h3>
-          <div id="allCalls"></div>
-          <p class="foot">Call points: 70 for the best call, at most 35 for any other. Catch points: up to 30.</p>
-        </div>
-      </div>
-      <div class="rv-r">
-        <div class="slab w cmp" data-st>
-          <h3 class="disp" data-r="You vs other players"></h3>
-          <p class="note"><b>Estimated from simulated players, not real people.</b> Same model as on the share page (weights shown there).</p>
-          <div class="hist" id="hist"></div>
-          <ul class="cmpl" id="cmpl"></ul>
-          <p class="note">Switches to real player counts once enough players exist (aggregate only).</p>
-        </div>
-      </div>
-    </div>
-    <div class="slab w hind" data-st id="hindsight"></div>
+    <div class="slab w hind" data-st id="revNote"></div>
     <div class="actions" data-st><button class="slab h btn" data-go="share"><span class="sk">Share and streak<span class="ar" aria-hidden="true">&rarr;</span></span></button></div>
     <div class="sr" id="live" aria-live="polite"></div>
   </section>
@@ -171,22 +123,6 @@
       </div>
       <div><div class="days" id="days" data-st></div></div>
     </div>
-    <div class="slab w cmp cmpwide" data-st>
-      <h3 class="disp" data-r="You vs other players"></h3>
-      <div class="cmpgrid">
-        <div>
-          <div class="cmphead disp" id="cmpHead"></div>
-          <p id="cmpSent"></p>
-          <div id="cmpStrip"></div>
-        </div>
-        <div>
-          <p class="note"><b>Estimated from simulated players, not real people.</b> One model of who plays this puzzle. These shares were fixed before your score was looked at:</p>
-          <ul class="wts" id="cmpModel"></ul>
-          <p class="note">Why: always SHIP, KILL or WAIT are common habits, so they are modelled; random guessing is the baseline. The shares are assumptions, not data.</p>
-        </div>
-      </div>
-      <p class="note">Switches to real players once enough play (aggregate counts only, no names).</p>
-    </div>
     <div class="band" data-st><span class="big disp" id="bandNo"></span><span id="bandTxt" class="tx num"></span></div>
     <div class="actions" data-st><button class="slab h btn" data-go="arch"><span class="sk">Play an earlier puzzle<span class="ar" aria-hidden="true">&rarr;</span></span></button><button class="slab k btn" data-go="home"><span class="sk">Home</span></button></div>
   </section>
@@ -205,11 +141,11 @@
   <section class="scr" id="s-how" data-shear="8" tabindex="-1" aria-labelledby="h-how" hidden>
     <div class="hd"><div class="slab k lay t" data-st><h2 id="h-how" class="disp" data-r="How to play"></h2></div></div>
     <ol class="howl">
-      <li class="slab w" data-st><span class="n disp">1</span><span>Read today's experiment readout. It looks like a normal dashboard: visitors, conversions, lift, interval, p-value, days run, traffic split and a daily chart.</span></li>
-      <li class="slab w" data-st><span class="n disp">2</span><span>Make one call: SHIP the change, WAIT for more data, or KILL it. It is final. The best call scores 70 points; any other call scores at most 35.</span></li>
-      <li class="slab w" data-st><span class="n disp">3</span><span>Name the catch: pick 1 or 2 traps (peeking, underpowered, split mismatch, novelty), or "nothing, it is clean". The exact catch scores 30. A wrong second pick costs points.</span></li>
+      <li class="slab w" data-st><span class="n disp">1</span><span>Each day has one SQL puzzle on a small dataset. Some days you write a query. Some days you read a query and answer a question about it.</span></li>
+      <li class="slab w" data-st><span class="n disp">2</span><span>You get up to 5 attempts. The fewer you use, the higher the score: 100 for the first, then 80, 60, 40 and 20.</span></li>
+      <li class="slab w" data-st><span class="n disp">3</span><span>Share a spoiler-free result line and keep a daily streak. Earlier puzzles are in the archive and do not count for the streak.</span></li>
     </ol>
-    <p class="stage-note">Total score is out of 100: call 70 plus catch 30. You are scored on the evidence shown, not on how the test turned out. The model behind the scoring is a stated choice, not the only valid way to decide.</p>
+    <p class="stage-note">This is the placeholder shell: the puzzle formats and the SQL engine are still to be built.</p>
     <div class="actions" data-st><button class="slab h btn" data-go="home"><span class="sk">Back to home</span></button></div>
   </section>
 

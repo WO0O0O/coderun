@@ -1,27 +1,14 @@
 // Pure game model: day numbers, puzzle choice, result view model, streak. No DOM, no storage, runs in Node and the browser.
 // The scorer is engine/score.mjs itself (the page runs the same file the tests run).
-import { totalScore } from '../engine/score.mjs';
+import { attemptScore } from '../engine/score.mjs';
 
 // LAUNCH_DAY: day 0 of the puzzle calendar, as YYYY-MM-DD in the player's local calendar. THE ONLY PLACE the launch date is written.
-export const LAUNCH_DAY = '2026-11-24';
+// PLACEHOLDER: there is no launch date yet; the game launches when it is finished. Set the real date at the end of the build.
+export const LAUNCH_DAY = '2026-12-01';
+export const LAUNCH_DAY_IS_PLACEHOLDER = true;
 const [LY, LM, LD] = LAUNCH_DAY.split('-').map(Number);
 export const LAUNCH = { y: LY, m: LM - 1, d: LD }; // m is a JS month index (0 to 11)
-export const BACKLOG_DAYS = 6; // days -6 to -1 are published before launch so a new player has something in the archive (6 days before, 30 after)
-
-export const CALL_ORDER = ['ship', 'wait', 'kill'];
-export const CALL_INFO = {
-  ship: { label: 'SHIP', icon: 'i-rocket', notch: 'n-ship' },
-  wait: { label: 'WAIT', icon: 'i-watch', notch: 'n-wait' },
-  kill: { label: 'KILL', icon: 'i-plug', notch: 'n-kill' },
-};
-export const TRAP_ORDER = ['peeking', 'under', 'srm', 'novelty', 'clean'];
-export const TRAP_INFO = {
-  peeking: { label: 'Peeking', icon: 'i-lens' },
-  under: { label: 'Underpowered', icon: 'i-batt' },
-  srm: { label: 'Split mismatch', icon: 'i-bal' },
-  novelty: { label: 'Novelty', icon: 'i-flare' },
-  clean: { label: 'Nothing, it is clean', icon: 'i-seal' },
-};
+export const BACKLOG_DAYS = 6; // days -6 to -1 are published before launch so a new player has something in the archive (6 before, 30 after)
 
 const MS_DAY = 86400000;
 const utcDay = (y, m, d) => Math.floor(Date.UTC(y, m, d) / MS_DAY);
@@ -36,12 +23,12 @@ export function dateOfDay(n) {
 // Shown to the player: day -6 is puzzle #1, launch day 0 is #7, day 30 is #37 (one number per published day, offset by the backlog).
 export const puzzleNumber = (n) => n + BACKLOG_DAYS + 1;
 
-// The scenario published for a day number, or null (before day -6, after the last day, or no data). No wrapping: a day is never repeated.
-export function scenarioFor(scenarios, n) {
-  if (!Array.isArray(scenarios)) return null;
-  return scenarios.find((sc) => sc.day === n) || null;
+// The puzzle published for a day number, or null (before day -6, after the last day, or no data). No wrapping: a day is never repeated.
+export function puzzleFor(pool, n) {
+  if (!Array.isArray(pool)) return null;
+  return pool.find((p) => p.day === n) || null;
 }
-export const lastDayOf = (scenarios) => (Array.isArray(scenarios) && scenarios.length ? Math.max(...scenarios.map((sc) => sc.day)) : -BACKLOG_DAYS - 1);
+export const lastDayOf = (pool) => (Array.isArray(pool) && pool.length ? Math.max(...pool.map((p) => p.day)) : -BACKLOG_DAYS - 1);
 // The archive: every published day from the first backlog day to today, capped at the last published day.
 export function archiveDays(today, lastDay) {
   const out = [];
@@ -62,77 +49,29 @@ export function calendarState(n, today, entry) {
   return n < 0 ? 'open' : 'missed';
 }
 
-// Field-by-field check of a scenario record before the page uses it. A bad record is dropped, never repaired.
-// This is the display-side subset of engine/scenario.mjs validateRecord: that one also runs the solver, which stays offline.
-export function validScenario(sc) {
-  const num = (x) => typeof x === 'number' && Number.isFinite(x);
-  const int = Number.isInteger;
+// Field-by-field check of a puzzle record before the page uses it. A bad record is dropped, never repaired.
+// For now this checks the common fields only; the per-kind fields (tables, check, reveal) are validated when the engine step adds them.
+export function validPuzzle(p) {
   try {
-    return !!sc && int(sc.day) && typeof sc.archetype === 'string' && typeof sc.context === 'string' && sc.context.length > 0 && typeof sc.metric === 'string' &&
-      int(sc.valuePerPct) && int(sc.rolloutCost) && int(sc.extendCost) && int(sc.extendDays) && sc.winRate > 0 && sc.winRate < 1 &&
-      Array.isArray(sc.arms) && sc.arms.length === 2 && sc.arms.every((a) => int(a.n) && int(a.conv) && a.conv >= 0 && a.conv <= a.n) &&
-      int(sc.plannedDays) && int(sc.daysRun) && sc.daysRun >= 1 && sc.daysRun <= sc.plannedDays &&
-      Array.isArray(sc.daily) && sc.daily.length === sc.daysRun && sc.daily.every((r) => Array.isArray(r) && r.length === 3 && r.every(num)) &&
-      !!sc.last7 && num(sc.last7.lift) && !!sc.split && num(sc.split.a) && num(sc.split.b) && num(sc.split.chiP) &&
-      !!sc.readout && ['rateA', 'rateB', 'lift', 'lo', 'hi', 'p'].every((k) => num(sc.readout[k])) &&
-      CALL_ORDER.includes(sc.best) && !!sc.points && CALL_ORDER.every((k) => int(sc.points[k]) && sc.points[k] >= 0 && sc.points[k] <= 70) && sc.points[sc.best] === 70 &&
-      Array.isArray(sc.reason) && sc.reason.length === 3 && sc.reason.every((t) => typeof t === 'string') &&
-      Array.isArray(sc.traps) && sc.traps.length <= 2 && sc.traps.every((t) => TRAP_ORDER.includes(t) && t !== 'clean') && !!sc.hindsight && num(sc.hindsight.trueLift);
+    return !!p && Number.isInteger(p.day) && typeof p.id === 'string' && p.id.length > 0 && typeof p.lang === 'string' && p.lang.length > 0 &&
+      (p.kind === 'write' || p.kind === 'read') && Number.isInteger(p.level) && p.level >= 1 && p.level <= 7 &&
+      typeof p.title === 'string' && typeof p.question === 'string' && p.question.length > 0;
   } catch (e) {
     return false;
   }
 }
 
-export const nowMs = () => (typeof globalThis.__sowNow === 'number' ? globalThis.__sowNow : Date.now());
+export const nowMs = () => (typeof globalThis.__coderunNow === 'number' ? globalThis.__coderunNow : Date.now());
 
-export const fmtMoney = (u) => {
-  if (u >= 1000000) return '$' + +(u / 1000000).toFixed(2) + 'M';
-  if (u >= 1000) return '$' + +(u / 1000).toFixed(u % 1000 === 0 ? 0 : 1) + 'k';
-  return '$' + u;
-};
-export const fmtSigned = (x) => (x > 0 ? '+' : x < 0 ? '-' : '') + +Math.abs(x).toFixed(2) + '%';
-export const fmtP = (p) => (p < 0.0001 ? '<0.0001' : p >= 0.1 ? p.toFixed(2) : p >= 0.001 ? p.toFixed(3) : p.toFixed(4));
-export const fmtInt = (x) => Math.round(x).toLocaleString('en-US');
-
-export function callCosts(sc) {
-  return {
-    ship: 'Rollout ' + fmtMoney(sc.rolloutCost),
-    wait: sc.extendDays + ' more days, ' + fmtMoney(sc.extendCost),
-    kill: 'Walk away, $0',
-  };
-}
-
-// Everything the result screen shows, from the scenario and the player's choices. Scores come from the engine.
-export function buildResult(sc, call, picks) {
-  const t = totalScore(sc.points, call, sc.traps, picks);
-  const truth = sc.traps;
-  const tags = [];
-  for (const k of picks) {
-    if (k === 'clean') tags.push({ id: 'clean', state: truth.length === 0 ? 'right' : 'wrong' });
-    else tags.push({ id: k, state: truth.includes(k) ? 'right' : 'absent' });
-  }
-  for (const k of truth) if (!picks.includes(k)) tags.push({ id: k, state: 'missed' });
-  const callRank = CALL_ORDER.map((k) => ({ id: k, pts: sc.points[k], mine: k === call, best: k === sc.best })).sort((a, b) => b.pts - a.pts);
-  return {
-    callPts: t.call,
-    catchPts: t.catch,
-    total: t.total,
-    call,
-    best: sc.best,
-    picks: picks.slice(),
-    truth: truth.slice(),
-    tags,
-    callRank,
-    reasons: sc.reason.slice(),
-    trueLift: sc.hindsight.trueLift,
-    caughtAll: truth.every((k) => picks.includes(k)) && (truth.length > 0 || picks[0] === 'clean'),
-  };
+// Everything the result screen shows, from the player's stored play. Scores come from the engine.
+export function buildResult(play) {
+  return { score: attemptScore(play.attempts, play.solved, play.hint), attempts: play.attempts, solved: play.solved, hint: play.hint, tries: play.tries.slice() };
 }
 
 // Streak from the stored days: consecutive day numbers played on their own day, not archive plays.
 // Current streak counts back from today if today is played, else from yesterday (a streak is alive until midnight).
 export function streakInfo(days, today) {
-  const own = (n) => days[n] && !days[n].arch;
+  const own = (n) => days[n] && !days[n].arch && days[n].solved !== false; // a day that was played but not solved does not extend the streak
   let cur = 0;
   let n = own(today) ? today : today - 1;
   while (own(n)) { cur++; n--; }
