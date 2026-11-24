@@ -1,0 +1,30 @@
+# Placeholder. Files listed here are not uploaded to the host.
+# Extend before the first deploy (a listing check of the deploy output is part of the release checks).
+.git
+node_modules
+.env
+.env.*
+*.log
+.DS_Store
+research/
+spec/
+mockups/
+test/
+dev/
+package.json
+README.md
+ICONS.md
+fonts/SOURCES.md
+engine/bars.mjs
+engine/gates.mjs
+engine/generate.mjs
+engine/prng.mjs
+engine/scenario.mjs
+engine/signatures.mjs
+engine/solve.mjs
+engine/solve2.mjs
+engine/stats.mjs
+engine/traps.mjs
+engine/verify.mjs
+engine/reports/
+engine/MODEL.md

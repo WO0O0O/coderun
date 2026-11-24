@@ -1,0 +1,88 @@
+/* Ship or Wait: theme tokens, fonts, slab shapes, lettering. One dark theme, one hue (Ultraviolet). Plain CSS, no framework. */
+@font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/Anton-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/ArchivoBlack-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Bebas Neue';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/BebasNeue-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/BarlowSemiCondensed-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/BarlowSemiCondensed-700-latin.woff2) format('woff2')}
+
+:root{
+  color-scheme:dark;
+  --black:#0A0A0A;--white:#FFFFFF;--hue:#8B5CFF;
+  --w70:rgba(255,255,255,.7);--w45:rgba(255,255,255,.45);--hue20:rgba(139,92,255,.2);--k15:rgba(10,10,10,.15);--k60:rgba(10,10,10,.6);
+  --ease-out:cubic-bezier(0.22,1,0.36,1);--ease-back:cubic-bezier(0.34,1.56,0.64,1);
+  --f-disp:'Anton','Archivo Black',Impact,'Arial Narrow Bold','Helvetica Neue',sans-serif;
+  --f-r2:'Archivo Black','Arial Black',Impact,sans-serif;
+  --f-r3:'Bebas Neue','Arial Narrow',Impact,sans-serif;
+  --f-body:'Barlow Semi Condensed','Arial Narrow',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  --f-mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --off:10px;--pad:28px;
+}
+html,body{margin:0;background:var(--black);color:var(--white)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.app{background:var(--black);color:var(--white);font-family:var(--f-body);font-size:18px;line-height:1.4;min-height:100vh;min-height:100dvh;font-variant-numeric:tabular-nums;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:clip}
+.wrap{max-width:1360px;margin:0 auto}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+h1,h2,h3,p,dl,dd,pre,figure{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+button:disabled{cursor:not-allowed;opacity:.45}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--black);box-shadow:0 0 0 6px var(--white);z-index:30}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.disp{font-family:var(--f-disp);text-transform:uppercase;letter-spacing:.02em;line-height:1;font-weight:400}
+.mono{font-family:var(--f-mono)}
+.num{font-variant-numeric:tabular-nums}
+.ico{width:1em;height:1em;fill:currentColor;display:block;flex:none;--ic-acc:var(--hue)}
+.ico use{fill:currentColor}
+.ac{fill:var(--ic-acc)}
+.bk{fill:var(--black)}
+.on-hue .ico,.h .ico{--ic-acc:var(--white)}
+.w .ico{--ic-acc:var(--hue)}
+.ico.hue{color:var(--hue)}
+.ico.white{color:var(--white)}
+
+/* slabs: the skew is on a pseudo-element, text stays upright except display words that share the slab angle */
+.slab{position:relative;isolation:isolate;--shear:10deg;--bg:var(--black);--fg:var(--white);--edge:var(--white);color:var(--fg);padding:14px 30px;display:block}
+.slab::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--bg);border:3px solid var(--edge);transform:skewX(calc(var(--shear) * -1))}
+.slab.lay::after{content:"";position:absolute;inset:0;z-index:-2;background:var(--hue);transform:translate(var(--off),var(--off)) skewX(calc(var(--shear) * -1))}
+.slab.w{--bg:var(--white);--fg:var(--black);--edge:var(--black)}
+.slab.h{--bg:var(--hue);--fg:var(--black);--edge:var(--white)}
+.slab.k{--bg:var(--black);--fg:var(--white);--edge:var(--white)}
+button.slab{text-align:left}
+button.slab[aria-pressed=true]{--bg:var(--hue);--fg:var(--black)}
+button.slab[aria-pressed=true] .ico{--ic-acc:var(--white)}
+.hue-txt{color:var(--hue)}
+.dim{color:var(--w70)}
+.tiny{font-size:16px}
+.sk,.nm:not(.num),.hd .t h2{display:inline-block;transform:skewX(calc(var(--shear) * -1))}
+.sk{display:inline-flex;align-items:center;gap:10px}
+
+/* own lettering: per-letter mixed faces on key headers only; rotation only on the free-standing home echo */
+.rl{display:inline-block;line-height:1}
+.r1{font-family:var(--f-disp)}.r2{font-family:var(--f-r2);font-size:.76em}.r3{font-family:var(--f-r3);font-size:1.14em}
+.rl.up{position:relative;top:-.05em}.rl.dn{position:relative;top:.05em}
+.rot0{rotate:-4deg}.rot1{rotate:3deg}.rot2{rotate:-2deg}.rot3{rotate:5deg}.rot4{rotate:-3deg}.rot5{rotate:2deg}.rot6{rotate:4deg}.rot7{rotate:-5deg}
+.sp{display:inline-block;width:.3em}
+.wd{display:inline-block;white-space:nowrap}
+.pre{opacity:.001}
+
+/* shared bits */
+.btn{--shear:10deg;padding:14px 40px;font-family:var(--f-disp);font-size:28px;text-transform:uppercase;letter-spacing:.03em;display:inline-block;align-self:flex-start}
+.btn.h{--bg:var(--hue)}
+.btn .ar{display:inline-block;margin-left:4px}
+.btn:disabled{opacity:1}
+.btn:disabled::before{opacity:.45}
+.btn.small{font-size:20px;padding:8px 22px}
+.actions{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:auto}
+.hint{font-size:17px;color:var(--w70)}
+.seg{border:2px solid var(--white);padding:7px 14px;min-height:44px;font-size:16px;font-weight:700;background:var(--black);color:var(--white)}
+.seg[aria-pressed=true]{background:var(--hue);color:var(--black);border-color:var(--white)}
+.seg.ghost{border-color:var(--w70)}
+.grp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.foot{font-size:16px;color:var(--k60)}
+.breathe{animation:br 4s ease-in-out infinite}
+@keyframes br{50%{transform:scale(1.02)}}
+.app[data-motion=calm] .breathe{animation:none}
+.app[data-hidden] *{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.breathe{animation:none}}

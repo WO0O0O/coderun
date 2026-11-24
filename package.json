@@ -1,0 +1,13 @@
+{
+  "name": "ship-or-wait",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ship or Wait: a daily game about calling A/B tests. No runtime dependencies.",
+  "scripts": {
+    "test": "node --test",
+    "gate": "node engine/generate.mjs gate",
+    "verify": "node engine/verify.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,133 @@
+=== scratch pool: 2000 scenarios, node v25.9.0, generator g2 ===
+Note: G-solver, G-a, G-b, G-g, G-j, SRM, Peeking, Novelty and clean-signature hold by generator construction (it rejects on the same conditions, G-j through agreementIssues); they re-check the records, they are not independent evidence. For G-j the evidence is the generator rejection count printed in its line. G-c to G-f depend on the mix; G-h and G-i are measurements the generator does not filter on.
+Best-verdict share percent: SHIP 35.0, KILL 35.0, WAIT 30.0
+PASS  G-solver best and points equal the shipped fields on every scenario: 2000 of 2000
+PASS  G-a best verdict share 25 to 40 percent each: 35.0 / 35.0 / 30.0 (SHIP / KILL / WAIT)
+PASS  G-b margin at least 0.2: smallest 0.200
+Blind catch strategies: catch mean, then total with each blind call strategy
+  always clean: catch 9.0; totals 34.1 / 35.8 / 43.6 / 37.8 (SHIP / KILL / WAIT / random)
+  always peeking+underpowered: catch 6.0; totals 31.1 / 32.8 / 40.6 / 34.8 (SHIP / KILL / WAIT / random)
+  random two of the four traps: catch 5.3; totals 30.3 / 32.1 / 39.8 / 34.1 (SHIP / KILL / WAIT / random)
+  random single of the five options: catch 6.0; totals 31.1 / 32.8 / 40.6 / 34.8 (SHIP / KILL / WAIT / random)
+PASS  G-c every blind call x blind catch total at most 50: highest 43.6
+PASS  G-d every blind catch strategy alone at most 12 of 30: highest 9.0
+PASS  G-e exact pick set is the unique 30, no other two-pick above 15: 11 truth sets
+G-f table: share of days at a perfect 100, all 33 constant strategies (percent), then the highest random ones
+  always KILL + clean 15.0; always SHIP + clean 15.0; always KILL + novelty 10.0; always SHIP + peeking 10.0; always WAIT + peeking 10.0; always WAIT + srm 10.0; always WAIT + under 10.0; always KILL + srm 5.0; always KILL + under 5.0; always SHIP + novelty 5.0; always SHIP + under 5.0; always KILL + peeking 0.0; always KILL + peeking+novelty 0.0; always KILL + peeking+srm 0.0; always KILL + peeking+under 0.0; always KILL + srm+novelty 0.0; always KILL + under+novelty 0.0; always KILL + under+srm 0.0; always SHIP + peeking+novelty 0.0; always SHIP + peeking+srm 0.0; always SHIP + peeking+under 0.0; always SHIP + srm 0.0; always SHIP + srm+novelty 0.0; always SHIP + under+novelty 0.0; always SHIP + under+srm 0.0; always WAIT + clean 0.0; always WAIT + novelty 0.0; always WAIT + peeking+novelty 0.0; always WAIT + peeking+srm 0.0; always WAIT + peeking+under 0.0; always WAIT + srm+novelty 0.0; always WAIT + under+novelty 0.0; always WAIT + under+srm 0.0
+  random: random call + clean 10.0; always KILL + random single 7.0; always SHIP + random single 7.0; random call + peeking 6.7; random call + under 6.7; random call + random single 6.7
+PASS  G-f no constant strategy at 100 on more than 15 percent of days: highest constant 15.0 percent (always KILL + clean); highest random 10.0 percent (random call + clean)
+PASS  G-g trap exclusivity (signatures equal labels; Underpowered has no interim p below 0.05; Peeking shows p below 0.05 at its look and is powered at the planned end): 0 violations
+PASS  SRM split p below 0.001 iff archetype is Split mismatch (above 0.01 otherwise): 0 violations
+PASS  Peeking has an interim day with p below 0.05 before the planned end: 400 Peeking scenarios
+PASS  Novelty last-7 lift under a third of the pooled lift: 300 Novelty scenarios
+PASS  Clean scenarios show no trap signature: 0 violations
+PASS  G-j displayed p and displayed interval agree on significance at 0.05 (readout and every daily row): 0 scenarios with a disagreement; the generator rejects on it (engine/generate.mjs), so this holds by construction; evidence: it rejected 549 of 178215 candidates (0.31 percent) for a pooled-p versus interval disagreement
+Truth versus the solver posterior (hindsight trueLift minus posterior mean, in percent points): Clean: gap 0.05, true lift exactly 0 in 36.7% (model expects 36.8%); Peeking: gap 0.08, true lift exactly 0 in 32.8% (model expects 33.6%); Underpowered: gap 0.13, true lift exactly 0 in 43.3% (model expects 42.9%); SRM: gap 0.18, true lift exactly 0 in 46.0% (model expects 46.6%); Novelty: gap 0.22, true lift exactly 0 in 53.7% (model expects 55.6%)
+PASS  G-i hindsight truth matches the stated prior (mean gap and null share, overall and per archetype): overall gap 0.118 (bar 0.3), null-share gap -0.5 points (bar 5); per-archetype bars (gap 0.8, null share 8 points): all within
+Feature table per archetype/best call: n; plan 14/21/28 %; look day mean [min-max]; look/plan mean; rollout cost units mean [min-max]; winRate mean [min-max]; visitors median; p<0.05 at readout %; true lift exactly 0 %
+  Clean/kill           n  300; plan 38/31/31; look 20.5 [14.0-28.0]; frac 1.00; cost 1.73 [0.30-3.00]; win 0.46 [0.20-0.70]; visitors 141851; p<.05 16; null 59
+  Clean/ship           n  300; plan 33/34/33; look 21.0 [14.0-28.0]; frac 1.00; cost 1.35 [0.30-3.00]; win 0.50 [0.20-0.70]; visitors 149278; p<.05 79; null 14
+  Novelty/kill         n  200; plan 29/41/31; look 21.1 [14.0-28.0]; frac 1.00; cost 1.72 [0.30-2.98]; win 0.44 [0.20-0.70]; visitors 515862; p<.05 100; null 69
+  Novelty/ship         n  100; plan 23/29/48; look 22.8 [14.0-28.0]; frac 1.00; cost 0.89 [0.30-2.93]; win 0.53 [0.21-0.69]; visitors 731459; p<.05 100; null 23
+  Peeking/ship         n  200; plan 32/35/33; look 7.4 [4.0-12.0]; frac 0.36; cost 1.15 [0.30-3.00]; win 0.50 [0.20-0.70]; visitors 15503; p<.05 100; null 27
+  Peeking/wait         n  200; plan 29/33/38; look 6.2 [4.0-12.0]; frac 0.30; cost 2.49 [1.52-3.00]; win 0.43 [0.20-0.70]; visitors 15435; p<.05 100; null 39
+  SRM/kill             n  100; plan 29/36/35; look 21.4 [14.0-28.0]; frac 1.00; cost 2.02 [0.47-3.00]; win 0.33 [0.20-0.64]; visitors 144178; p<.05 68; null 66
+  SRM/wait             n  200; plan 46/38/17; look 19.0 [14.0-28.0]; frac 1.00; cost 0.56 [0.30-1.08]; win 0.64 [0.52-0.70]; visitors 152660; p<.05 75; null 36
+  Underpowered/kill    n  100; plan 43/35/22; look 6.5 [4.0-11.0]; frac 0.35; cost 1.79 [0.30-3.00]; win 0.45 [0.21-0.69]; visitors 9210; p<.05 0; null 62
+  Underpowered/ship    n  100; plan 45/36/19; look 7.3 [4.0-12.0]; frac 0.39; cost 0.59 [0.30-1.82]; win 0.53 [0.22-0.70]; visitors 10830; p<.05 0; null 45
+  Underpowered/wait    n  200; plan 15/31/54; look 5.1 [4.0-10.0]; frac 0.22; cost 1.91 [0.80-2.95]; win 0.60 [0.36-0.70]; visitors 12497; p<.05 0; null 33
+Guesser table (held-out accuracy percent of the best single-feature classifier; cycle-parity split, both directions averaged). Floors: majority class archetype 30.0, stopped-early 50.0, full-length 50.0, best call 35.0
+  feature | archetype | stopped-early (Peeking vs Underpowered) | full-length (Clean, SRM, Novelty) | best call
+  plannedDays                    | 30.0 | 46.1 | 50.0 | 35.7
+  daysRun                        | 52.3 | 55.6 | 50.0 | 53.7
+  daysRun/plannedDays (tenths)   | 53.5 | 58.9 | 50.0 | 55.3
+  extendDays                     | 49.0 | 54.4 | 50.0 | 51.3
+  pair (daysRun, plannedDays)    | 53.0 | 57.4 | 50.0 | 55.2
+  winRate                        | 30.9 | 64.4 | 51.8 | 45.9
+  rollout cost (units)           | 32.4 | 62.9 | 53.5 | 48.5
+  valuePerPct                    | 28.5 | 49.6 | 50.0 | 33.8
+  evidence features (clues the readout is allowed to give; reported, not gated):
+  p below 0.05 (readout)         | 40.0 | 100.0 | 51.3 | 46.2
+  split off by 2 points or more  | 40.9 | 49.3 | 68.1 | 42.0
+  visitors (6 bins)              | 49.0 | 54.3 | 59.1 | 44.9
+  lift (6 bins)                  | 46.9 | 70.4 | 54.8 | 55.7
+PASS  G-h1 schedule features predict the archetype at most 55 percent: highest 53.5
+PASS  G-h2 among stopped-early scenarios schedule features at most 60 percent: highest 58.9
+PASS  G-h3 among full-length scenarios schedule features at most 55 percent: highest 50.0
+PASS  G-h4 setup features predict the archetype at most 40 percent: highest 32.4
+SANITY S-d best single setup or schedule feature predicts the best call at 55.3 percent (met, bar 60 or less)
+SANITY S-a share scoring 100 under the assumed population: 17.5 percent (met, bar 2 to 20)
+SANITY S-b mean largest single-score share per puzzle: 30.0 percent (NOT met, bar 25 or less)
+SANITY S-c mean distinct scores per puzzle: 6.3 (met, bar 6 or more)
+Archetype counts: Clean 600, Peeking 400, Underpowered 400, SRM 300, Novelty 300
+Generator candidates per kept scenario: Clean/ship 9.2, Clean/kill 1.2, Peeking/wait 240.4, Peeking/ship 44.8, Underpowered/wait 455.1, Underpowered/ship 77.6, Underpowered/kill 1.6, SRM/wait 27.8, SRM/kill 3.2, Novelty/kill 1.5, Novelty/ship 129.4
+Candidates drawn 178215; first-failure counts: agreement (pooled p vs interval) 549 (0.31 percent of candidates), signature 75738 (of which Peeking failing only the powered clause 26), solver best differs 96234, margin 3694, degenerate 0, invalid 0
+GATE result on the scratch pool: PASS (18 gates)
+
+=== shipped 37 (day -6 to 30, as in data/scenarios.json): 37 scenarios, node v25.9.0, generator g2 ===
+Note: G-solver, G-a, G-b, G-g, G-j, SRM, Peeking, Novelty and clean-signature hold by generator construction (it rejects on the same conditions, G-j through agreementIssues); they re-check the records, they are not independent evidence. For G-j the evidence is the generator rejection count printed in its line. G-c to G-f depend on the mix; G-h and G-i are measurements the generator does not filter on.
+Best-verdict share percent: SHIP 35.1, KILL 35.1, WAIT 29.7
+PASS  G-solver best and points equal the shipped fields on every scenario: 37 of 37
+PASS  G-a best verdict share 25 to 40 percent each: 35.1 / 35.1 / 29.7 (SHIP / KILL / WAIT)
+PASS  G-b margin at least 0.2: smallest 0.206
+Blind catch strategies: catch mean, then total with each blind call strategy
+  always clean: catch 8.1; totals 33.0 / 34.9 / 41.6 / 36.5 (SHIP / KILL / WAIT / random)
+  always peeking+underpowered: catch 5.7; totals 30.6 / 32.4 / 39.2 / 34.1 (SHIP / KILL / WAIT / random)
+  random two of the four traps: catch 5.5; totals 30.4 / 32.2 / 39.0 / 33.9 (SHIP / KILL / WAIT / random)
+  random single of the five options: catch 6.0; totals 30.9 / 32.8 / 39.5 / 34.4 (SHIP / KILL / WAIT / random)
+PASS  G-c every blind call x blind catch total at most 50: highest 41.6
+PASS  G-d every blind catch strategy alone at most 12 of 30: highest 8.1
+PASS  G-e exact pick set is the unique 30, no other two-pick above 15: 11 truth sets
+G-f table: share of days at a perfect 100, all 33 constant strategies (percent), then the highest random ones
+  always KILL + clean 13.5; always KILL + novelty 13.5; always SHIP + clean 13.5; always WAIT + peeking 10.8; always WAIT + under 10.8; always SHIP + novelty 8.1; always SHIP + peeking 8.1; always WAIT + srm 8.1; always KILL + srm 5.4; always SHIP + under 5.4; always KILL + under 2.7; always KILL + peeking 0.0; always KILL + peeking+novelty 0.0; always KILL + peeking+srm 0.0; always KILL + peeking+under 0.0; always KILL + srm+novelty 0.0; always KILL + under+novelty 0.0; always KILL + under+srm 0.0; always SHIP + peeking+novelty 0.0; always SHIP + peeking+srm 0.0; always SHIP + peeking+under 0.0; always SHIP + srm 0.0; always SHIP + srm+novelty 0.0; always SHIP + under+novelty 0.0; always SHIP + under+srm 0.0; always WAIT + clean 0.0; always WAIT + novelty 0.0; always WAIT + peeking+novelty 0.0; always WAIT + peeking+srm 0.0; always WAIT + peeking+under 0.0; always WAIT + srm+novelty 0.0; always WAIT + under+novelty 0.0; always WAIT + under+srm 0.0
+  random: random call + clean 9.0; random call + novelty 7.2; always KILL + random single 7.0; always SHIP + random single 7.0; random call + random single 6.7; random call + peeking 6.3
+PASS  G-f no constant strategy at 100 on more than 15 percent of days: highest constant 13.5 percent (always KILL + clean); highest random 9.0 percent (random call + clean)
+PASS  G-g trap exclusivity (signatures equal labels; Underpowered has no interim p below 0.05; Peeking shows p below 0.05 at its look and is powered at the planned end): 0 violations
+PASS  SRM split p below 0.001 iff archetype is Split mismatch (above 0.01 otherwise): 0 violations
+PASS  Peeking has an interim day with p below 0.05 before the planned end: 7 Peeking scenarios
+PASS  Novelty last-7 lift under a third of the pooled lift: 8 Novelty scenarios
+PASS  Clean scenarios show no trap signature: 0 violations
+PASS  G-j displayed p and displayed interval agree on significance at 0.05 (readout and every daily row): 0 scenarios with a disagreement; the generator rejects on it (engine/generate.mjs), so this holds by construction; evidence: it rejected 15 of 3102 candidates (0.48 percent) for a pooled-p versus interval disagreement
+G-h and G-i below are SANITY, not a GATE at n 37: the held-out halves have about 19 scenarios, one scenario moves an accuracy cell by several points, and the archetype groups have 5 to 10 members. The bars are the scratch-pool bars, unchanged. Reported as printed; no reseed.
+Truth versus the solver posterior (hindsight trueLift minus posterior mean, in percent points): Clean: gap 0.22, true lift exactly 0 in 30.0% (model expects 32.5%); Peeking: gap -0.01, true lift exactly 0 in 42.9% (model expects 33.6%); Underpowered: gap -0.19, true lift exactly 0 in 42.9% (model expects 48.1%); SRM: gap 1.55, true lift exactly 0 in 40.0% (model expects 51.4%); Novelty: gap 0.26, true lift exactly 0 in 75.0% (model expects 53.9%)
+SANITY G-i hindsight truth matches the stated prior (mean gap and null share, overall and per archetype): NOT met - overall gap 0.287 (bar 0.3), null-share gap 3.1 points (bar 5); per-archetype bars (gap 0.8, null share 8 points): exceeded by Peeking (n 7), SRM (n 5), Novelty (n 8)
+Feature table per archetype/best call: n; plan 14/21/28 %; look day mean [min-max]; look/plan mean; rollout cost units mean [min-max]; winRate mean [min-max]; visitors median; p<0.05 at readout %; true lift exactly 0 %
+  Clean/kill           n    5; plan 20/20/60; look 23.8 [14.0-28.0]; frac 1.00; cost 1.57 [0.60-2.90]; win 0.43 [0.20-0.69]; visitors 198341; p<.05 40; null 60
+  Clean/ship           n    5; plan 60/0/40; look 19.6 [14.0-28.0]; frac 1.00; cost 1.74 [0.33-2.65]; win 0.52 [0.21-0.69]; visitors 69325; p<.05 80; null 0
+  Novelty/kill         n    5; plan 60/40/0; look 16.8 [14.0-21.0]; frac 1.00; cost 1.85 [1.05-2.90]; win 0.42 [0.24-0.63]; visitors 311964; p<.05 100; null 100
+  Novelty/ship         n    3; plan 0/0/100; look 28.0 [28.0-28.0]; frac 1.00; cost 1.03 [0.68-1.30]; win 0.61 [0.55-0.67]; visitors 181332; p<.05 100; null 33
+  Peeking/ship         n    3; plan 33/67/0; look 6.3 [4.0-8.0]; frac 0.36; cost 0.97 [0.70-1.30]; win 0.60 [0.54-0.69]; visitors 13976; p<.05 100; null 33
+  Peeking/wait         n    4; plan 25/75/0; look 6.0 [4.0-9.0]; frac 0.31; cost 2.40 [2.08-2.65]; win 0.51 [0.42-0.62]; visitors 12871; p<.05 100; null 50
+  SRM/kill             n    2; plan 0/100/0; look 21.0 [21.0-21.0]; frac 1.00; cost 2.27 [1.53-3.00]; win 0.23 [0.21-0.25]; visitors 358242; p<.05 100; null 100
+  SRM/wait             n    3; plan 33/33/33; look 21.0 [14.0-28.0]; frac 1.00; cost 0.58 [0.40-0.75]; win 0.66 [0.64-0.68]; visitors 138010; p<.05 100; null 0
+  Underpowered/kill    n    1; plan 100/0/0; look 4.0 [4.0-4.0]; frac 0.29; cost 1.68 [1.68-1.68]; win 0.24 [0.24-0.24]; visitors 9732; p<.05 0; null 100
+  Underpowered/ship    n    2; plan 50/50/0; look 6.5 [6.0-7.0]; frac 0.39; cost 0.39 [0.33-0.45]; win 0.35 [0.31-0.40]; visitors 19130; p<.05 0; null 50
+  Underpowered/wait    n    4; plan 0/75/25; look 6.0 [4.0-10.0]; frac 0.27; cost 2.11 [1.35-2.59]; win 0.60 [0.53-0.67]; visitors 6302; p<.05 0; null 25
+Guesser table (held-out accuracy percent of the best single-feature classifier; cycle-parity split, both directions averaged). Floors: majority class archetype 27.0, stopped-early 50.0, full-length 43.5, best call 35.1
+  feature | archetype | stopped-early (Peeking vs Underpowered) | full-length (Clean, SRM, Novelty) | best call
+  plannedDays                    | 38.0 | 50.0 | 48.5 | 24.3
+  daysRun                        | 35.5 | 21.4 | 48.5 | 37.9
+  daysRun/plannedDays (tenths)   | 40.8 | 35.7 | 43.9 | 51.5
+  extendDays                     | 32.5 | 14.3 | 52.3 | 35.2
+  pair (daysRun, plannedDays)    | 30.0 | 14.3 | 48.5 | 35.1
+  winRate                        | 10.8 | 64.3 | 21.6 | 43.3
+  rollout cost (units)           | 24.3 | 50.0 | 39.4 | 32.5
+  valuePerPct                    | 24.6 | 64.3 | 61.0 | 27.0
+  evidence features (clues the readout is allowed to give; reported, not gated):
+  p below 0.05 (readout)         | 27.2 | 100.0 | 43.9 | 32.3
+  split off by 2 points or more  | 40.5 | 42.9 | 65.2 | 40.5
+  visitors (6 bins)              | 43.1 | 50.0 | 47.7 | 40.6
+  lift (6 bins)                  | 40.8 | 64.3 | 48.5 | 51.2
+SANITY G-h1 schedule features predict the archetype at most 55 percent: met - highest 40.8
+SANITY G-h2 among stopped-early scenarios schedule features at most 60 percent: met - highest 50.0
+SANITY G-h3 among full-length scenarios schedule features at most 55 percent: met - highest 52.3
+SANITY G-h4 setup features predict the archetype at most 40 percent: met - highest 24.6
+SANITY S-d best single setup or schedule feature predicts the best call at 51.5 percent (met, bar 60 or less)
+G-h per archetype (SANITY): held-out hits of the best schedule feature (daysRun/plannedDays (tenths)): Clean 10 of 10; Peeking 2 of 7; Underpowered 3 of 7; SRM 0 of 5; Novelty 0 of 8
+SANITY S-a share scoring 100 under the assumed population: 17.3 percent (met, bar 2 to 20)
+SANITY S-b mean largest single-score share per puzzle: 30.3 percent (NOT met, bar 25 or less)
+SANITY S-c mean distinct scores per puzzle: 6.2 (met, bar 6 or more)
+Archetype counts: Underpowered 7, Peeking 7, SRM 5, Clean 10, Novelty 8
+Generator candidates per kept scenario: Clean/ship 30.4, Clean/kill 1.2, Peeking/wait 285.3, Peeking/ship 19.7, Underpowered/wait 368.8, Underpowered/ship 44.5, Underpowered/kill 1.0, SRM/wait 10.3, SRM/kill 8.0, Novelty/kill 1.0, Novelty/ship 42.3
+Candidates drawn 3102; first-failure counts: agreement (pooled p vs interval) 15 (0.48 percent of candidates), signature 1446 (of which Peeking failing only the powered clause 0), solver best differs 1537, margin 67, degenerate 0, invalid 0
+GATE result on the shipped 37 (day -6 to 30, as in data/scenarios.json): PASS (13 gates)
