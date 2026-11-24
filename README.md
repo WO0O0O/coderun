@@ -1,38 +1,29 @@
-# ROW HEIST (working name)
+# ROW HEIST (repo codename: coderun)
 
-A daily programming puzzle game. It starts with SQL only; Python comes later, once the SQL version is finished. Each day brings one small puzzle with the same flow as Ship or Wait: home, today's puzzle, answer, reveal, share and streak, archive.
+Steal the right rows. One case a day. A daily data puzzle game. It starts with SQL; Python follows once the SQL version is finished. The brand names no language: the language is a label on each case ("ROW HEIST SQL #12").
+
+Address (planned, not deployed): rowheist.wo0.dev. Remote: `git@github.com:WO0O0O/coderun.git` (private).
 
 ## Status
 
-Pre-build. This repo is a copy of the Ship or Wait site (run 04 app at commit f4772de, imported without history). It still contains Ship or Wait's A/B-test game: `engine/`, `data/scenarios.json`, the call and catch screens and the readout chart. These get removed and replaced with the SQL puzzle once the puzzle format is decided. Nothing is deployed.
+Shell only (step M0). The Ship or Wait game logic is removed. What runs: home, today's case card, a placeholder puzzle screen, the result and share screens, archive, how to play, settings, privacy and 404. The puzzle screen has no editor yet: one button records a placeholder solve so the other screens can be tried. The pool in `data/puzzles.json` is 37 placeholder records.
 
-Remote: `git@github.com:WO0O0O/ROW HEIST.git` (private).
+Not built yet: the SQL engine (sql.js, needs CSP `'wasm-unsafe-eval'`), the WRITE and READ puzzle formats, real content, the answer check, the crowd comparison, the icon set for the new subject. The launch date is a marked placeholder (`LAUNCH_DAY` in `js/model.js`); the game launches when it is finished.
 
 ## What is kept from Ship or Wait
 
-- The look and feel: theme tokens, fonts (OFL, sources in `fonts/SOURCES.md`), icons, layouts and the slanted-slab style.
-- The router, screen transitions and motion rules, Calm mode and reduced motion.
-- Guest play stored in the browser (localStorage), streak, archive, share line and the honest "you vs other players" comparison.
-- The static site with no runtime dependencies, `vercel.json` security headers (CSP self-only) and the dev tools (`dev/serve.mjs`, click-through, layout matrix, contrast check).
-
-## What gets replaced
-
-- `engine/`, `data/scenarios.json`, the call and catch screens, the readout chart, scoring constants and all A/B-test wording.
-
-## Open design decisions
-
-1. Puzzle format: write a query, predict a query's output, or pick the right query.
-2. Answer checking: SQLite in the browser (sql.js or SQLite WASM, self-hosted; needs CSP `'wasm-unsafe-eval'`), or a format that needs no SQL engine.
-3. Scoring, difficulty curve, puzzle generator and a second, independent answer checker.
+The look and feel (theme tokens, fonts under OFL, layouts, slanted-slab style), router and screen transitions, motion rules with Calm mode, guest play in `localStorage` (key `rowheist.v1`), streak, archive, share line, the static site with `vercel.json` headers (CSP self-only), Vercel Web Analytics tag, and the dev tools in `dev/`.
 
 ## Run locally
 
 Requires Node 20 or newer. No install step.
 
 ```
-node --test                             # all tests (still the Ship or Wait tests until the strip)
-node dev/serve.mjs 8080                 # static server with the vercel.json headers; open http://127.0.0.1:8080/
-node dev/layout-matrix.mjs --fails      # click-through at 4 widths x Full and Calm
+node --test                                 # all tests
+node dev/serve.mjs 8080                     # static server with the vercel.json headers; http://127.0.0.1:8080/
+node dev/clickthrough.mjs --dist            # headless Chrome click-through on the built dist/ (1470x956 by default)
+node dev/layout-matrix.mjs --dist --fails   # every viewport x motion mode, plus boot-failure and date runs
+node tools/make-dist.mjs                    # build dist/ from the allowlist
 ```
 
 ## Secrets

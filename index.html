@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ROW HEIST</title>
-<meta name="description" content="Steal the right rows. One query a day. A daily SQL puzzle.">
+<meta name="description" content="Steal the right rows. One case a day.">
 <meta name="color-scheme" content="dark">
 <meta property="og:title" content="ROW HEIST">
-<meta property="og:description" content="Steal the right rows. One query a day. A daily SQL puzzle.">
+<meta property="og:description" content="Steal the right rows. One case a day.">
 <meta property="og:url" content="https://rowheist.wo0.dev/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="ROW HEIST">
-<meta name="twitter:description" content="Steal the right rows. One query a day. A daily SQL puzzle.">
+<meta name="twitter:description" content="Steal the right rows. One case a day.">
 <link rel="preload" href="fonts/Anton-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/BarlowSemiCondensed-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -43,7 +43,7 @@
   <section class="scr home" id="s-home" data-shear="14" tabindex="-1" aria-labelledby="h-home" hidden>
     <svg class="scene" id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
     <h2 id="h-home" class="sr">ROW HEIST, main menu</h2>
-    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">ROW HEIST</div><div class="sub" id="homeSub">Steal the right rows. One query a day.</div></div></div>
+    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">ROW HEIST</div><div class="sub" id="homeSub">Steal the right rows. One case a day.</div></div></div>
     <div class="echo disp" id="echo" aria-hidden="true" data-st></div>
     <nav class="menu" aria-label="Main menu" id="menu">
       <button class="slab mi cur" id="menuPlay" data-go="dash" data-echo="Play" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-rocket"/></svg><span class="nm disp">Play today</span><span class="no num" id="playNo"></span></button>
@@ -141,11 +141,11 @@
   <section class="scr" id="s-how" data-shear="8" tabindex="-1" aria-labelledby="h-how" hidden>
     <div class="hd"><div class="slab k lay t" data-st><h2 id="h-how" class="disp" data-r="How to play"></h2></div></div>
     <ol class="howl">
-      <li class="slab w" data-st><span class="n disp">1</span><span>Each day has one SQL puzzle on a small dataset. Some days you write a query. Some days you read a query and answer a question about it.</span></li>
+      <li class="slab w" data-st><span class="n disp">1</span><span>Each day has one case on a small dataset, in the language shown on the card (SQL for now). Some days you write a query. Some days you read a query and answer a question about it.</span></li>
       <li class="slab w" data-st><span class="n disp">2</span><span>You get up to 5 attempts. The fewer you use, the higher the score: 100 for the first, then 80, 60, 40 and 20.</span></li>
       <li class="slab w" data-st><span class="n disp">3</span><span>Share a spoiler-free result line and keep a daily streak. Earlier puzzles are in the archive and do not count for the streak.</span></li>
     </ol>
-    <p class="stage-note">This is the placeholder shell: the puzzle formats and the SQL engine are still to be built.</p>
+    <p class="stage-note">This is the placeholder shell: the puzzle formats and the answer engine are still to be built.</p>
     <div class="actions" data-st><button class="slab h btn" data-go="home"><span class="sk">Back to home</span></button></div>
   </section>
 
