@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createRouter, kindFor, SCREENS, KINDS } from '../js/router.js';
 import { buildResult, streakInfo, dayNumberOf, puzzleFor, validPuzzle, archiveDays, puzzleNumber, calendarDays, calendarState, lastDayOf, BACKLOG_DAYS, LAUNCH_DAY } from '../js/model.js';
 import { createStore, parseState, KEY } from '../js/store.js';
+import { langLabel } from '../js/model.js';
 import { attemptScore, ATTEMPT_POINTS, MAX_ATTEMPTS, HINT_COST } from '../engine/score.mjs';
 import { shareLine } from '../engine/share.mjs';
 
@@ -121,6 +122,28 @@ test('share line: under 100 characters, no query text, one tile per attempt, nam
   assert.ok(l.length < 100);
   assert.equal(shareLine(3, 2, ['miss', 'hit'], true, 'PY').split('\n')[0], 'ROW HEIST PY #3  2/5', 'the language is a label');
   assert.equal(shareLine(7, 5, ['miss', 'miss', 'miss', 'miss', 'miss'], false).split('\n')[0], 'ROW HEIST SQL #7  X/5');
+});
+
+test('language hooks: a py record validates, the label comes from lang, and a py store keeps the sql days', () => {
+  const py = { ...puzzles[0], id: 'py-0001', lang: 'py' };
+  assert.ok(validPuzzle(py));
+  assert.equal(langLabel('sql'), 'SQL');
+  assert.equal(langLabel('py'), 'PY');
+  assert.equal(shareLine(3, 2, ['miss', 'hit'], true, langLabel('py')).split('\n')[0], 'ROW HEIST PY #3  2/5');
+  const mem = {};
+  const io = () => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } });
+  const sql = createStore(io);
+  assert.equal(sql.recordPlay(2, play()), true);
+  const pyStore = createStore(io, 'py');
+  assert.deepEqual(pyStore.days(), {}, 'a new language starts empty');
+  assert.equal(pyStore.notice, null, 'a missing language is not corruption');
+  assert.equal(pyStore.recordPlay(2, play({ score: 80, attempts: 2, tries: ['miss', 'hit'], runs: 2 })), true);
+  const back = JSON.parse(mem[KEY]);
+  assert.equal(back.langs.sql.days[2].score, 100, 'sql day kept');
+  assert.equal(back.langs.py.days[2].score, 80, 'py day stored under its own language');
+  assert.equal(createStore(io).played(2).score, 100);
+  assert.equal(createStore(io, 'py').played(2).score, 80);
+  assert.equal(parseState(JSON.stringify({ v: 1, langs: { 'PY!': { days: {} } } })).corrupt, true, 'a bad language key is dropped as corrupt');
 });
 
 test('streak: counts consecutive own days, archive plays do not count, a missed day resets', () => {
@@ -247,7 +270,7 @@ test('brand-level copy is language-neutral: SQL appears only as a language label
 });
 
 test('the shell holds no A/B-test game logic or wording (M0 strip proof)', () => {
-  const files = ['index.html', 'privacy.html', '404.html', 'js/app.js', 'js/model.js', 'js/screens.js', 'js/store.js', 'engine/score.mjs', 'engine/share.mjs', 'css/screens.css', 'package.json'];
+  const files = ['index.html', 'privacy.html', '404.html', 'js/app.js', 'js/model.js', 'js/screens.js', 'js/store.js', 'js/router.js', 'js/motion.js', 'engine/score.mjs', 'engine/share.mjs', 'css/screens.css', 'css/theme.css', 'css/page.css', 'data/puzzles.json', 'package.json'];
   const bad = /coderun|Ship or Wait|shiporwait|scenario|A\/B|\b(SHIP|KILL)\b|peeking|underpowered|p-value|sow\.v1|sow:|__sowNow/i;
   for (const f of files) assert.ok(!bad.test(readFileSync(join(here, '..', f), 'utf8')), f + ' still holds ' + (readFileSync(join(here, '..', f), 'utf8').match(bad) || [''])[0]);
 });

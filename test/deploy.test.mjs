@@ -3,6 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +14,21 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let out, files;
 const read = (f) => readFileSync(join(out, f), 'utf8');
 const textFiles = () => files.filter((f) => ['.html', '.css', '.js', '.mjs', '.json', '.svg'].includes(extname(f)));
-before(() => { out = mkdtempSync(join(tmpdir(), 'rowheist-dist-')); files = buildDist(root, out); });
+before(() => { out = mkdtempSync(join(tmpdir(), 'rowheist-dist-')); files = buildDist(root, out, { allowPlaceholder: true }); });
 after(() => { if (out) rmSync(out, { recursive: true, force: true }); });
+
+test('placeholder guard: make-dist refuses to build while the launch day or any puzzle is a placeholder, unless the dev flag is given', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'rowheist-guard-'));
+  try {
+    assert.throws(() => buildDist(root, join(tmp, 'a')), /placeholder/i);
+    assert.ok(buildDist(root, join(tmp, 'b'), { allowPlaceholder: true }).length > 10);
+    const cli = (extra) => spawnSync(process.execPath, [join(root, 'tools', 'make-dist.mjs'), join(tmp, 'c'), ...extra], { encoding: 'utf8', cwd: tmp });
+    const bad = cli([]);
+    assert.notEqual(bad.status, 0, 'the CLI fails without the flag');
+    assert.match(bad.stderr, /placeholder/i);
+    assert.equal(cli(['--allow-placeholder']).status, 0, 'the CLI builds with the flag');
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+});
 
 test('deploy set: allowlist only, nothing from dev, test, research, spec, mockups, tools or the generator', () => {
   for (const f of ['index.html', '404.html', 'privacy.html', 'favicon.svg', 'icons.svg', 'data/puzzles.json', 'engine/score.mjs', 'engine/share.mjs', 'js/app.js', 'css/theme.css']) assert.ok(files.includes(f), 'missing ' + f);
