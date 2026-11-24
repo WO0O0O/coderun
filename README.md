@@ -1,36 +1,43 @@
-# Ship or Wait
+# coderun (working name)
 
-A daily game for people who read A/B test results. Each day you get one realistic experiment readout and make one call: SHIP the change, WAIT for more data, or KILL it. Then you name the catch (peeking, an underpowered test, a split mismatch, a novelty effect, or "nothing, it is clean"). You are scored on the quality of the decision given the evidence shown, not on how the test turned out.
-
-Free to play. Login is optional and only adds score history and streak sync across devices.
+A daily programming puzzle game. It starts with SQL only; Python comes later, once the SQL version is finished. Each day brings one small puzzle with the same flow as Ship or Wait: home, today's puzzle, answer, reveal, share and streak, archive.
 
 ## Status
 
-Pre-launch. The guest game slice is built (home, dashboard, call, catch, result, share and streak, archive, how to play, settings) on 37 generated scenarios (day -6 to day 30: six backlog days before launch, then one per day for a month; puzzle number = day + 7). Nothing is deployed. No login code yet. Private repository for now.
+Pre-build. This repo is a copy of the Ship or Wait site (run 04 app at commit f4772de, imported without history). It still contains Ship or Wait's A/B-test game: `engine/`, `data/scenarios.json`, the call and catch screens and the readout chart. These get removed and replaced with the SQL puzzle once the puzzle format is decided. Nothing is deployed.
 
-## Layout
+Remote: `git@github.com:WO0O0O/coderun.git` (private).
 
-Site root is the repo root: `index.html`, `css/`, `js/` (ES modules; `motion.js` is optional), `icons.svg`, `fonts/` (OFL, sources in `fonts/SOURCES.md`), `data/scenarios.json`, `engine/` (solver, generator, scorer; the page imports `score.mjs` and `share.mjs`), `test/`, `dev/` (local tools), `vercel.json` (headers).
+## What is kept from Ship or Wait
+
+- The look and feel: theme tokens, fonts (OFL, sources in `fonts/SOURCES.md`), icons, layouts and the slanted-slab style.
+- The router, screen transitions and motion rules, Calm mode and reduced motion.
+- Guest play stored in the browser (localStorage), streak, archive, share line and the honest "you vs other players" comparison.
+- The static site with no runtime dependencies, `vercel.json` security headers (CSP self-only) and the dev tools (`dev/serve.mjs`, click-through, layout matrix, contrast check).
+
+## What gets replaced
+
+- `engine/`, `data/scenarios.json`, the call and catch screens, the readout chart, scoring constants and all A/B-test wording.
+
+## Open design decisions
+
+1. Puzzle format: write a query, predict a query's output, or pick the right query.
+2. Answer checking: SQLite in the browser (sql.js or SQLite WASM, self-hosted; needs CSP `'wasm-unsafe-eval'`), or a format that needs no SQL engine.
+3. Scoring, difficulty curve, puzzle generator and a second, independent answer checker.
 
 ## Run locally
 
 Requires Node 20 or newer. No install step.
 
 ```
-node --test                             # all tests (engine and site)
-node dev/serve.mjs 8080                 # static server that sends the vercel.json headers; open http://127.0.0.1:8080/
-node dev/clickthrough.mjs --shots=DIR   # headless Chrome click-through (options at the top of the file)
-node dev/contrast.mjs                   # contrast check of the colour tokens (token pairs, not rendered text)
-node dev/layout-matrix.mjs --fails      # click-through at 4 widths x Full and Calm, plus boot-failure and date runs
-node engine/generate.mjs ship           # rewrite data/scenarios.json (the 37 shipped records, same bytes every run on Node v25.9.0)
-node engine/generate.mjs gate           # rewrite engine/reports/gate-report.txt (scratch pool GATEs, then the shipped 37)
-node engine/verify.mjs                  # check the shipped data: validation, solver, second solver, exclusivity
-node dev/build-preview.mjs OUT.html     # single-file preview build
+node --test                             # all tests (still the Ship or Wait tests until the strip)
+node dev/serve.mjs 8080                 # static server with the vercel.json headers; open http://127.0.0.1:8080/
+node dev/layout-matrix.mjs --fails      # click-through at 4 widths x Full and Calm
 ```
 
 ## Secrets
 
-No keys, tokens or credentials are committed. Environment files (`.env*`) are ignored. The signed-in feature will use a hosted auth service whose public project settings are supplied at deploy time, never stored here.
+No keys, tokens or credentials are committed. Environment files (`.env*`) are ignored.
 
 ## Licence
 
