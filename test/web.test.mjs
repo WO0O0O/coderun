@@ -119,6 +119,7 @@ test('share line: under 100 characters, no query text, one tile per attempt, nam
   assert.equal(rows[1], '□▣■');
   assert.match(rows[2], /^https:\/\/rowheist\.wo0\.dev$/);
   assert.ok(l.length < 100);
+  assert.equal(shareLine(3, 2, ['miss', 'hit'], true, 'PY').split('\n')[0], 'ROW HEIST PY #3  2/5', 'the language is a label');
   assert.equal(shareLine(7, 5, ['miss', 'miss', 'miss', 'miss', 'miss'], false).split('\n')[0], 'ROW HEIST SQL #7  X/5');
 });
 
@@ -229,6 +230,20 @@ test('vercel.json: security headers (CSP self-only, HSTS with subdomains, nosnif
   assert.match(h['Content-Security-Policy'], /frame-ancestors 'none'/);
   assert.ok(!/unsafe-inline|unsafe-eval/.test(h['Content-Security-Policy']));
   assert.equal(h['X-Content-Type-Options'], 'nosniff');
+});
+
+test('brand-level copy is language-neutral: SQL appears only as a language label (title, meta, home line, privacy intro, 404)', () => {
+  const html = readFileSync(join(here, '..', 'index.html'), 'utf8');
+  const metas = [...html.matchAll(/<title>([^<]*)<|<meta [^>]*content="([^"]*)"/g)].map((m) => m[1] || m[2]).join(' | ');
+  assert.ok(!/SQL/i.test(metas), 'title or meta names a language: ' + metas);
+  assert.ok(/Steal the right rows\. One case a day\./.test(metas), 'tagline');
+  const homeSub = readFileSync(join(here, '..', 'js', 'screens.js'), 'utf8').match(/#homeSub'\)\.textContent = ([^\n]*)/)[1];
+  assert.ok(!/SQL/i.test(homeSub), homeSub);
+  const privacy = readFileSync(join(here, '..', 'privacy.html'), 'utf8');
+  assert.ok(!/SQL/i.test(privacy.split('<h2>')[0]), 'privacy intro names a language');
+  assert.ok(!/SQL/i.test(readFileSync(join(here, '..', '404.html'), 'utf8')));
+  const pkg = readFileSync(join(here, '..', 'package.json'), 'utf8');
+  assert.ok(!/SQL/.test(pkg));
 });
 
 test('the shell holds no A/B-test game logic or wording (M0 strip proof)', () => {
