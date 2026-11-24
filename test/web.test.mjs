@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRouter, kindFor, SCREENS, KINDS } from '../js/router.js';
-import { buildResult, streakInfo, dayNumberOf, scenarioFor, validScenario, archiveDays, puzzleNumber, calendarDays, calendarState, lastDayOf, BACKLOG_DAYS } from '../js/model.js';
+import { buildResult, streakInfo, dayNumberOf, scenarioFor, validScenario, archiveDays, puzzleNumber, calendarDays, calendarState, lastDayOf, BACKLOG_DAYS, LAUNCH_DAY } from '../js/model.js';
 import { buildComparison, POPULATION } from '../js/compare.js';
 import { createStore, parseState, KEY } from '../js/store.js';
 import { totalScore, allPicks } from '../engine/score.mjs';
@@ -140,9 +140,10 @@ test('streak: counts consecutive own days, archive plays do not count, a missed 
 });
 
 test('day selection: date to day number, scenario by day (no wrap), archive days cover the backlog (M4)', () => {
-  assert.equal(dayNumberOf(new Date(2026, 10, 22, 0, 5)), 0);
-  assert.equal(dayNumberOf(new Date(2026, 10, 24, 23, 55)), 2);
-  assert.equal(dayNumberOf(new Date(2026, 10, 21, 12)), -1);
+  const [ly, lm, ld] = LAUNCH_DAY.split('-').map(Number); // every date here derives from the one launch constant
+  assert.equal(dayNumberOf(new Date(ly, lm - 1, ld, 0, 5)), 0);
+  assert.equal(dayNumberOf(new Date(ly, lm - 1, ld + 2, 23, 55)), 2);
+  assert.equal(dayNumberOf(new Date(ly, lm - 1, ld - 1, 12)), -1);
   assert.equal(BACKLOG_DAYS, 6);
   assert.equal(lastDayOf(scenarios), 30);
   for (let n = -6; n <= 30; n++) assert.equal(scenarioFor(scenarios, n).day, n);

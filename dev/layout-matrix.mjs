@@ -2,11 +2,12 @@
 // the two boot-failure runs (motion hung, boot throws) at 1470x956, and the date runs of M4 (launch day, day 30 at two widths, after day 30),
 // and prints one line per run with the layout finding counts (overlap, clip, outside) and the result-column balance (SANITY).
 // Runs from 2026-11-24 on play with a seeded history (--history): three backlog days played from the archive, days 0 and 1 played on their day.
-// Usage: node dev/layout-matrix.mjs [--shots=DIR] [--only=1920x1080] [--fails] [--throttle=4]
+// Usage: node dev/layout-matrix.mjs [--shots=DIR] [--only=1920x1080] [--fails] [--throttle=4] [--dist]
 // Exit code 0 only if every run passed. A transition-timing failure is a SANITY failure under machine load: rerun and report both.
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dayIso } from './launch-days.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const a = process.argv.find((x) => x === '--' + k || x.startsWith('--' + k + '=')); return a === undefined ? d : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
@@ -16,9 +17,9 @@ const runs = [];
 for (const [w, h] of SIZES) for (const mode of ['full', 'calm']) runs.push({ w, h, mode, extra: ['--history'] });
 runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--hang-motion'] }, { w: 1470, h: 956, mode: 'full', extra: ['--break-boot'] });
 // M4 date runs: launch day (7 archive cells, no history because days 0 and 1 would be played already), day 30 (37 cells, the tallest calendar), after day 30
-runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--date=2026-11-22'] });
-runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--history', '--date=2026-12-22'] }, { w: 390, h: 844, mode: 'full', extra: ['--history', '--date=2026-12-22'] });
-runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--date=2027-01-05'] });
+runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--date=' + dayIso(0)] });
+runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--history', '--date=' + dayIso(30)] }, { w: 390, h: 844, mode: 'full', extra: ['--history', '--date=' + dayIso(30)] });
+runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--date=' + dayIso(44)] });
 
 let bad = 0;
 const tot = { overlap: 0, clip: 0, outside: 0, failed: 0 };
@@ -33,6 +34,7 @@ for (const r of runs) {
   const args = [join(here, 'clickthrough.mjs'), `--w=${r.w}`, `--h=${r.h}`, `--mode=${r.mode}`, ...r.extra];
   if (shots) args.push(`--shots=${shots}`);
   if (throttle) args.push(`--throttle=${throttle}`);
+  if (arg('dist', false)) args.push('--dist'); // serve the built deploy set (tools/make-dist.mjs), not the repo root
   const p = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 300000 });
   const lines = (p.stdout || '').split('\n');
   const js = lines.find((l) => l.startsWith('{'));

@@ -1,0 +1,13 @@
+/* Plain text pages (privacy, not found). Same tokens as the game; no script, no inline style. */
+:root{color-scheme:dark;--black:#0A0A0A;--white:#FFFFFF;--hue:#8B5CFF}
+html,body{margin:0;background:var(--black);color:var(--white)}
+body{font-family:'Barlow Semi Condensed','Arial Narrow',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:18px;line-height:1.5;padding:32px 20px 64px}
+main{max-width:46rem;margin:0 auto}
+h1{font-family:'Anton','Archivo Black',Impact,'Arial Narrow Bold',sans-serif;font-weight:400;font-size:2.6rem;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;margin:0 0 .6em;border-left:12px solid var(--hue);padding-left:16px}
+h2{font-size:1.15rem;margin:1.8em 0 .3em;text-transform:uppercase;letter-spacing:.06em}
+p,li{margin:.4em 0}
+ul{padding-left:1.2em}
+a{color:var(--hue);text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--white);outline-offset:3px}
+code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;background:rgba(255,255,255,.1);padding:0 .3em}
+.back{display:inline-block;margin-top:2em;font-weight:700}

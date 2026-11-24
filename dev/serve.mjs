@@ -13,23 +13,32 @@ const cfg = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'));
 const rules = (cfg.headers || []).map((h) => ({ re: new RegExp('^' + h.source.replace(/\(\.\*\)/g, '.*') + '$'), headers: h.headers }));
 const DENY = /(^|\/)(\.[^/]*|node_modules|test|dev|research|spec|mockups)(\/|$)/;
 
-export function startServer(port = 8080, host = '127.0.0.1') {
+// siteRoot: the folder to serve. Default is the repo root (dev use). Pass the dist/ folder (node dev/serve.mjs 8080 dist) to serve exactly what
+// the host serves: then DENY is moot because the folder holds nothing else. An unknown path gets 404 with 404.html when the folder has one
+// (the headers are sent on it too).
+export function startServer(port = 8080, host = '127.0.0.1', siteRoot = root) {
+  const base = normalize(siteRoot);
+  const headersFor = (p, h) => { for (const r of rules) if (r.re.test(p)) for (const { key, value } of r.headers) h[key] = value; return h; };
+  const notFound = async (res, p) => {
+    let body = 'Not found', type = 'text/plain';
+    try { body = await readFile(join(base, '404.html')); type = MIME['.html']; } catch (e) { /* no 404 page in this folder */ }
+    res.writeHead(404, headersFor(p, { 'Content-Type': type }));
+    res.end(body);
+  };
   const server = createServer(async (req, res) => {
+    let p = '/';
     try {
-      let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       if (p.endsWith('/')) p += 'index.html';
-      const file = normalize(join(root, p));
-      if (!file.startsWith(root + sep) || DENY.test(p.slice(1))) { res.writeHead(404); res.end('Not found'); return; }
+      const file = normalize(join(base, p));
+      if (!file.startsWith(base + sep) || DENY.test(p.slice(1))) { await notFound(res, p); return; }
       const st = await stat(file);
       if (!st.isFile()) throw new Error('not a file');
       const body = await readFile(file);
-      const h = { 'Content-Type': MIME[extname(file)] || 'application/octet-stream' };
-      for (const r of rules) if (r.re.test(p)) for (const { key, value } of r.headers) h[key] = value;
-      res.writeHead(200, h);
+      res.writeHead(200, headersFor(p, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream' }));
       res.end(body);
     } catch (e) {
-      res.writeHead(404, { 'Content-Type': 'text/plain' });
-      res.end('Not found');
+      await notFound(res, p);
     }
   });
   return new Promise((resolve) => server.listen(port, host, () => resolve(server)));
@@ -37,6 +46,6 @@ export function startServer(port = 8080, host = '127.0.0.1') {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.argv[2]) || 8080;
-  const s = await startServer(port);
+  const s = await startServer(port, '127.0.0.1', process.argv[3] ? join(process.cwd(), process.argv[3]) : root);
   console.log('Ship or Wait: http://127.0.0.1:' + s.address().port + '/   (Ctrl+C to stop)');
 }

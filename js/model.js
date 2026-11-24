@@ -2,9 +2,12 @@
 // The scorer is engine/score.mjs itself (PRD 6.1: the page runs the same file the tests run).
 import { totalScore } from '../engine/score.mjs';
 
-// PLACEHOLDER launch day: day 0 = 2026-11-22, local calendar date. The real launch date is not chosen.
-export const LAUNCH = { y: 2026, m: 10, d: 22 };
-export const BACKLOG_DAYS = 6; // days -6 to -1 are published before launch so a new player has something in the archive (Daniel: 6 days before, 30 after)
+// LAUNCH_DAY: day 0 of the puzzle calendar, as YYYY-MM-DD in the player's local calendar. THE ONLY PLACE the launch date is written.
+// PLACEHOLDER value: the real launch date is not chosen yet. Set it here, nowhere else (test/launch.test.mjs and test/deploy.test.mjs check this).
+export const LAUNCH_DAY = '2026-11-22';
+const [LY, LM, LD] = LAUNCH_DAY.split('-').map(Number);
+export const LAUNCH = { y: LY, m: LM - 1, d: LD }; // m is a JS month index (0 to 11)
+export const BACKLOG_DAYS = 6; // days -6 to -1 are published before launch so a new player has something in the archive (6 days before, 30 after)
 
 export const CALL_ORDER = ['ship', 'wait', 'kill'];
 export const CALL_INFO = {

@@ -1,5 +1,5 @@
 // Ship or Wait, guest game. app.js owns state and screens and works on its own; motion.js is an optional enhancement (PRD 8.8).
-// No login code here (milestone 5). Progress lives in localStorage with an in-memory fallback.
+// Guest only: no accounts, no network except the one data file. Progress lives in localStorage with an in-memory fallback.
 import { shareLine } from '../engine/share.mjs';
 import { createRouter, SCREENS } from './router.js';
 import { createStore } from './store.js';

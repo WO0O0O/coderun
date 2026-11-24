@@ -1,5 +1,5 @@
-# Placeholder. Files listed here are not uploaded to the host.
-# Extend before the first deploy (a listing check of the deploy output is part of the release checks).
+# Upload filter for CLI deploys. The Git build does not rely on it: vercel.json builds dist/ from an allowlist (tools/make-dist.mjs).
+# tools/ must stay uploadable (the build command lives there).
 .git
 node_modules
 .env
@@ -28,3 +28,4 @@ engine/traps.mjs
 engine/verify.mjs
 engine/reports/
 engine/MODEL.md
+dist/

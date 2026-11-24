@@ -2,25 +2,30 @@
 // records every transition (kind, time, flashes, frame times), console errors, CSP violations, foreign requests and horizontal scroll,
 // and saves a screenshot per screen state.
 // Usage: node dev/clickthrough.mjs [--w=1470] [--h=956] [--mode=full|calm] [--prm] [--block-motion] [--stub-animate=remove|noop]
-//        [--block-fonts] [--block-storage] [--block-data] [--hang-motion] [--break-boot] [--date=YYYY-MM-DD] [--shots=DIR] [--throttle=4] [--tag=name] [--url=http://...]
+//        [--block-fonts] [--block-storage] [--block-data] [--hang-motion] [--break-boot] [--date=YYYY-MM-DD] [--dist] [--shots=DIR] [--throttle=4] [--tag=name] [--url=http://...]
 // Exit code 0 if every check passed, 1 otherwise. Output: one JSON summary line plus a table.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startServer } from './serve.mjs';
+import { buildDist } from '../tools/make-dist.mjs';
+import { dayIso, LY, LM, LD } from './launch-days.mjs';
 
 const arg = (k, d) => { const a = process.argv.find((x) => x === '--' + k || x.startsWith('--' + k + '=')); return a === undefined ? d : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
 const W = Number(arg('w', 1470)), H = Number(arg('h', 956));
 const MODE = arg('mode', 'full'), PRM = !!arg('prm', false), BLOCK_MOTION = !!arg('block-motion', false), STUB = arg('stub-animate', ''), BLOCK_FONTS = !!arg('block-fonts', false);
 const HANG_MOTION = !!arg('hang-motion', false), BREAK_BOOT = !!arg('break-boot', false);
 const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (3 backlog days played from the archive, days 0 and 1 played on their own day)
-const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), DATE = arg('date', '2026-11-24'), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
-const TAG = arg('tag', `${W}x${H}-${MODE}${DATE !== '2026-11-24' ? '-' + DATE : ''}${HISTORY ? '-hist' : ''}${BLOCK_MOTION ? '-nomotion' : ''}${STUB ? '-stub' + STUB : ''}${BLOCK_FONTS ? '-nofonts' : ''}${BLOCK_STORAGE ? '-nostorage' : ''}${HANG_MOTION ? '-hangmotion' : ''}${BREAK_BOOT ? '-breakboot' : ''}`);
+const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), DATE = arg('date', dayIso(2)), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
+const TAG = arg('tag', `${W}x${H}-${MODE}${DATE !== dayIso(2) ? '-' + DATE : ''}${HISTORY ? '-hist' : ''}${BLOCK_MOTION ? '-nomotion' : ''}${STUB ? '-stub' + STUB : ''}${BLOCK_FONTS ? '-nofonts' : ''}${BLOCK_STORAGE ? '-nostorage' : ''}${HANG_MOTION ? '-hangmotion' : ''}${BREAK_BOOT ? '-breakboot' : ''}`);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const server = arg('url', '') ? null : await startServer(0);
+// --dist: serve the built deploy set (tools/make-dist.mjs) instead of the repo root, so the run sees only what the host serves.
+const DIST_DIR = arg('dist', false) ? mkdtempSync(join(tmpdir(), 'sow-dist-run-')) : '';
+if (DIST_DIR) buildDist(join(import.meta.dirname, '..'), DIST_DIR);
+const server = arg('url', '') ? null : await startServer(0, '127.0.0.1', DIST_DIR || undefined);
 const BASE = arg('url', '') || 'http://127.0.0.1:' + server.address().port + '/';
 const origin = new URL(BASE).origin;
 
@@ -348,10 +353,10 @@ try {
     let n = await tlen(); await key('Enter'); await waitTl(n); await state('dash');
     n = await tlen(); await click('[data-go="call"]'); await waitTl(n); await state('call');
     check('motion hung: every transition was an instant swap', await ev('window.__tl.length > 0 && window.__tl.every((x) => x.used === "instant")'), '');
-  } else if (DATE < '2026-11-22') {
+  } else if (DATE < dayIso(0)) {
     check('before launch day shows the launches-soon screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")) === 'Launches soon', first);
     await state('err-soon');
-  } else if (DATE > '2026-12-22' && !BLOCK_DATA) {
+  } else if (DATE > dayIso(30) && !BLOCK_DATA) {
     // after day 30 the pool is used up: Play says so (never a wrapped repeat), the archive still lists and plays all 37
     check('after day 30 the game boots to Home', first === 'home', first);
     await state('home-later');
@@ -408,7 +413,7 @@ try {
     // share -> archive -> play an earlier day -> dash (archive banner)
     n = await tlen(); await click('[data-go="arch"]'); r = await waitTl(n); await state('archive');
     const tiles = await ev("[...document.querySelectorAll('[data-day]')].map((b) => b.dataset.day + ':' + b.className.includes('un')).join()");
-    const dayNow = Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(2026, 10, 22)) / 86400000);
+    const dayNow = Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(LY, LM - 1, LD)) / 86400000);
     check('archive offers every published day from -6 to today (backlog included)', tiles.split(',').length === Math.min(dayNow, 30) + 7 && tiles.startsWith('-6:'), tiles);
     check('archive shows the played days with a score and the others as open', HISTORY ? (await ev("[...document.querySelectorAll('[data-day]')].filter((b) => !b.className.includes('un')).length")) >= 5 : true, '');
     await click('.day.un'); await sleep(200); await state('archive-detail');
@@ -456,7 +461,7 @@ try {
 await harvest();
 const rows = allRows, cspv = allCsp;
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
-if (BLOCK_STORAGE === false && DATE >= '2026-11-22') { /* storage is exercised by the reload check above */ }
+if (BLOCK_STORAGE === false && DATE >= dayIso(0)) { /* storage is exercised by the reload check above */ }
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' || '));
 check('no CSP violations', cspv.length === 0, cspv.slice(0, 4).join(' || '));
 check('no request to a foreign origin', foreign.length === 0, foreign.slice(0, 4).join(' '));
