@@ -31,7 +31,17 @@ try {
   REC('lazy: no engine request before the first run, requests after', 'before 0, after more than 0', before + ' before, ' + vendorRequests() + ' after', before === 0 && vendorRequests() > 0, first, { note: 'first run includes worker start and engine load' });
   await run('answer: wrong query is near or miss', 'SELECT genre FROM books', 'verdict miss', (r) => r.ok && compareResults(expected, r.result).verdict === 'miss');
   await run('answer: right values, other order and names', 'SELECT COUNT(*) AS c, genre AS g FROM books GROUP BY genre', 'verdict near (columns swapped)', (r) => r.ok && compareResults(expected, r.result).verdict === 'near');
-  await run('DROP TABLE', 'DROP TABLE books', 'error (no result columns)', isErr('sql', /only queries|readonly/i));
+  await run('DROP TABLE (zero-column layer)', 'DROP TABLE books', 'error: only queries that return rows', isErr('sql', /only queries that return rows/i));
+  await run('DELETE ... RETURNING (query_only layer)', 'DELETE FROM books RETURNING *', 'error: readonly', isErr('sql', /readonly/i));
+  await run('INSERT ... RETURNING (query_only layer)', "INSERT INTO books VALUES (9, 'x', 1) RETURNING id", 'error: readonly', isErr('sql', /readonly/i));
+  await run('UPDATE ... RETURNING (query_only layer)', 'UPDATE books SET price = 1 RETURNING price', 'error: readonly', isErr('sql', /readonly/i));
+  await run('trailing semicolon', 'SELECT 1;', 'ok', (r) => r.ok && r.result.rows[0][0] === 1);
+  await run('trailing semicolon and comment', 'SELECT 1; -- done', 'ok', (r) => r.ok && r.result.rows[0][0] === 1);
+  await run('empty statements after the query (SELECT 1;;)', 'SELECT 1;;', 'ok (documented: empty statements do not count)', (r) => r.ok && r.result.rows[0][0] === 1);
+  await run('ordinary error containing "oom" is not fatal', 'SELECT rooms FROM books', 'sql: no such column, worker kept', isErr('sql', /no such column: rooms/i));
+  await run('triple cross join', 'SELECT COUNT(*) FROM books a, books b, books c', 'ok, 125', (r) => r.ok && r.result.rows[0][0] === 125);
+  await run('big ORDER BY over a cross join', 'SELECT a.id FROM books a, books b, books c, books d, books e, books f, books g, books h ORDER BY a.price DESC, b.price, c.price, d.price', 'ok (500 rows, truncated) or timeout within 2 s, never a hang', (r) => (r.ok && r.result.rows.length === 500) || (!r.ok && (r.kind === 'timeout' || r.kind === 'fatal')));
+  await run('after the heavy query the engine still works', 'SELECT 1', 'ok', (r) => r.ok);
   await run('INSERT', "INSERT INTO books VALUES (9, 'x', 1)", 'error', isErr('sql'));
   await run('two statements', 'SELECT 1; SELECT 2', 'error one statement', isErr('sql', /one statement/i));
   await run('WITH ... DELETE', 'WITH t AS (SELECT 1) DELETE FROM books', 'error', isErr('sql'));

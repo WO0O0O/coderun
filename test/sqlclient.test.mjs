@@ -171,7 +171,7 @@ test('the worker file: one importScripts at a fixed vendor path, query_only afte
   assert.match(w, /importScripts\('\/vendor\/sql\.js\/sql-wasm\.js'\)/);
   assert.ok(w.indexOf('PRAGMA query_only = 1') > w.indexOf('db.run(schema)'), 'query_only comes after the data loads');
   assert.match(w, /iterateStatements/);
-  assert.match(w, /getColumnNames\(\)\.length === 0/);
+  assert.match(w, /cols\[0\]\.length === 0/); // the zero-column refusal (the statement list now holds column names per statement)
   assert.match(w, /const ROW_CAP = 500;/);
   assert.ok(!/fetch\(|XMLHttpRequest|eval\(|new Function/.test(w));
 });
