@@ -17,7 +17,7 @@ const W = Number(arg('w', 1470)), H = Number(arg('h', 956));
 const MODE = arg('mode', 'full'), PRM = !!arg('prm', false), BLOCK_MOTION = !!arg('block-motion', false), STUB = arg('stub-animate', ''), BLOCK_FONTS = !!arg('block-fonts', false);
 const HANG_MOTION = !!arg('hang-motion', false), BREAK_BOOT = !!arg('break-boot', false);
 const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (3 backlog days played from the archive, days 0 and 1 played on their own day)
-const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), DATE = arg('date', dayIso(2)), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
+const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), CASES = !!arg('cases', false), DATE = arg('date', dayIso(arg('cases', false) ? 1 : 2)), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
 const TAG = arg('tag', `${W}x${H}-${MODE}${DATE !== dayIso(2) ? '-' + DATE : ''}${HISTORY ? '-hist' : ''}${BLOCK_MOTION ? '-nomotion' : ''}${STUB ? '-stub' + STUB : ''}${BLOCK_FONTS ? '-nofonts' : ''}${BLOCK_STORAGE ? '-nostorage' : ''}${HANG_MOTION ? '-hangmotion' : ''}${BREAK_BOOT ? '-breakboot' : ''}`);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -309,6 +309,66 @@ try {
   } else if (BLOCK_DATA) {
     check('failed data load shows the error screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")).startsWith('Could not load'), first);
     await state('err-load');
+  } else if (CASES) {
+    // The two real cases, end to end, through real input: today is day 1 (READ); day 0 (WRITE) is played from the archive.
+    const val = (id) => ev(`document.getElementById('${id}').value`);
+    const txt = (id) => ev(`document.getElementById('${id}').textContent`);
+    const engineReqs = () => ev("performance.getEntriesByType('resource').filter((e) => /\\/(vendor|worker)\\//.test(e.name)).length");
+    const typeInto = async (id, text) => { await ev(`(() => { const e = document.getElementById('${id}'); e.focus(); e.value = ''; })()`); await cdp('Input.insertText', { text }); };
+    const mod = async (k, m) => { await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code: k, windowsVirtualKeyCode: k === 'Enter' ? 13 : k === 'Tab' ? 9 : 0, modifiers: m }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: k === 'Enter' ? 13 : k === 'Tab' ? 9 : 0, modifiers: m }); };
+    check('app boots (data-ready)', ready === '1', ready);
+    await sleep(700);
+    await ev("document.getElementById('menuPlay').focus()");
+    await state('home');
+    let n = await tlen(); await key('Enter'); await waitTl(n); await state('dash-read');
+    check('dash shows the real READ case', (await txt('ctxQ')).includes('pro row'), await txt('ctxQ'));
+    n = await tlen(); await click('[data-go="call"]'); await waitTl(n); await state('puzzle-read');
+    check('READ: the query and both tables are shown, no editor', (await ev("!document.getElementById('pzQueryBox').hidden && document.querySelectorAll('#pzTables table').length === 2 && document.getElementById('pzWrite').hidden")), '');
+    check('READ: the answer box has focus', (await ev('document.activeElement && document.activeElement.id')) === 'pzAnswer', '');
+    check('engine not requested for a READ puzzle', (await engineReqs()) === 0, String(await engineReqs()));
+    await typeInto('pzAnswer', 'abc'); await click('#pzRun'); await sleep(150);
+    check('READ: text is an input error and uses no attempt', (await txt('pzStatus')).includes('number') && (await txt('pzAttempt')) === 'Attempt 1 of 5', await txt('pzStatus') + ' / ' + await txt('pzAttempt'));
+    await typeInto('pzAnswer', '2'); await click('#pzRun'); await sleep(150);
+    check('READ: a wrong number uses one attempt, no row counts or answers leaked', (await txt('pzAttempt')) === 'Attempt 2 of 5' && !/\b4\b/.test(await txt('pzStatus')), await txt('pzStatus'));
+    await click('#pzHintBtn'); await sleep(100);
+    check('READ: the hint shows with its cost', (await txt('pzHint')).includes('10 points'), await txt('pzHint'));
+    await state('puzzle-read-played');
+    await typeInto('pzAnswer', '4'); await key('Enter'); await sleep(250);
+    check('READ: the right answer finishes the case and offers the result', await ev("!document.getElementById('pzDoneRow').hidden && document.getElementById('pzRun').disabled"), await txt('pzStatus'));
+    n = await tlen(); await click('#pzDone'); await waitTl(n); await sleep(500); await state('reveal-read');
+    check('READ result: attempt 2 with the hint scores 70', (await txt('scoreNum')) === '70', await txt('scoreNum'));
+    check('READ result: the idea and the shown query come back as text', (await txt('revIdea')).includes('LEFT JOIN') && (await txt('revRef')).includes('FROM users'), '');
+    n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-read');
+    check('share line names ROW HEIST SQL and shows tiles for both attempts', await ev("/^ROW HEIST SQL #8  2\\/5\\n□■\\n/.test(document.getElementById('shareTxt').textContent)"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    n = await tlen(); await click('[data-go="arch"]'); await waitTl(n); await state('archive-cases');
+    await click('[data-day="0"]'); await sleep(200);
+    n = await tlen(); await click('[data-play]'); await waitTl(n);
+    n = await tlen(); await click('[data-go="call"]'); await waitTl(n); await state('puzzle-write');
+    check('WRITE: the editor and the table are shown, no query box', await ev("!document.getElementById('pzWrite').hidden && document.getElementById('pzQueryBox').hidden && document.querySelectorAll('#pzTables table').length === 1"), '');
+    check('WRITE: the editor has focus and no engine request yet', (await ev('document.activeElement && document.activeElement.id')) === 'pzEditor' && (await engineReqs()) === 0, String(await engineReqs()));
+    await typeInto('pzEditor', ''); await click('#pzRun'); await sleep(300);
+    check('WRITE: an empty query is an input error and uses no attempt', (await txt('pzStatus')).includes('Write a query') && (await txt('pzAttempt')) === 'Attempt 1 of 5', await txt('pzStatus'));
+    await typeInto('pzEditor', 'SELECT 1 AS "<img src=x onerror=alert(1)>"'); await mod('Enter', process.platform === 'darwin' ? 4 : 2);
+    await ev('new Promise((r) => { const t0 = Date.now(); const i = setInterval(() => { if (document.querySelector("#pzResult table") || Date.now() - t0 > 8000) { clearInterval(i); r(); } }, 50); })');
+    await sleep(200);
+    check('WRITE: Cmd or Ctrl + Enter runs the query; the engine was requested only now', (await engineReqs()) > 0 && (await ev("!!document.querySelector('#pzResult table')")), String(await engineReqs()));
+    check('WRITE: markup in a column name stays plain text (no element created)', await ev("document.querySelectorAll('#pzResult img, #pzVerdict img, #pzStatus img').length === 0 && document.querySelector('#pzResult th').textContent === '<img src=x onerror=alert(1)>'"), await ev("document.querySelector('#pzResult th') && document.querySelector('#pzResult th').textContent"));
+    check('WRITE: the verdict has no row counts and says columns differ; one attempt used', (await txt('pzVerdict')).includes('number of columns is different') && !/\d/.test(await txt('pzVerdict')) && (await txt('pzAttempt')) === 'Attempt 2 of 5', await txt('pzVerdict') + ' / ' + await txt('pzAttempt'));
+    await state('puzzle-write-result');
+    await typeInto('pzEditor', 'SELEC 1'); await click('#pzRun'); await sleep(400);
+    check('WRITE: a syntax error is shown as text and uses no attempt', (await txt('pzStatus')).includes('syntax error') && (await txt('pzStatus')).includes('does not use an attempt') && (await txt('pzAttempt')) === 'Attempt 2 of 5', await txt('pzStatus'));
+    await ev("document.getElementById('pzEditor').focus()"); await ev("document.getElementById('pzEditor').value = 'a'; document.getElementById('pzEditor').setSelectionRange(1, 1)"); await mod('Tab', 0);
+    check('WRITE: Tab indents (two spaces) and keeps focus in the box', (await val('pzEditor')) === 'a  ' && (await ev('document.activeElement.id')) === 'pzEditor', JSON.stringify(await val('pzEditor')));
+    await typeInto('pzEditor', "SELECT plan, COUNT(*) AS n\n  FROM subscriptions WHERE status = 'active' GROUP BY plan;");
+    await click('#pzRun'); await ev('new Promise((r) => { const t0 = Date.now(); const i = setInterval(() => { if (!document.getElementById("pzDoneRow").hidden || Date.now() - t0 > 8000) { clearInterval(i); r(); } }, 50); })');
+    check('WRITE: a correct query (with a trailing semicolon) finishes the case', await ev("!document.getElementById('pzDoneRow').hidden"), await txt('pzStatus'));
+    await state('puzzle-write-solved');
+    n = await tlen(); await click('#pzDone'); await waitTl(n); await sleep(500); await state('reveal-write');
+    check('WRITE result: attempt 2 scores 80 and the model answer is shown', (await txt('scoreNum')) === '80' && (await txt('revRef')).includes('GROUP BY plan'), await txt('scoreNum'));
+    n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-write');
+    check('share line for the WRITE case', await ev("/^ROW HEIST SQL #7  2\\/5\\n▣■\\n/.test(document.getElementById('shareTxt').textContent)") || await ev("/^ROW HEIST SQL #7  2\\/5\\n□■\\n/.test(document.getElementById('shareTxt').textContent)"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    check('both plays are stored under rowheist.v1 langs.sql', await ev("(() => { const o = JSON.parse(localStorage.getItem('rowheist.v1')); const d = o.langs.sql.days; return !!d[0] && !!d[1] && d[0].score === 80 && d[1].score === 70 && d[1].hint === true; })()"), '');
+    n = await tlen(); await click('[data-go="home"]'); await waitTl(n);
   } else {
     // mode: the player's explicit choice is set through the in-game toggle (U4); with --prm the OS default is Calm
     const cur = await ev("document.getElementById('app').dataset.motion");
@@ -321,7 +381,7 @@ try {
     let n = await tlen(); await key('Enter'); let r = await waitTl(n); await state('dash');
     // dash -> puzzle screen (placeholder), finish it -> reveal (E2), then test skip: click during the transition, then a second click inside 300 ms must be ignored
     n = await tlen(); await click('[data-go="call"]'); r = await waitTl(n); await state('puzzle');
-    check('puzzle screen shows the placeholder question', (await ev("document.getElementById('puzzleQ').textContent")).length > 10, '');
+    check('puzzle screen shows the placeholder block for a placeholder case', await ev("!document.getElementById('pzPlaceholder').hidden && document.getElementById('pz').hidden"), '');
     n = await tlen(); await click('#lockCall');
     if (MODE === 'full' && !BLOCK_MOTION && !STUB) {
       await sleep(70); const c = await center('.bar #motionBtn'); const t1 = Date.now(); await mouse(c.x, c.y); r = await waitTl(n); const tSkip = Date.now() - t1;
@@ -389,7 +449,7 @@ await harvest();
 const rows = allRows, cspv = allCsp;
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
 if (BLOCK_STORAGE === false && DATE >= dayIso(0)) { /* storage is exercised by the reload check above */ }
-check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs)', engineReq.length === 0, engineReq.slice(0, 3).join(' '));
+check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run is exempt, it runs a query)', CASES || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' || '));
 check('no CSP violations', cspv.length === 0, cspv.slice(0, 4).join(' || '));
 check('no request to a foreign origin', foreign.length === 0, foreign.slice(0, 4).join(' '));

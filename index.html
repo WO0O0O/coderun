@@ -18,6 +18,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/screens.css">
+<link rel="stylesheet" href="css/editor.css">
 </head>
 <body>
 <div class="app" id="app" data-motion="full">
@@ -82,8 +83,37 @@
         <div class="recap slab k pill" data-st id="recap"></div>
       </div>
     </div>
-    <div class="slab w ctx" data-st><p class="q" id="puzzleQ"></p><p class="hint">Placeholder: the table view and the query editor arrive with the engine.</p></div>
-    <div class="actions" data-st><button class="slab h btn" id="lockCall"><span class="sk" id="lockCallT">Finish placeholder puzzle</span></button><p class="hint" id="callHint">Records a first-attempt solve so the result, share and archive screens can be tried.</p></div>
+    <div class="pz" id="pz">
+      <div class="pz-l">
+        <div class="pz-box"><h3 class="disp pz-h" id="pzTitle"></h3><p class="pz-q" id="puzzleQ"></p></div>
+        <div id="pzTables"></div>
+        <div id="pzQueryBox" hidden><h3 class="disp pz-h">The query</h3><pre class="pz-code" id="pzQuery" tabindex="0" aria-label="The query to read"></pre></div>
+      </div>
+      <div class="pz-r">
+        <div id="pzWrite" hidden>
+          <label for="pzEditor" class="pz-lab">Your query</label>
+          <textarea id="pzEditor" class="pz-ed" rows="9" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" maxlength="2000"></textarea>
+          <p class="pz-keys">Cmd or Ctrl + Enter runs. Tab indents. Esc, then Tab, leaves the box.</p>
+        </div>
+        <div id="pzRead" hidden>
+          <label for="pzAnswer" class="pz-lab" id="pzAnswerLab">Your answer (a number)</label>
+          <input id="pzAnswer" class="pz-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="20">
+        </div>
+        <div class="pz-row">
+          <button class="slab h btn small" id="pzRun"><span class="sk" id="pzRunT">Run</span></button>
+          <button class="slab k btn small" id="pzHintBtn"><span class="sk">Hint (minus 10)</span></button>
+          <span class="pz-att num" id="pzAttempt"></span>
+        </div>
+        <p class="pz-hint" id="pzHint" hidden></p>
+        <p class="pz-status" id="pzStatus" role="status" aria-live="polite"></p>
+        <ul class="pz-verdict" id="pzVerdict"></ul>
+        <div id="pzResult"></div>
+        <div class="actions pz-done" id="pzDoneRow" hidden><button class="slab h btn" id="pzDone"><span class="sk">See the result<span class="ar" aria-hidden="true">&rarr;</span></span></button></div>
+      </div>
+    </div>
+    <div id="pzPlaceholder" hidden>
+      <div class="actions" data-st><button class="slab h btn" id="lockCall"><span class="sk" id="lockCallT">Finish placeholder puzzle</span></button><p class="hint" id="callHint">Placeholder case: records a first-attempt solve so the result, share and archive screens can be tried.</p></div>
+    </div>
   </section>
 
   <!-- RESULT -->
@@ -100,7 +130,13 @@
       <div class="mk mkyou" id="mkYou"><div class="slab h lay"><span class="sc disp num" id="scoreNum" data-final="0">0</span><span class="lb" id="mkYouLb">Your score</span></div></div>
       <div class="mk mkbest" id="mkBest"><i class="dm"></i><span class="lb">Perfect: 100</span></div>
     </div>
-    <div class="slab w hind" data-st id="revNote"></div>
+    <div class="rv-box" data-st id="revBox">
+      <p class="rv-idea" id="revIdea"></p>
+      <h3 class="disp pz-h" id="revRefH"></h3>
+      <pre class="pz-code" id="revRef" tabindex="0"></pre>
+      <h3 class="disp pz-h" id="revResH"></h3>
+      <div id="revRes"></div>
+    </div>
     <div class="actions" data-st><button class="slab h btn" data-go="share"><span class="sk">Share and streak<span class="ar" aria-hidden="true">&rarr;</span></span></button></div>
     <div class="sr" id="live" aria-live="polite"></div>
   </section>

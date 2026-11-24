@@ -296,3 +296,14 @@ test('the shell holds no A/B-test game logic or wording (M0 strip proof)', () =>
   const bad = /coderun|Ship or Wait|shiporwait|scenario|A\/B|\b(SHIP|KILL)\b|peeking|underpowered|p-value|sow\.v1|sow:|__sowNow/i;
   for (const f of files) assert.ok(!bad.test(readFileSync(join(here, '..', f), 'utf8')), f + ' still holds ' + (readFileSync(join(here, '..', f), 'utf8').match(bad) || [''])[0]);
 });
+
+test('result grids and error text are written with textContent only: renderGrid, fillCall puzzle parts and the run code never use innerHTML for engine or puzzle data', () => {
+  const sc = readFileSync(join(here, '..', 'js', 'screens.js'), 'utf8');
+  const grid = sc.slice(sc.indexOf('export function renderGrid'), sc.indexOf('export function fillCall'));
+  assert.ok(grid.length > 200 && !/innerHTML|insertAdjacentHTML|outerHTML/.test(grid), 'renderGrid');
+  const call = sc.slice(sc.indexOf('export function fillCall'), sc.indexOf('export function fillReveal'));
+  assert.ok(!/innerHTML|insertAdjacentHTML/.test(call), 'fillCall');
+  const app = readFileSync(join(here, '..', 'js', 'app.js'), 'utf8');
+  const run = app.slice(app.indexOf('// ---- real play'), app.indexOf('function viewResult'));
+  assert.ok(run.length > 500 && !/innerHTML|insertAdjacentHTML/.test(run), 'run code');
+});

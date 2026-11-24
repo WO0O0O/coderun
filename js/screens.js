@@ -119,12 +119,72 @@ export function fillDash(doc, v) {
   }
 }
 
-// The puzzle screen (id s-call is kept from the copy so the transitions and layout rules stay in place). Placeholder body.
+// Result grid. Every cell is set with textContent, never as markup, so a column name or a value that looks like HTML stays plain text.
+export function renderGrid(doc, host, columns, rows, { caption = '', max = 20 } = {}) {
+  host.textContent = '';
+  const t = doc.createElement('table');
+  t.className = 'pz-t';
+  if (caption) { const c = doc.createElement('caption'); c.className = 'sr'; c.textContent = caption; t.appendChild(c); }
+  const head = doc.createElement('tr');
+  columns.forEach((name) => { const th = doc.createElement('th'); th.scope = 'col'; th.textContent = String(name); head.appendChild(th); });
+  const thead = doc.createElement('thead'); thead.appendChild(head); t.appendChild(thead);
+  const tb = doc.createElement('tbody');
+  rows.slice(0, max).forEach((r) => {
+    const tr = doc.createElement('tr');
+    r.forEach((v) => {
+      const td = doc.createElement('td');
+      if (v === null) { td.className = 'nl'; td.textContent = 'NULL'; } else if (v && typeof v === 'object') td.textContent = '[binary]'; else td.textContent = String(v);
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  host.appendChild(t);
+  const note = doc.createElement('p');
+  note.className = 'pz-more';
+  if (!rows.length) note.textContent = 'No rows.';
+  else if (rows.length > max) note.textContent = 'Showing the first ' + max + ' rows.';
+  if (note.textContent) host.appendChild(note);
+}
+
+// The puzzle screen (id s-call is kept from the copy so the transitions and layout rules stay in place).
 export function fillCall(doc, v) {
   const { pz } = v;
   banners(doc, v.arch);
-  $(doc, '#recap').innerHTML = '<span>Puzzle <b>#' + puzzleNumber(v.dayN) + '</b></span><span>Level <b>' + pz.level + '</b></span><span>' + (pz.kind === 'write' ? 'Write' : 'Read') + '</span>';
+  const rc = $(doc, '#recap');
+  rc.textContent = '';
+  [['Puzzle ', '#' + puzzleNumber(v.dayN)], ['Level ', String(pz.level)], ['', pz.kind === 'write' ? 'Write' : 'Read']].forEach(([a, b]) => { const sp = doc.createElement('span'); sp.appendChild(doc.createTextNode(a)); const bb = doc.createElement('b'); bb.textContent = b; sp.appendChild(bb); rc.appendChild(sp); });
+  const ph = pz.placeholder === true;
+  $(doc, '#pz').hidden = ph;
+  $(doc, '#pzPlaceholder').hidden = !ph;
+  if (ph) return;
+  $(doc, '#pzTitle').textContent = pz.title;
   $(doc, '#puzzleQ').textContent = pz.question;
+  const host = $(doc, '#pzTables');
+  host.textContent = '';
+  pz.tables.forEach((t) => {
+    const box = doc.createElement('div'); box.className = 'pz-tbl';
+    const n = doc.createElement('div'); n.className = 'pz-tn'; n.textContent = t.name; box.appendChild(n);
+    const g = doc.createElement('div'); box.appendChild(g);
+    renderGrid(doc, g, t.columns.map((c) => c.name), t.rows, { caption: 'Table ' + t.name, max: 30 });
+    host.appendChild(box);
+  });
+  const write = pz.kind === 'write';
+  $(doc, '#pzWrite').hidden = !write;
+  $(doc, '#pzRead').hidden = write;
+  $(doc, '#pzQueryBox').hidden = write;
+  if (!write) $(doc, '#pzQuery').textContent = pz.query;
+  $(doc, '#pzRunT').textContent = write ? 'Run' : 'Check';
+  $(doc, '#pzEditor').value = '';
+  $(doc, '#pzAnswer').value = '';
+  $(doc, '#pzHint').hidden = true;
+  $(doc, '#pzStatus').textContent = '';
+  $(doc, '#pzStatus').className = 'pz-status';
+  $(doc, '#pzVerdict').textContent = '';
+  $(doc, '#pzResult').textContent = '';
+  $(doc, '#pzAttempt').textContent = 'Attempt 1 of 5';
+  $(doc, '#pzDoneRow').hidden = true;
+  ['#pzRun', '#pzHintBtn', '#pzEditor', '#pzAnswer'].forEach((q) => { $(doc, q).disabled = false; });
 }
 
 export function fillReveal(doc, v) {
@@ -145,7 +205,19 @@ export function fillReveal(doc, v) {
   $(doc, '#mkYouLb').textContent = 'Your score';
   $(doc, '#endYou').innerHTML = ico('i-flag') + '<span>' + (res.solved ? 'Solved in ' + res.attempts : 'Not solved') + '</span>';
   $(doc, '#endBest').innerHTML = ico('i-seal') + '<span>Best: 1 attempt</span>';
-  $(doc, '#revNote').textContent = 'Placeholder result. The real reveal (the model query, the idea behind the puzzle and why wrong answers fail) arrives with the puzzle formats.';
+  const pz = v.pz;
+  if (pz.placeholder === true) {
+    $(doc, '#revIdea').textContent = 'Placeholder result. This case has no content yet.';
+    ['#revRefH', '#revRef', '#revResH', '#revRes'].forEach((q) => { $(doc, q).hidden = true; });
+  } else {
+    $(doc, '#revIdea').textContent = pz.reveal.idea;
+    ['#revRefH', '#revRef', '#revResH', '#revRes'].forEach((q) => { $(doc, q).hidden = false; });
+    $(doc, '#revRefH').textContent = pz.kind === 'write' ? 'A model answer' : 'The query';
+    $(doc, '#revRef').textContent = pz.kind === 'write' ? pz.reference : pz.query;
+    $(doc, '#revResH').textContent = pz.kind === 'write' ? 'What it returns' : 'What it returns (the answer is ' + pz.check.answer + ')';
+    const r = pz.kind === 'write' ? pz.check.expected : pz.check.result;
+    renderGrid(doc, $(doc, '#revRes'), r.columns, r.rows, { caption: 'Result of the model query' });
+  }
   $(doc, '#live').textContent = 'Result. ' + (res.solved ? 'Solved in ' + res.attempts + ' attempts. ' : 'Not solved. ') + 'Score ' + res.score + ' out of 100.';
   applyCss($(doc, '#s-reveal'));
 }

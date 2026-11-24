@@ -4,7 +4,9 @@ import { shareLine } from '../engine/share.mjs';
 import { createRouter, SCREENS } from './router.js';
 import { createStore } from './store.js';
 import { langLabel, buildResult, streakInfo, dayNumberOf, puzzleFor, validPuzzle, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
-import { buildStatic, setEcho, applyCss, fillHome, fillDash, fillCall, fillReveal, fillShare, fillArch, fillSettings, fillErr } from './screens.js';
+import { createSqlClient } from './sqlclient.js';
+import { newPlay, applyVerdict, checkRead, judgeWrite, verdictLines, entryFrom, MAX_ERROR_RUNS } from './play.js';
+import { buildStatic, renderGrid, setEcho, applyCss, fillHome, fillDash, fillCall, fillReveal, fillShare, fillArch, fillSettings, fillErr } from './screens.js';
 
 const doc = document;
 const $ = (s) => doc.querySelector(s);
@@ -45,7 +47,8 @@ SCREENS.forEach((id) => { els[id] = $('#s-' + id); });
 
 function openDay(n) {
   const pz = puzzleFor(S.puzzles, n);
-  S.view = { dayN: n, arch: n !== S.today, pz, entry: store.played(n), res: null };
+  S.view = { dayN: n, arch: n !== S.today, pz, entry: store.played(n), res: null, play: newPlay() };
+  S.running = false;
 }
 const streakNow = () => streakInfo(store.days(), S.today);
 
@@ -69,7 +72,8 @@ function focusTo(to) {
   $('#homeBtn').hidden = to === 'home';
   $('#app').dataset.screen = to;
   try { window.scrollTo(0, 0); } catch (e) { /* no scroll in this environment */ }
-  const target = to === 'home' ? $('#menuPlay') : els[to];
+  let target = to === 'home' ? $('#menuPlay') : els[to];
+  if (to === 'call' && S.view && S.view.pz && S.view.pz.placeholder !== true) target = S.view.pz.kind === 'write' ? $('#pzEditor') : $('#pzAnswer');
   try { target.focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
 }
 
@@ -93,7 +97,7 @@ function setMode(m) {
 }
 
 // ---------- play flow ----------
-// PLACEHOLDER: the puzzle screen has no editor yet. The button finishes the puzzle as solved on the first attempt so that the
+// PLACEHOLDER cases (35 of 37): the button finishes the puzzle as solved on the first attempt so that the
 // reveal, share, streak and archive screens can be exercised. The real answer check arrives with the engine step.
 function finishPlaceholder() {
   const v = S.view;
@@ -103,6 +107,88 @@ function finishPlaceholder() {
   store.recordPlay(v.dayN, v.entry);
   nav('reveal', { kind: 'shatter', score: v.res.score, btn: $('#lockCall') });
 }
+// ---- real play: WRITE (query runs in the engine worker) and READ (answer checked against the stored number) ----
+// The SQL client is created at once but starts no worker until the first run, so the engine is never requested by the shell.
+const sql = createSqlClient({ onStatus: (s) => { if (S.view && s === 'loading') setStatus('Loading the engine...'); } });
+function setStatus(text, bad) { const el = $('#pzStatus'); el.textContent = text; el.className = 'pz-status' + (bad ? ' bad' : ''); }
+function lockPlay() { ['#pzRun', '#pzHintBtn', '#pzEditor', '#pzAnswer'].forEach((q) => { $(q).disabled = true; }); $('#pzDoneRow').hidden = false; }
+function afterVerdict(play, text) {
+  const v = S.view;
+  v.play = play;
+  $('#pzAttempt').textContent = play.solved || play.lost ? 'Finished in ' + play.tries.length + ' of 5' : 'Attempt ' + (play.tries.length + 1) + ' of 5';
+  setStatus(text, !play.solved);
+  if (play.solved || play.lost) {
+    v.entry = entryFrom(play, puzzleNumber(v.dayN), v.arch, Math.floor(nowMs() / 1000));
+    store.recordPlay(v.dayN, v.entry);
+    lockPlay();
+  }
+}
+const tryText = (play, hitText, missText) => (play.solved ? hitText : play.lost ? missText + ' No attempts left.' : missText);
+async function runPuzzle() {
+  const v = S.view;
+  if (!v || v.entry || S.running || !v.pz || v.pz.placeholder === true) return;
+  if (v.play.errorRuns >= MAX_ERROR_RUNS) { setStatus('Too many failed runs. Reload the page to go on.', true); return; }
+  S.running = true;
+  $('#pzRun').disabled = true;
+  try {
+    if (v.pz.kind === 'read') {
+      const c = checkRead(v.pz, $('#pzAnswer').value);
+      if (!c.ok) { setStatus(c.message, true); return; }
+      afterVerdict(applyVerdict(v.play, c.verdict), tryText(applyVerdict(v.play, c.verdict), 'Case cracked.', 'Not that number.'));
+      return;
+    }
+    setStatus('Running...');
+    const r = await sql.run(v.pz.tables, $('#pzEditor').value);
+    if (S.view !== v) return; // the player left the puzzle while it ran
+    if (!r.ok) {
+      v.play = { ...v.play, errorRuns: v.play.errorRuns + 1 };
+      $('#pzVerdict').textContent = '';
+      $('#pzResult').textContent = '';
+      setStatus((r.kind === 'sql' ? 'SQL says: ' : '') + r.message + ' This does not use an attempt.', true);
+      return;
+    }
+    renderGrid(doc, $('#pzResult'), r.result.columns, r.result.rows, { caption: 'Your result' });
+    const j = judgeWrite(v.pz, r.result);
+    const next = applyVerdict(v.play, j.verdict);
+    const ul = $('#pzVerdict');
+    ul.textContent = '';
+    verdictLines(j).forEach((l) => { const li = doc.createElement('li'); li.textContent = l; ul.appendChild(li); });
+    afterVerdict(next, tryText(next, 'Case cracked.', 'Not it.'));
+  } finally {
+    S.running = false;
+    if (S.view === v && !v.entry) $('#pzRun').disabled = false;
+  }
+}
+function showHint() {
+  const v = S.view;
+  if (!v || v.entry || !v.pz || v.pz.placeholder === true) return;
+  v.play = { ...v.play, hint: true };
+  const h = $('#pzHint');
+  h.textContent = 'Hint: ' + v.pz.hint + ' (this costs 10 points)';
+  h.hidden = false;
+}
+function showResult() {
+  const v = S.view;
+  if (!v || !v.entry) return;
+  v.res = buildResult(v.entry);
+  nav('reveal', { kind: 'shatter', score: v.res.score, btn: $('#pzDone') });
+}
+// Editor keys: Cmd or Ctrl + Enter runs, Tab indents, Esc then Tab leaves the box (so the keyboard is never trapped).
+let escArmed = false;
+$('#pzEditor').addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); runPuzzle(); return; }
+  if (e.key === 'Escape') { escArmed = true; return; }
+  if (e.key === 'Tab' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (escArmed) { escArmed = false; return; }
+    e.preventDefault();
+    const t = e.target;
+    t.setRangeText('  ', t.selectionStart, t.selectionEnd, 'end');
+    return;
+  }
+  escArmed = false;
+});
+$('#pzAnswer').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runPuzzle(); } });
+
 function viewResult(n) {
   if (!puzzleFor(S.puzzles, n)) return; // a stored play for a day the data no longer has: nothing to show
   openDay(n);
@@ -159,6 +245,9 @@ doc.addEventListener('click', (e) => {
     return;
   }
   if (t.id === 'lockCall') { finishPlaceholder(); return; }
+  if (t.id === 'pzRun') { runPuzzle(); return; }
+  if (t.id === 'pzHintBtn') { showHint(); return; }
+  if (t.id === 'pzDone') { showResult(); return; }
   if (t.dataset.day) {
     S.archSel = Number(t.dataset.day);
     fillArch(doc, { today: S.today, last: S.last, days: store.days(), sel: S.archSel });
