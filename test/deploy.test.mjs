@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let out, files;
 const read = (f) => readFileSync(join(out, f), 'utf8');
 const textFiles = () => files.filter((f) => ['.html', '.css', '.js', '.mjs', '.json', '.svg'].includes(extname(f)));
-before(() => { out = mkdtempSync(join(tmpdir(), 'coderun-dist-')); files = buildDist(root, out); });
+before(() => { out = mkdtempSync(join(tmpdir(), 'rowheist-dist-')); files = buildDist(root, out); });
 after(() => { if (out) rmSync(out, { recursive: true, force: true }); });
 
 test('deploy set: allowlist only, nothing from dev, test, research, spec, mockups, tools or the generator', () => {
@@ -50,7 +50,7 @@ test('no inline script or style, no event-handler attributes, no javascript: URL
 });
 
 test('third-party requests: none (no foreign host in any shipped file; the only fetch is the puzzle file)', () => {
-  const ok = new Set(['coderun.wo0.dev', 'www.w3.org']);
+  const ok = new Set(['rowheist.wo0.dev', 'www.w3.org']);
   for (const f of textFiles()) for (const m of read(f).matchAll(/(?:https?:)?\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
     if (/^\/\//.test(m[0]) && /^[a-z]+$/i.test(m[1])) continue;
     if (!ok.has(m[1].toLowerCase())) assert.fail(f + ' names host ' + m[1]);
@@ -113,7 +113,7 @@ test('headers in vercel.json: self-only CSP and the hardening set', () => {
 
 test('privacy page and 404 page: plain facts, no cookie or analytics claim that the code contradicts', () => {
   const p = read('privacy.html');
-  for (const w of ['localStorage', 'coderun.v1', 'cookies', 'Vercel Web Analytics', 'no personal data', 'clear']) assert.ok(p.includes(w), 'privacy page lacks "' + w + '"');
+  for (const w of ['localStorage', 'rowheist.v1', 'cookies', 'Vercel Web Analytics', 'no personal data', 'clear']) assert.ok(p.includes(w), 'privacy page lacks "' + w + '"');
   assert.match(read('404.html'), /href="\/?"|href="index\.html"/);
   assert.ok(read('index.html').includes('privacy.html'), 'the game links to the privacy page');
 });

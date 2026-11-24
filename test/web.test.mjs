@@ -115,11 +115,11 @@ test('buildResult: a placeholder play gives score, attempts and tiles from the e
 test('share line: under 100 characters, no query text, one tile per attempt, names the language and number', () => {
   const l = shareLine(12, 3, ['miss', 'near', 'hit'], true);
   const rows = l.split('\n');
-  assert.equal(rows[0], 'coderun SQL #12  3/5');
+  assert.equal(rows[0], 'ROW HEIST SQL #12  3/5');
   assert.equal(rows[1], '□▣■');
-  assert.match(rows[2], /^https:\/\/coderun\.wo0\.dev$/);
+  assert.match(rows[2], /^https:\/\/rowheist\.wo0\.dev$/);
   assert.ok(l.length < 100);
-  assert.equal(shareLine(7, 5, ['miss', 'miss', 'miss', 'miss', 'miss'], false).split('\n')[0], 'coderun SQL #7  X/5');
+  assert.equal(shareLine(7, 5, ['miss', 'miss', 'miss', 'miss', 'miss'], false).split('\n')[0], 'ROW HEIST SQL #7  X/5');
 });
 
 test('streak: counts consecutive own days, archive plays do not count, a missed day resets', () => {
@@ -169,8 +169,8 @@ test('streak calendar covers the backlog and labels unplayed backlog days as ope
 
 const play = (o = {}) => ({ solved: true, attempts: 1, score: 100, hint: false, tries: ['hit'], runs: 1, puzzle: 7, arch: false, ts: 1, ...o });
 
-test('store: the key is coderun.v1 and the shape is v1 with langs.sql.days', () => {
-  assert.equal(KEY, 'coderun.v1');
+test('store: the key is rowheist.v1 and the shape is v1 with langs.sql.days', () => {
+  assert.equal(KEY, 'rowheist.v1');
   const s = parseState(null).state;
   assert.deepEqual(Object.keys(s).sort(), ['langs', 'prefs', 'seenStrip', 'v']);
   assert.deepEqual(s.langs, { sql: { days: {} } });
@@ -233,6 +233,6 @@ test('vercel.json: security headers (CSP self-only, HSTS with subdomains, nosnif
 
 test('the shell holds no A/B-test game logic or wording (M0 strip proof)', () => {
   const files = ['index.html', 'privacy.html', '404.html', 'js/app.js', 'js/model.js', 'js/screens.js', 'js/store.js', 'engine/score.mjs', 'engine/share.mjs', 'css/screens.css', 'package.json'];
-  const bad = /Ship or Wait|shiporwait|scenario|A\/B|\b(SHIP|KILL)\b|peeking|underpowered|p-value|sow\.v1|sow:|__sowNow/i;
+  const bad = /coderun|Ship or Wait|shiporwait|scenario|A\/B|\b(SHIP|KILL)\b|peeking|underpowered|p-value|sow\.v1|sow:|__sowNow/i;
   for (const f of files) assert.ok(!bad.test(readFileSync(join(here, '..', f), 'utf8')), f + ' still holds ' + (readFileSync(join(here, '..', f), 'utf8').match(bad) || [''])[0]);
 });
