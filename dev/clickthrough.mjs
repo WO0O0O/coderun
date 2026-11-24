@@ -381,8 +381,14 @@ try {
     let n = await tlen(); await key('Enter'); let r = await waitTl(n); await state('dash');
     // dash -> puzzle screen (placeholder), finish it -> reveal (E2), then test skip: click during the transition, then a second click inside 300 ms must be ignored
     n = await tlen(); await click('[data-go="call"]'); r = await waitTl(n); await state('puzzle');
-    check('puzzle screen shows the placeholder block for a placeholder case', await ev("!document.getElementById('pzPlaceholder').hidden && document.getElementById('pz').hidden"), '');
-    n = await tlen(); await click('#lockCall');
+    // today is a placeholder case on most dates; on the launch day (day 0) it is the real WRITE case, which is finished with the right query
+    const realToday = await ev("document.getElementById('pzPlaceholder').hidden");
+    check('puzzle screen: placeholder block for a placeholder case, real puzzle block for a real one', await ev("document.getElementById('pzPlaceholder').hidden !== document.getElementById('pz').hidden"), String(realToday));
+    if (realToday) {
+      await ev("(() => { const e = document.getElementById('pzEditor'); e.focus(); e.value = ''; })()"); await cdp('Input.insertText', { text: "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status = 'active' GROUP BY plan" });
+      await click('#pzRun'); await ev('new Promise((r) => { const t0 = Date.now(); const i = setInterval(() => { if (!document.getElementById("pzDoneRow").hidden || Date.now() - t0 > 8000) { clearInterval(i); r(); } }, 50); })');
+      n = await tlen(); await click('#pzDone');
+    } else { n = await tlen(); await click('#lockCall'); }
     if (MODE === 'full' && !BLOCK_MOTION && !STUB) {
       await sleep(70); const c = await center('.bar #motionBtn'); const t1 = Date.now(); await mouse(c.x, c.y); r = await waitTl(n); const tSkip = Date.now() - t1;
       check('input during the reveal skips it to the end state', r.skipped === true || r.used === 'instant', JSON.stringify({ skipped: r.skipped, used: r.used }));
@@ -449,7 +455,7 @@ await harvest();
 const rows = allRows, cspv = allCsp;
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
 if (BLOCK_STORAGE === false && DATE >= dayIso(0)) { /* storage is exercised by the reload check above */ }
-check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run is exempt, it runs a query)', CASES || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
+check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run and the launch-day run are exempt, they run a query)', CASES || DATE === dayIso(0) || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' || '));
 check('no CSP violations', cspv.length === 0, cspv.slice(0, 4).join(' || '));
 check('no request to a foreign origin', foreign.length === 0, foreign.slice(0, 4).join(' '));

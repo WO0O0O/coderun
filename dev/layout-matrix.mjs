@@ -15,6 +15,8 @@ const shots = arg('shots', ''), only = arg('only', ''), fails = !!arg('fails', f
 const SIZES = [[1920, 1080], [1470, 956], [820, 1180], [390, 844]];
 const runs = [];
 for (const [w, h] of SIZES) for (const mode of ['full', 'calm']) runs.push({ w, h, mode, extra: ['--history'] });
+// the two real cases (READ then WRITE) through real input, laptop widths first, phone second, Full and Calm at 1470
+runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--cases'] }, { w: 1470, h: 956, mode: 'calm', extra: ['--cases'] }, { w: 1280, h: 800, mode: 'full', extra: ['--cases'] }, { w: 390, h: 844, mode: 'full', extra: ['--cases'] });
 runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--hang-motion'] }, { w: 1470, h: 956, mode: 'full', extra: ['--break-boot'] });
 // M4 date runs: launch day (7 archive cells, no history because days 0 and 1 would be played already), day 30 (37 cells, the tallest calendar), after day 30
 runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--date=' + dayIso(0)] });
