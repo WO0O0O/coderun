@@ -2,7 +2,7 @@
 // the host to serve. These tests build it and read the files, so they test the shipped bytes, not the repo.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
@@ -11,22 +11,70 @@ import { buildDist } from '../tools/make-dist.mjs';
 import { LAUNCH_DAY } from '../js/model.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const realRoot = root;
 let out, files;
 const read = (f) => readFileSync(join(out, f), 'utf8');
 const textFiles = () => files.filter((f) => ['.html', '.css', '.js', '.mjs', '.json', '.svg'].includes(extname(f)));
 before(() => { out = mkdtempSync(join(tmpdir(), 'rowheist-dist-')); files = buildDist(root, out, { allowPlaceholder: true }); });
 after(() => { if (out) rmSync(out, { recursive: true, force: true }); });
 
-test('placeholder guard: make-dist refuses to build while the launch day or any puzzle is a placeholder, unless the dev flag is given', () => {
+// Fixture roots, so these tests do not depend on the real repo state (they must stay green on launch day).
+function fixture(tmp, name, { placeholderFlag, puzzles }) {
+  const r = join(tmp, name);
+  for (const d of ['js', 'data']) mkdirSync(join(r, d), { recursive: true });
+  writeFileSync(join(r, 'index.html'), '<!doctype html><title>x</title>');
+  writeFileSync(join(r, 'js', 'app.js'), 'export const x = 1;\n');
+  writeFileSync(join(r, 'js', 'model.js'), 'export const LAUNCH_DAY = \'2030-01-01\';\nexport const LAUNCH_DAY_IS_PLACEHOLDER = ' + placeholderFlag + ';\n');
+  writeFileSync(join(r, 'data', 'puzzles.json'), typeof puzzles === 'string' ? puzzles : JSON.stringify(puzzles));
+  return r;
+}
+const rec = (extra = {}) => ({ id: 'sql-0001', lang: 'sql', day: 0, ...extra });
+
+test('placeholder guard: make-dist refuses placeholder content unless the dev flag is given (fixture roots)', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'rowheist-guard-'));
   try {
-    assert.throws(() => buildDist(root, join(tmp, 'a')), /placeholder/i);
-    assert.ok(buildDist(root, join(tmp, 'b'), { allowPlaceholder: true }).length > 10);
-    const cli = (extra) => spawnSync(process.execPath, [join(root, 'tools', 'make-dist.mjs'), join(tmp, 'c'), ...extra], { encoding: 'utf8', cwd: tmp });
-    const bad = cli([]);
+    const flagged = fixture(tmp, 'flagged', { placeholderFlag: 'true', puzzles: [rec()] });
+    const phPuzzle = fixture(tmp, 'phpuzzle', { placeholderFlag: 'false', puzzles: [rec({ placeholder: true })] });
+    const clean = fixture(tmp, 'clean', { placeholderFlag: 'false', puzzles: [rec()] });
+    assert.throws(() => buildDist(flagged, join(tmp, 'o1')), /placeholder/i);
+    assert.throws(() => buildDist(phPuzzle, join(tmp, 'o2')), /placeholder/i);
+    assert.ok(buildDist(flagged, join(tmp, 'o3'), { allowPlaceholder: true }).includes('index.html'));
+    assert.ok(buildDist(phPuzzle, join(tmp, 'o4'), { allowPlaceholder: true }).includes('index.html'));
+    assert.ok(buildDist(clean, join(tmp, 'o5')).includes('data/puzzles.json'), 'clean content builds without the flag');
+    const cli = (root, extra) => spawnSync(process.execPath, [join(realRoot, 'tools', 'make-dist.mjs'), join(tmp, 'oc'), '--root=' + root, ...extra], { encoding: 'utf8', cwd: tmp });
+    const bad = cli(flagged, []);
     assert.notEqual(bad.status, 0, 'the CLI fails without the flag');
     assert.match(bad.stderr, /placeholder/i);
-    assert.equal(cli(['--allow-placeholder']).status, 0, 'the CLI builds with the flag');
+    assert.equal(cli(flagged, ['--allow-placeholder']).status, 0, 'the CLI builds with the flag');
+    assert.equal(cli(clean, []).status, 0, 'the CLI builds clean content');
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('make-dist requires a non-empty puzzles array, even with the dev flag', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'rowheist-empty-'));
+  try {
+    for (const [name, puzzles] of [['empty', []], ['object', '{}'], ['badjson', '{']]) {
+      const r = fixture(tmp, name, { placeholderFlag: 'false', puzzles });
+      assert.throws(() => buildDist(r, join(tmp, 'o-' + name)), /puzzle/i, name);
+      assert.throws(() => buildDist(r, join(tmp, 'o-' + name), { allowPlaceholder: true }), /puzzle/i, name + ' with flag');
+    }
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('make-dist writes to the output path as given: an absolute path is never joined onto the working directory', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'rowheist-path-'));
+  try {
+    const clean = fixture(tmp, 'clean', { placeholderFlag: 'false', puzzles: [rec()] });
+    const abs = join(tmp, 'abs-out');
+    const work = join(tmp, 'work');
+    mkdirSync(work);
+    const p = spawnSync(process.execPath, [join(realRoot, 'tools', 'make-dist.mjs'), abs, '--root=' + clean], { encoding: 'utf8', cwd: work });
+    assert.equal(p.status, 0, p.stderr);
+    assert.ok(existsSync(join(abs, 'index.html')), 'built at the absolute path');
+    assert.ok(!existsSync(join(work, abs)), 'nothing was written under cwd + the absolute path');
+    const rel = spawnSync(process.execPath, [join(realRoot, 'tools', 'make-dist.mjs'), 'rel-out', '--root=' + clean], { encoding: 'utf8', cwd: work });
+    assert.equal(rel.status, 0, rel.stderr);
+    assert.ok(existsSync(join(work, 'rel-out', 'index.html')), 'a relative path is relative to the working directory');
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 

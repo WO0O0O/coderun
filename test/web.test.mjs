@@ -146,6 +146,28 @@ test('language hooks: a py record validates, the label comes from lang, and a py
   assert.equal(parseState(JSON.stringify({ v: 1, langs: { 'PY!': { days: {} } } })).corrupt, true, 'a bad language key is dropped as corrupt');
 });
 
+test('store: other languages and unknown top-level keys survive a save verbatim, even if they are invalid for the SQL shape', () => {
+  const py = { days: { 3: { weird: true, tries: 'not-an-array' } }, meta: { x: 1 } };
+  const mem = { [KEY]: JSON.stringify({ v: 1, future: { a: [1, 2] }, langs: { py, sql: { days: {} } }, seenStrip: true, prefs: { motion: 'calm', sound: 'off' } }) };
+  const io = () => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } });
+  const st = createStore(io);
+  assert.equal(st.notice, null, 'the python entry is not judged by the SQL rules');
+  assert.equal(st.recordPlay(2, play()), true);
+  const back = JSON.parse(mem[KEY]);
+  assert.deepEqual(back.langs.py, py, 'python data kept verbatim');
+  assert.deepEqual(back.future, { a: [1, 2] }, 'unknown top-level key kept');
+  assert.equal(back.langs.sql.days[2].score, 100);
+  assert.equal(back.seenStrip, true);
+});
+
+test('store: the language name is checked (lower case letters, 2 to 8)', () => {
+  for (const bad of ['', 'S', 'PY!', 'sql ', '__proto__', 'abcdefghi', 5, null]) {
+    assert.throws(() => createStore(() => ({ getItem: () => null, setItem() {} }), bad), /language/i, String(bad));
+    assert.throws(() => parseState(null, bad), /language/i, String(bad));
+  }
+  assert.doesNotThrow(() => createStore(() => ({ getItem: () => null, setItem() {} }), 'py'));
+});
+
 test('streak: counts consecutive own days, archive plays do not count, a missed day resets', () => {
   const e = (arch = false) => ({ arch });
   assert.deepEqual(streakInfo({}, 5), { current: 0, best: 0 });
