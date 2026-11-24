@@ -14,7 +14,9 @@ export const ALLOW = [
   ['js', /^[a-z-]+\.js$/],
   ['data', /^puzzles\.json$/],
   ['fonts', /^[A-Za-z0-9-]+\.woff2$|^OFL-[A-Za-z]+\.txt$/],
-  ['engine', /^(score|share)\.mjs$/], // the page runs the scorer itself (PRD 6.1); the generator, solvers and bars stay off the site
+  ['engine', /^(score|share|resultset|schema)\.mjs$/], // the page runs the scorer, the share line, the comparator and the schema builder itself; generator, gates and checkers stay off the site
+  ['worker', /^sql-worker\.js$/], // the engine worker
+  ['vendor/sql.js', /^(sql-wasm\.js|sql-wasm\.wasm|LICENSE)$/], // the engine, wasm build only; the asm.js build and VENDOR.md stay in the repo
 ];
 
 // The puzzle pool must be a non-empty array, always (the dev flag does not waive this).
@@ -60,7 +62,7 @@ export function buildDist(root, out, { allowPlaceholder = false } = {}) {
       if (!files.includes(target)) throw new Error(`${f} imports ${m[1]}, which is not in the deploy set`);
     }
   }
-  for (const must of ['index.html', 'data/puzzles.json', 'js/app.js']) if (!files.includes(must)) throw new Error('deploy set lacks ' + must);
+  for (const must of ['index.html', 'data/puzzles.json', 'js/app.js', 'worker/sql-worker.js', 'vendor/sql.js/sql-wasm.wasm', 'vendor/sql.js/sql-wasm.js', 'vendor/sql.js/LICENSE']) if (!files.includes(must)) throw new Error('deploy set lacks ' + must);
   return files.sort();
 }
 

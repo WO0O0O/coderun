@@ -21,7 +21,8 @@ after(() => { if (out) rmSync(out, { recursive: true, force: true }); });
 // Fixture roots, so these tests do not depend on the real repo state (they must stay green on launch day).
 function fixture(tmp, name, { placeholderFlag, puzzles }) {
   const r = join(tmp, name);
-  for (const d of ['js', 'data']) mkdirSync(join(r, d), { recursive: true });
+  for (const d of ['js', 'data', 'worker', 'vendor/sql.js']) mkdirSync(join(r, d), { recursive: true });
+  for (const f of ['worker/sql-worker.js', 'vendor/sql.js/sql-wasm.js', 'vendor/sql.js/sql-wasm.wasm', 'vendor/sql.js/LICENSE']) writeFileSync(join(r, f), 'x'); // stand-ins: the must-have list needs these names
   writeFileSync(join(r, 'index.html'), '<!doctype html><title>x</title>');
   writeFileSync(join(r, 'js', 'app.js'), 'export const x = 1;\n');
   writeFileSync(join(r, 'js', 'model.js'), 'export const LAUNCH_DAY = \'2030-01-01\';\nexport const LAUNCH_DAY_IS_PLACEHOLDER = ' + placeholderFlag + ';\n');
