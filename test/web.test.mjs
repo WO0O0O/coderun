@@ -273,7 +273,7 @@ test('vercel.json: security headers (CSP self-only, HSTS with subdomains, nosnif
   assert.match(h['Strict-Transport-Security'], /max-age=\d{8,}; includeSubDomains/);
   assert.match(h['Content-Security-Policy'], /default-src 'self'/);
   assert.match(h['Content-Security-Policy'], /frame-ancestors 'none'/);
-  assert.ok(!/unsafe-inline|unsafe-eval/.test(h['Content-Security-Policy']));
+  assert.ok(!/'unsafe-inline'|'unsafe-eval'/.test(h['Content-Security-Policy']), "only 'wasm-unsafe-eval' is allowed, never 'unsafe-eval'");
   assert.equal(h['X-Content-Type-Options'], 'nosniff');
 });
 

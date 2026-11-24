@@ -79,11 +79,12 @@ test('make-dist writes to the output path as given: an absolute path is never jo
 });
 
 test('deploy set: allowlist only, nothing from dev, test, research, spec, mockups, tools or the generator', () => {
-  for (const f of ['index.html', '404.html', 'privacy.html', 'favicon.svg', 'icons.svg', 'data/puzzles.json', 'engine/score.mjs', 'engine/share.mjs', 'js/app.js', 'css/theme.css']) assert.ok(files.includes(f), 'missing ' + f);
+  for (const f of ['index.html', '404.html', 'privacy.html', 'favicon.svg', 'icons.svg', 'data/puzzles.json', 'engine/score.mjs', 'engine/share.mjs', 'engine/resultset.mjs', 'engine/schema.mjs', 'js/app.js', 'js/sqlclient.js', 'worker/sql-worker.js', 'vendor/sql.js/sql-wasm.js', 'vendor/sql.js/sql-wasm.wasm', 'vendor/sql.js/LICENSE', 'css/theme.css']) assert.ok(files.includes(f), 'missing ' + f);
+  for (const f of ['vendor/sql.js/sql-asm.js', 'vendor/sql.js/VENDOR.md']) assert.ok(!files.includes(f), 'must not ship: ' + f);
   for (const f of files) {
     assert.ok(!/^(dev|test|tools|research|spec|mockups|node_modules|\.git|dist)\//.test(f), 'excluded folder: ' + f);
     assert.ok(!f.split('/').some((p) => p.startsWith('.')), 'dotfile: ' + f);
-    if (f.startsWith('engine/')) assert.ok(f === 'engine/score.mjs' || f === 'engine/share.mjs', 'generator file shipped: ' + f);
+    if (f.startsWith('engine/')) assert.ok(['score', 'share', 'resultset', 'schema'].some((n) => f === 'engine/' + n + '.mjs'), 'generator file shipped: ' + f);
     assert.ok(!/\.(md|log|map|env)$|package\.json|vercel\.json/.test(f), 'non-site file: ' + f);
     assert.ok(statSync(join(out, f)).isFile());
   }
@@ -113,16 +114,17 @@ test('no inline script or style, no event-handler attributes, no javascript: URL
 
 test('third-party requests: none (no foreign host in any shipped file; the only fetch is the puzzle file)', () => {
   const ok = new Set(['rowheist.wo0.dev', 'www.w3.org']);
-  for (const f of textFiles()) for (const m of read(f).matchAll(/(?:https?:)?\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
+  // vendor/ is third-party code pinned by sha256 (test/vendor.test.mjs); it is exempt from the host, fetch and banned-word scans below, never from the secret scan
+  for (const f of textFiles().filter((x) => !x.startsWith('vendor/'))) for (const m of read(f).matchAll(/(?:https?:)?\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
     if (/^\/\//.test(m[0]) && /^[a-z]+$/i.test(m[1])) continue;
     if (!ok.has(m[1].toLowerCase())) assert.fail(f + ' names host ' + m[1]);
   }
-  const js = files.filter((x) => x.endsWith('.js') || x.endsWith('.mjs')).map((f) => [f, read(f)]);
+  const js = files.filter((x) => (x.endsWith('.js') || x.endsWith('.mjs')) && !x.startsWith('vendor/')).map((f) => [f, read(f)]);
   const fetches = js.flatMap(([f, s]) => [...s.matchAll(/\bfetch\s*\(([^)]*)\)/g)].map((m) => f + ': ' + m[1]));
   assert.equal(fetches.length, 1, fetches.join(' | '));
   assert.match(fetches[0], /data\/puzzles\.json/);
   for (const [f, s] of js) for (const bad of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'document.cookie', 'eval(', 'new Function', 'importScripts', 'serviceWorker', 'document.write'])
-    assert.ok(!s.includes(bad), f + ' uses ' + bad);
+    assert.ok(!s.includes(bad) || (bad === 'importScripts' && f === 'worker/sql-worker.js'), f + ' uses ' + bad); // the one named exception: the engine worker (a classic worker, because sql.js is a UMD script)
 });
 
 test('no analytics, tracking or account code ships', () => {
@@ -138,8 +140,8 @@ test('no secrets, personal data or internal notes in the shipped bytes', () => {
     if (/\.(woff2)$/.test(f)) continue;
     const s = readFileSync(join(out, f), 'utf8');
     assert.ok(!secret.test(s), f + ': key-like string');
-    if (!f.startsWith('fonts/')) assert.ok(!internal.test(s), f + ': internal note or personal name: ' + (s.match(internal) || [''])[0]);
-    if (!f.startsWith('fonts/') && !f.endsWith('.svg')) assert.ok(!docref.test(s), f + ': internal doc reference: ' + (s.match(docref) || [''])[0]);
+    if (!f.startsWith('fonts/') && !f.startsWith('vendor/')) assert.ok(!internal.test(s), f + ': internal note or personal name: ' + (s.match(internal) || [''])[0]);
+    if (!f.startsWith('fonts/') && !f.startsWith('vendor/') && !f.endsWith('.svg')) assert.ok(!docref.test(s), f + ': internal doc reference: ' + (s.match(docref) || [''])[0]);
   }
 });
 
@@ -157,9 +159,11 @@ test('headers in vercel.json: self-only CSP and the hardening set', () => {
   const all = cfg.headers.find((h) => h.source === '/(.*)').headers;
   const H = Object.fromEntries(all.map((h) => [h.key.toLowerCase(), h.value]));
   const csp = Object.fromEntries(H['content-security-policy'].split(';').map((s) => s.trim()).filter(Boolean).map((s) => { const [k, ...v] = s.split(/\s+/); return [k, v]; }));
-  for (const [k, v] of Object.entries(csp)) assert.ok(v.every((x) => x === "'self'" || x === "'none'"), k + ' allows ' + v.join(' '));
+  for (const [k, v] of Object.entries(csp)) assert.ok(v.every((x) => x === "'self'" || x === "'none'" || (k === 'script-src' && x === "'wasm-unsafe-eval'")), k + ' allows ' + v.join(' '));
   assert.deepEqual(csp['default-src'], ["'self'"]);
-  assert.deepEqual(csp['script-src'], ["'self'"]);
+  assert.deepEqual(csp['script-src'], ["'self'", "'wasm-unsafe-eval'"], 'the one approved addition');
+  assert.deepEqual(csp['worker-src'], ["'self'"]);
+  assert.ok(!/'unsafe-eval'|'unsafe-inline'|blob:|data:|https?:/.test(H['content-security-policy']), 'no unsafe-eval, unsafe-inline, blob, data or remote source');
   assert.deepEqual(csp['style-src'], ["'self'"]);
   for (const k of ['frame-ancestors', 'base-uri', 'object-src']) assert.deepEqual(csp[k], ["'none'"], k);
   assert.equal(H['x-content-type-options'], 'nosniff');
