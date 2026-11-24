@@ -1,10 +1,10 @@
 // Builds dist/ = exactly what the host serves (vercel.json: buildCommand, outputDirectory). An ALLOWLIST, so a new file in the repo is
 // never published by accident, and nothing depends on how a host treats .vercelignore. Node built-ins only.
-// Usage: node tools/make-dist.mjs [outDir] [--allow-placeholder]    (default: dist/ next to this repo's package.json)
+// Usage: node tools/make-dist.mjs [outDir] [--allow-placeholder] [--root=DIR]    (default out: dist/ next to this repo's package.json; an outDir is resolved against the working directory, so an absolute path is used as given; --root is for tests)
 // The build FAILS while the launch day is a placeholder or any puzzle is a placeholder, so a placeholder cannot reach the host by accident.
 // --allow-placeholder (or { allowPlaceholder: true }) is for local dev and tests only; the host build command never passes it.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // [folder, filename pattern]. '' is the repo root (files only, no recursion).
@@ -17,16 +17,21 @@ export const ALLOW = [
   ['engine', /^(score|share)\.mjs$/], // the page runs the scorer itself (PRD 6.1); the generator, solvers and bars stay off the site
 ];
 
+// The puzzle pool must be a non-empty array, always (the dev flag does not waive this).
+function readPool(root) {
+  let pool;
+  try { pool = JSON.parse(readFileSync(join(root, 'data', 'puzzles.json'), 'utf8')); } catch (e) { throw new Error('refusing to build: data/puzzles.json could not be read as JSON'); }
+  if (!Array.isArray(pool) || pool.length === 0) throw new Error('refusing to build: data/puzzles.json must be a non-empty array of puzzle records');
+  return pool;
+}
+
 // Why the build would be unsafe to publish, or [] when it is fine.
 export function placeholderProblems(root) {
   const out = [];
   const model = readFileSync(join(root, 'js', 'model.js'), 'utf8');
   if (/LAUNCH_DAY_IS_PLACEHOLDER\s*=\s*true/.test(model)) out.push('LAUNCH_DAY is a placeholder (js/model.js)');
-  try {
-    const pool = JSON.parse(readFileSync(join(root, 'data', 'puzzles.json'), 'utf8'));
-    const n = Array.isArray(pool) ? pool.filter((p) => p && p.placeholder === true).length : 0;
-    if (n) out.push(n + ' puzzle record(s) are placeholders (data/puzzles.json)');
-  } catch (e) { out.push('data/puzzles.json could not be read'); }
+  const n = readPool(root).filter((p) => p && p.placeholder === true).length;
+  if (n) out.push(n + ' puzzle record(s) are placeholders (data/puzzles.json)');
   return out;
 }
 
@@ -63,10 +68,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const args = process.argv.slice(2);
   const allowPlaceholder = args.includes('--allow-placeholder');
+  const rootArg = args.find((a) => a.startsWith('--root='));
+  const useRoot = rootArg ? resolve(rootArg.slice(7)) : root;
   const pos = args.filter((a) => !a.startsWith('--'))[0];
-  const out = pos ? join(process.cwd(), pos) : join(root, 'dist');
+  const out = pos ? resolve(process.cwd(), pos) : join(useRoot, 'dist');
   try {
-    const files = buildDist(root, out, { allowPlaceholder });
+    const files = buildDist(useRoot, out, { allowPlaceholder });
     console.log(`dist: ${files.length} files -> ${out}`);
     for (const f of files) console.log(f);
   } catch (e) {
