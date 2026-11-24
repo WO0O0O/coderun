@@ -1,20 +1,23 @@
-// Tests for the guest game's pure modules (router, model, store, comparison). The browser click-through is dev/clickthrough.mjs.
+// Tests for the shell's pure modules (router, model, store, scorer, share line). The browser click-through is dev/clickthrough.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRouter, kindFor, SCREENS, KINDS } from '../js/router.js';
-import { buildResult, streakInfo, dayNumberOf, scenarioFor, validScenario, archiveDays, puzzleNumber, calendarDays, calendarState, lastDayOf, BACKLOG_DAYS, LAUNCH_DAY } from '../js/model.js';
-import { buildComparison, POPULATION } from '../js/compare.js';
+import { buildResult, streakInfo, dayNumberOf, puzzleFor, validPuzzle, archiveDays, puzzleNumber, calendarDays, calendarState, lastDayOf, BACKLOG_DAYS, LAUNCH_DAY } from '../js/model.js';
 import { createStore, parseState, KEY } from '../js/store.js';
-import { totalScore, allPicks } from '../engine/score.mjs';
+import { attemptScore, ATTEMPT_POINTS, MAX_ATTEMPTS, HINT_COST } from '../engine/score.mjs';
 import { shareLine } from '../engine/share.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scenarios = JSON.parse(readFileSync(join(here, '..', 'data', 'scenarios.json'), 'utf8'));
+const puzzles = JSON.parse(readFileSync(join(here, '..', 'data', 'puzzles.json'), 'utf8'));
 const mkEls = () => Object.fromEntries(SCREENS.map((id) => [id, { hidden: true }]));
 const visible = (els) => SCREENS.filter((id) => !els[id].hidden);
+
+test('router: the screen list has no catch screen and keeps the rest of the shell', () => {
+  assert.deepEqual(SCREENS, ['home', 'dash', 'call', 'reveal', 'share', 'arch', 'how', 'set', 'err']);
+});
 
 test('router: every (from, to) pair has a known transition kind', () => {
   for (const f of SCREENS) for (const t of SCREENS) assert.ok(KINDS.includes(kindFor(f, t)), `${f}>${t}`);
@@ -77,57 +80,46 @@ test('router: a second go during a transition skips, and a click inside 300 ms a
   assert.ok(!(await r.go('dash', { fromClick: true })).ignored);
 });
 
-test('scoring shown equals the engine for 37 scenarios x 3 calls x 11 pick sets', () => {
-  assert.equal(scenarios.length, 37);
-  let n = 0;
-  for (const sc of scenarios) {
-    assert.ok(validScenario(sc), 'scenario ' + sc.day);
-    for (const call of ['ship', 'wait', 'kill']) for (const picks of allPicks()) {
-      const e = totalScore(sc.points, call, sc.traps, picks);
-      const r = buildResult(sc, call, picks);
-      assert.equal(r.total, e.total); assert.equal(r.callPts, e.call); assert.equal(r.catchPts, e.catch);
-      assert.ok(r.total >= 0 && r.total <= 100);
-      n++;
-    }
-  }
-  assert.equal(n, 37 * 33);
+test('placeholder pool: 37 valid records, day -6 to 30, unique ids, flagged as placeholders, both kinds present', () => {
+  assert.equal(puzzles.length, 37);
+  assert.ok(puzzles.every(validPuzzle));
+  assert.equal(new Set(puzzles.map((p) => p.id)).size, 37);
+  assert.ok(puzzles.every((p) => p.lang === 'sql' && p.placeholder === true));
+  assert.deepEqual([...new Set(puzzles.map((p) => p.kind))].sort(), ['read', 'write']);
 });
 
-test('result tags: caught, not present and missed are named truthfully', () => {
-  const sc = scenarios.find((s) => s.day === 0); // Peeking, WAIT (launch day)
-  assert.deepEqual(sc.traps, ['peeking']);
-  const r = buildResult(sc, 'wait', ['under']);
-  assert.deepEqual(r.tags.map((t) => t.id + ':' + t.state), ['under:absent', 'peeking:missed']);
-  const ok = buildResult(sc, 'wait', ['peeking']);
-  assert.deepEqual(ok.tags.map((t) => t.state), ['right']);
-  const clean = scenarios.find((s) => s.archetype === 'Clean');
-  assert.deepEqual(buildResult(clean, 'ship', ['clean']).tags.map((t) => t.state), ['right']);
-  assert.deepEqual(buildResult(sc, 'wait', ['clean']).tags.map((t) => t.state), ['wrong', 'missed']);
+test('validPuzzle: a bad record is refused, never repaired', () => {
+  const ok = puzzles[0];
+  assert.ok(validPuzzle(ok));
+  for (const bad of [null, {}, { ...ok, day: 1.5 }, { ...ok, kind: 'quiz' }, { ...ok, lang: '' }, { ...ok, id: 5 }, { ...ok, question: '' }, { ...ok, level: 0 }, { ...ok, level: 8 }]) assert.equal(validPuzzle(bad), false);
 });
 
-test('share line: engine line is under 100 characters with no verdict word before the URL, for every outcome', () => {
-  for (const sc of scenarios) for (const call of ['ship', 'wait', 'kill']) for (const picks of allPicks()) {
-    const r = buildResult(sc, call, picks);
-    const line = shareLine(puzzleNumber(sc.day), r.callPts, r.catchPts);
-    assert.ok(line.length < 100, line.length + '');
-    assert.ok(!/ship|wait|kill|peeking|under|srm|novelty/i.test(line.replace(/Ship or Wait/i, '').replace(/https?:\S+/, '')));
-  }
+test('scorer (D7 rule, constants are placeholders): attempts 100/80/60/40/20, hint minus 10, unsolved 0, hint and unsolved 0', () => {
+  assert.deepEqual(ATTEMPT_POINTS, [100, 80, 60, 40, 20]);
+  assert.equal(MAX_ATTEMPTS, 5);
+  assert.equal(HINT_COST, 10);
+  assert.deepEqual([1, 2, 3, 4, 5].map((a) => attemptScore(a, true, false)), [100, 80, 60, 40, 20]);
+  assert.deepEqual([1, 2, 3, 4, 5].map((a) => attemptScore(a, true, true)), [90, 70, 50, 30, 10]);
+  assert.equal(attemptScore(5, false, false), 0);
+  assert.equal(attemptScore(5, false, true), 0);
+  for (const bad of [0, 6, 1.5, -1, NaN]) assert.throws(() => attemptScore(bad, true, false));
 });
 
-test('comparison model: exact, honest, ties reported as ties, weights fixed and sum to 100', () => {
-  assert.equal(POPULATION.reduce((a, t) => a + t.w, 0).toFixed(6), '1.000000');
-  assert.deepEqual(POPULATION.map((t) => t.w), [0.2, 0.15, 0.15, 0.1, 0.15, 0.25]);
-  for (const sc of scenarios) for (const total of [0, 14, 35, 70, 100]) {
-    const c = buildComparison(sc, total);
-    assert.ok(Math.abs(c.below + c.tie + c.above - 1) < 1e-9);
-    assert.ok(/^(Top \d+%|Bottom \d+%|Middle of the pack)$/.test(c.head));
-    if (/^Top/.test(c.head)) assert.ok(c.topN <= 50);
-    if (/^Bottom/.test(c.head)) assert.ok(c.botN <= 50 && c.topN > 50);
-    assert.equal(c.buckets.reduce((a, b) => a + b.share, 0).toFixed(6), '1.000000');
-  }
-  // a perfect score is never reported as the top 1 percent: it is the same share as the model gives it
-  const top = buildComparison(scenarios.find((s) => s.day === 0), 100);
-  assert.ok(top.topN >= 5, 'perfect score reads ' + top.head);
+test('buildResult: a placeholder play gives score, attempts and tiles from the engine scorer', () => {
+  const r = buildResult({ attempts: 2, solved: true, hint: false, tries: ['miss', 'hit'] });
+  assert.equal(r.score, 80);
+  assert.equal(r.attempts, 2);
+  assert.deepEqual(r.tries, ['miss', 'hit']);
+});
+
+test('share line: under 100 characters, no query text, one tile per attempt, names the language and number', () => {
+  const l = shareLine(12, 3, ['miss', 'near', 'hit'], true);
+  const rows = l.split('\n');
+  assert.equal(rows[0], 'coderun SQL #12  3/5');
+  assert.equal(rows[1], '□▣■');
+  assert.match(rows[2], /^https:\/\/coderun\.wo0\.dev$/);
+  assert.ok(l.length < 100);
+  assert.equal(shareLine(7, 5, ['miss', 'miss', 'miss', 'miss', 'miss'], false).split('\n')[0], 'coderun SQL #7  X/5');
 });
 
 test('streak: counts consecutive own days, archive plays do not count, a missed day resets', () => {
@@ -139,17 +131,22 @@ test('streak: counts consecutive own days, archive plays do not count, a missed 
   assert.deepEqual(streakInfo({ 4: e(true), 5: e() }, 5), { current: 1, best: 1 });
 });
 
-test('day selection: date to day number, scenario by day (no wrap), archive days cover the backlog (M4)', () => {
+test('streak: a day played but not solved does not extend the streak (D22 default: solved only)', () => {
+  const s = (solved, arch = false) => ({ arch, solved });
+  assert.deepEqual(streakInfo({ 3: s(true), 4: s(false), 5: s(true) }, 5), { current: 1, best: 1 });
+});
+
+test('day selection: date to day number, puzzle by day (no wrap), archive days cover the backlog', () => {
   const [ly, lm, ld] = LAUNCH_DAY.split('-').map(Number); // every date here derives from the one launch constant
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld, 0, 5)), 0);
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld + 2, 23, 55)), 2);
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld - 1, 12)), -1);
   assert.equal(BACKLOG_DAYS, 6);
-  assert.equal(lastDayOf(scenarios), 30);
-  for (let n = -6; n <= 30; n++) assert.equal(scenarioFor(scenarios, n).day, n);
-  assert.equal(scenarioFor(scenarios, 31), null, 'no wrapped repeat after day 30');
-  assert.equal(scenarioFor(scenarios, -7), null);
-  assert.equal(scenarioFor([], 0), null);
+  assert.equal(lastDayOf(puzzles), 30);
+  for (let n = -6; n <= 30; n++) assert.equal(puzzleFor(puzzles, n).day, n);
+  assert.equal(puzzleFor(puzzles, 31), null, 'no wrapped repeat after day 30');
+  assert.equal(puzzleFor(puzzles, -7), null);
+  assert.equal(puzzleFor([], 0), null);
   assert.deepEqual(archiveDays(0, 30), [-6, -5, -4, -3, -2, -1, 0]);
   assert.equal(archiveDays(2, 30).length, 9);
   assert.equal(archiveDays(30, 30).length, 37);
@@ -158,7 +155,7 @@ test('day selection: date to day number, scenario by day (no wrap), archive days
   assert.deepEqual(archiveDays(-7, 30), []);
 });
 
-test('streak calendar covers the backlog and labels unplayed backlog days as open (the archive word), not missed (M4)', () => {
+test('streak calendar covers the backlog and labels unplayed backlog days as open, not missed', () => {
   assert.deepEqual(calendarDays(0), [-6, -5, -4, -3, -2, -1, 0]);
   assert.deepEqual(calendarDays(2), [-4, -3, -2, -1, 0, 1, 2]);
   assert.deepEqual(calendarDays(10), [4, 5, 6, 7, 8, 9, 10]);
@@ -170,51 +167,57 @@ test('streak calendar covers the backlog and labels unplayed backlog days as ope
   assert.equal(calendarState(2, 2, { arch: false }), 'today, played');
 });
 
+const play = (o = {}) => ({ solved: true, attempts: 1, score: 100, hint: false, tries: ['hit'], runs: 1, puzzle: 7, arch: false, ts: 1, ...o });
+
+test('store: the key is coderun.v1 and the shape is v1 with langs.sql.days', () => {
+  assert.equal(KEY, 'coderun.v1');
+  const s = parseState(null).state;
+  assert.deepEqual(Object.keys(s).sort(), ['langs', 'prefs', 'seenStrip', 'v']);
+  assert.deepEqual(s.langs, { sql: { days: {} } });
+});
+
 test('store: corrupt localStorage loads without throwing and is reported, never repaired', () => {
-  for (const raw of ['{', 'null', '[]', '{"v":2,"days":{}}', '{"v":1}', '{"v":1,"days":[]}', '"x"', '{"v":1,"days":{"a":1,"2":{"verdict":"ship"}}}']) {
+  for (const raw of ['{', 'null', '[]', '{"v":2,"langs":{}}', '{"v":1}', '{"v":1,"langs":[]}', '"x"', '{"v":1,"langs":{"sql":{"days":{"a":1,"2":{"solved":true}}}}}']) {
     const r = parseState(raw);
     assert.equal(r.corrupt, true, raw);
-    assert.deepEqual(r.state.days, {});
+    assert.deepEqual(r.state.langs.sql.days, {});
   }
   assert.equal(parseState(null).corrupt, false);
 });
 
-test('store: one bad day is dropped, good days kept', () => {
-  const good = { verdict: 'wait', score: 100, callPts: 70, catchPts: 30, picks: ['peeking'], puzzle: 0, arch: false, ts: 1 };
-  const raw = JSON.stringify({ v: 1, days: { 4: good, 5: { ...good, score: 99 }, 6: { ...good, picks: ['clean', 'srm'] } }, prefs: { motion: 'calm', sound: 'on' } });
+test('store: one bad day is dropped, good days kept, prefs kept', () => {
+  const raw = JSON.stringify({ v: 1, langs: { sql: { days: { 4: play(), 5: play({ score: 99 }), 6: play({ tries: ['hit', 'zap'] }), 7: play({ attempts: 6 }), 8: play({ solved: false, score: 0, tries: ['miss', 'miss', 'miss', 'miss', 'miss'], attempts: 5 }) } } }, prefs: { motion: 'calm', sound: 'on' } });
   const r = parseState(raw);
-  assert.deepEqual(Object.keys(r.state.days), ['4']);
+  assert.deepEqual(Object.keys(r.state.langs.sql.days), ['4', '8']);
   assert.equal(r.corrupt, true);
   assert.equal(r.state.prefs.motion, 'calm');
 });
 
 test('store: storage that throws on access, read or write keeps the game working from memory', () => {
-  const entry = { verdict: 'ship', score: 70, callPts: 70, catchPts: 0, picks: ['clean'], puzzle: 1, arch: false, ts: 1 };
   const a = createStore(() => { throw new DOMException('blocked', 'SecurityError'); });
   assert.equal(a.persistent, false);
-  assert.equal(a.recordPlay(2, entry), false);
+  assert.equal(a.recordPlay(2, play()), false);
   assert.ok(a.played(2), 'kept in memory');
   const b = createStore(() => ({ getItem() { throw new Error('read'); }, setItem() {} }));
   assert.equal(b.persistent, false);
   const c = createStore(() => ({ getItem: () => null, setItem() { throw new Error('quota'); } }));
-  assert.equal(c.recordPlay(2, entry), false);
+  assert.equal(c.recordPlay(2, play()), false);
   assert.equal(c.persistent, false);
   assert.ok(c.played(2));
   const mem = {};
   const d = createStore(() => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } }));
-  assert.equal(d.recordPlay(2, entry), true);
-  assert.equal(createStore(() => ({ getItem: (k) => mem[k] ?? null, setItem() {} })).played(2).score, 70);
+  assert.equal(d.recordPlay(2, play()), true);
+  assert.equal(createStore(() => ({ getItem: (k) => mem[k] ?? null, setItem() {} })).played(2).score, 100);
   assert.ok(mem[KEY]);
-  assert.equal(d.recordPlay(3, { ...entry, score: 5 }), false, 'invalid entry refused');
+  assert.equal(d.recordPlay(3, play({ score: 5 })), false, 'invalid entry refused');
 });
 
-test('puzzle number is offset: day -6 is #1, launch day 0 is #7, day 30 is #37, one number per day (M4)', () => {
+test('puzzle number is offset: day -6 is #1, launch day 0 is #7, day 30 is #37, one number per day', () => {
   assert.equal(puzzleNumber(-6), 1);
   assert.equal(puzzleNumber(-1), 6);
   assert.equal(puzzleNumber(0), 7);
   assert.equal(puzzleNumber(2), 9);
   assert.equal(puzzleNumber(30), 37);
-  assert.equal(new Set(Array.from({ length: 37 }, (_, i) => puzzleNumber(i - 6))).size, 37);
   assert.deepEqual(Array.from({ length: 37 }, (_, i) => puzzleNumber(i - 6)), Array.from({ length: 37 }, (_, i) => i + 1));
 });
 
@@ -226,4 +229,10 @@ test('vercel.json: security headers (CSP self-only, HSTS with subdomains, nosnif
   assert.match(h['Content-Security-Policy'], /frame-ancestors 'none'/);
   assert.ok(!/unsafe-inline|unsafe-eval/.test(h['Content-Security-Policy']));
   assert.equal(h['X-Content-Type-Options'], 'nosniff');
+});
+
+test('the shell holds no A/B-test game logic or wording (M0 strip proof)', () => {
+  const files = ['index.html', 'privacy.html', '404.html', 'js/app.js', 'js/model.js', 'js/screens.js', 'js/store.js', 'engine/score.mjs', 'engine/share.mjs', 'css/screens.css', 'package.json'];
+  const bad = /Ship or Wait|shiporwait|scenario|A\/B|\b(SHIP|KILL)\b|peeking|underpowered|p-value|sow\.v1|sow:|__sowNow/i;
+  for (const f of files) assert.ok(!bad.test(readFileSync(join(here, '..', f), 'utf8')), f + ' still holds ' + (readFileSync(join(here, '..', f), 'utf8').match(bad) || [''])[0]);
 });

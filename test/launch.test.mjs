@@ -1,8 +1,8 @@
-// The launch date is ONE constant (LAUNCH_DAY in js/model.js). Changing it there must move day 0 everywhere, so the checks here
+// PLACEHOLDER launch date until the end of the build (Daniel: no target date). The launch date is ONE constant (LAUNCH_DAY in js/model.js). Changing it there must move day 0 everywhere, so the checks here
 // derive every expectation from the constant and never repeat its value.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LAUNCH_DAY, dayNumberOf, dateOfDay, scenarioFor, lastDayOf } from '../js/model.js';
+import { LAUNCH_DAY, dayNumberOf, dateOfDay, puzzleFor, lastDayOf } from '../js/model.js';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,8 +37,8 @@ test('dateOfDay is the inverse of dayNumberOf and day 0 is LAUNCH_DAY', () => {
 });
 
 test('the shipped pool is addressed by day number only, so it moves with LAUNCH_DAY', () => {
-  const scenarios = JSON.parse(readFileSync(join(here, '..', 'data', 'scenarios.json'), 'utf8'));
-  assert.equal(lastDayOf(scenarios), 30);
-  assert.equal(dayNumberOf(at(0)), scenarioFor(scenarios, 0).day);
-  assert.ok(!JSON.stringify(scenarios).includes(LAUNCH_DAY), 'no calendar date inside the data');
+  const pool = JSON.parse(readFileSync(join(here, '..', 'data', 'puzzles.json'), 'utf8'));
+  assert.equal(lastDayOf(pool), 30);
+  assert.equal(dayNumberOf(at(0)), puzzleFor(pool, 0).day);
+  assert.ok(!JSON.stringify(pool).includes(LAUNCH_DAY), 'no calendar date inside the data');
 });
