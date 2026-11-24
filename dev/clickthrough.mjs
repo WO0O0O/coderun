@@ -24,7 +24,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --dist: serve the built deploy set (tools/make-dist.mjs) instead of the repo root, so the run sees only what the host serves.
 const DIST_DIR = arg('dist', false) ? mkdtempSync(join(tmpdir(), 'rowheist-dist-run-')) : '';
-if (DIST_DIR) buildDist(join(import.meta.dirname, '..'), DIST_DIR);
+if (DIST_DIR) buildDist(join(import.meta.dirname, '..'), DIST_DIR, { allowPlaceholder: true }); // dev only: the host build refuses placeholders
 const server = arg('url', '') ? null : await startServer(0, '127.0.0.1', DIST_DIR || undefined);
 const BASE = arg('url', '') || 'http://127.0.0.1:' + server.address().port + '/';
 const origin = new URL(BASE).origin;

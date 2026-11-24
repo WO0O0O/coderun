@@ -1,6 +1,8 @@
 // Builds dist/ = exactly what the host serves (vercel.json: buildCommand, outputDirectory). An ALLOWLIST, so a new file in the repo is
 // never published by accident, and nothing depends on how a host treats .vercelignore. Node built-ins only.
-// Usage: node tools/make-dist.mjs [outDir]    (default: dist/ next to this repo's package.json)
+// Usage: node tools/make-dist.mjs [outDir] [--allow-placeholder]    (default: dist/ next to this repo's package.json)
+// The build FAILS while the launch day is a placeholder or any puzzle is a placeholder, so a placeholder cannot reach the host by accident.
+// --allow-placeholder (or { allowPlaceholder: true }) is for local dev and tests only; the host build command never passes it.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +17,22 @@ export const ALLOW = [
   ['engine', /^(score|share)\.mjs$/], // the page runs the scorer itself (PRD 6.1); the generator, solvers and bars stay off the site
 ];
 
-export function buildDist(root, out) {
+// Why the build would be unsafe to publish, or [] when it is fine.
+export function placeholderProblems(root) {
+  const out = [];
+  const model = readFileSync(join(root, 'js', 'model.js'), 'utf8');
+  if (/LAUNCH_DAY_IS_PLACEHOLDER\s*=\s*true/.test(model)) out.push('LAUNCH_DAY is a placeholder (js/model.js)');
+  try {
+    const pool = JSON.parse(readFileSync(join(root, 'data', 'puzzles.json'), 'utf8'));
+    const n = Array.isArray(pool) ? pool.filter((p) => p && p.placeholder === true).length : 0;
+    if (n) out.push(n + ' puzzle record(s) are placeholders (data/puzzles.json)');
+  } catch (e) { out.push('data/puzzles.json could not be read'); }
+  return out;
+}
+
+export function buildDist(root, out, { allowPlaceholder = false } = {}) {
+  const bad = placeholderProblems(root);
+  if (bad.length && !allowPlaceholder) throw new Error('refusing to build: placeholder content: ' + bad.join('; ') + '. Pass --allow-placeholder for local dev only.');
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const files = [];
@@ -44,8 +61,16 @@ export function buildDist(root, out) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const out = process.argv[2] ? join(process.cwd(), process.argv[2]) : join(root, 'dist');
-  const files = buildDist(root, out);
-  console.log(`dist: ${files.length} files -> ${out}`);
-  for (const f of files) console.log(f);
+  const args = process.argv.slice(2);
+  const allowPlaceholder = args.includes('--allow-placeholder');
+  const pos = args.filter((a) => !a.startsWith('--'))[0];
+  const out = pos ? join(process.cwd(), pos) : join(root, 'dist');
+  try {
+    const files = buildDist(root, out, { allowPlaceholder });
+    console.log(`dist: ${files.length} files -> ${out}`);
+    for (const f of files) console.log(f);
+  } catch (e) {
+    console.error(String(e.message || e));
+    process.exit(1);
+  }
 }

@@ -1,6 +1,6 @@
 // Screen renderers. Markup is built from strings with every value escaped; no inline style attributes (the CSP forbids them):
 // a value that CSS needs (a width, a position) travels as data-css="prop:value;prop:value" and applyCss() sets it through the CSSOM.
-import { dateOfDay, puzzleNumber, archiveDays, calendarDays, calendarState } from './model.js';
+import { dateOfDay, langName, puzzleNumber, archiveDays, calendarDays, calendarState } from './model.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const ico = (id, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#' + id + '"/></svg>';
@@ -108,7 +108,7 @@ export function fillDash(doc, v) {
   $(doc, '#dashStreak').textContent = v.streak;
   $(doc, '#ctxQ').textContent = pz.title + ': ' + pz.question;
   const row = (k, val) => '<div><dt>' + esc(k) + '</dt><dd class="num">' + esc(val) + '</dd></div>';
-  $(doc, '#ctxDl').innerHTML = row('Format', pz.kind === 'write' ? 'Write the query' : 'Read the query') + row('Level', pz.level + ' of 7') + row('Language', 'SQL');
+  $(doc, '#ctxDl').innerHTML = row('Format', pz.kind === 'write' ? 'Write the query' : 'Read the query') + row('Level', pz.level + ' of 7') + row('Language', langName(pz.lang));
   const act = $(doc, '#dashActions');
   if (entry) {
     act.innerHTML = '<div class="slab h played-band" role="status"><span class="big disp num">' + entry.score + '</span><span><b>' + (v.arch ? 'Played: ' : 'Today: played, score ') + entry.score + '/100</b><br>Your result is saved on this device.</span></div>' +

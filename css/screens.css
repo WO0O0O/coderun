@@ -1,4 +1,4 @@
-/* ROW HEIST: screen layouts (decided layouts: puzzle screen layout B, archive layout A; call and catch rules are left over from the copy and are cleaned up in the UI step). Desktop landscape first, phone below 700 px. */
+/* ROW HEIST: screen layouts. Desktop landscape first, phone below 700 px. Some call and catch rules remain from the copy and are removed in the UI step. */
 
 /* top bar: brand, home, motion toggle (reachable from every screen) */
 .bar{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;min-height:56px;padding:6px 0;border-bottom:3px solid var(--hue)}

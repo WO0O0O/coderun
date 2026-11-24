@@ -3,7 +3,7 @@
 import { shareLine } from '../engine/share.mjs';
 import { createRouter, SCREENS } from './router.js';
 import { createStore } from './store.js';
-import { buildResult, streakInfo, dayNumberOf, puzzleFor, validPuzzle, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
+import { langLabel, buildResult, streakInfo, dayNumberOf, puzzleFor, validPuzzle, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
 import { buildStatic, setEcho, applyCss, fillHome, fillDash, fillCall, fillReveal, fillShare, fillArch, fillSettings, fillErr } from './screens.js';
 
 const doc = document;
@@ -56,7 +56,7 @@ function prep(to) {
   else if (to === 'reveal') fillReveal(doc, S.view);
   else if (to === 'share') {
     const v = S.view;
-    fillShare(doc, { res: v.res, arch: v.arch, streak: streakNow(), today: S.today, dayN: v.dayN, days: store.days(), text: shareLine(puzzleNumber(v.dayN), v.res.attempts, v.res.tries, v.res.solved) });
+    fillShare(doc, { res: v.res, arch: v.arch, streak: streakNow(), today: S.today, dayN: v.dayN, days: store.days(), text: shareLine(puzzleNumber(v.dayN), v.res.attempts, v.res.tries, v.res.solved, langLabel(v.pz.lang)) });
   } else if (to === 'arch') {
     const list = archiveDays(S.today, S.last);
     // past the last published day there is no "today" cell: nothing is selected until the player picks a day

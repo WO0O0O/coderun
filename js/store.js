@@ -22,29 +22,37 @@ function validEntry(e) {
   return { solved: e.solved, attempts: e.attempts, score: e.score, hint: e.hint, tries: e.tries.slice(), runs: e.runs, puzzle: e.puzzle, arch: e.arch === true, ts: Number.isFinite(e.ts) ? e.ts : 0 };
 }
 
-export function parseState(raw) {
-  const fresh = () => ({ v: 1, langs: { [LANG]: { days: {} } }, seenStrip: false, prefs: { motion: 'auto', sound: 'off' } });
+const LANG_KEY = /^[a-z]{2,8}$/;
+// lang: the language whose days this store reads and writes. Days of every other language in the saved data are kept as they are.
+export function parseState(raw, lang = LANG) {
+  const fresh = () => ({ v: 1, langs: { [lang]: { days: {} } }, seenStrip: false, prefs: { motion: 'auto', sound: 'off' } });
   if (raw === null || raw === undefined) return { state: fresh(), corrupt: false };
   let o;
   try { o = JSON.parse(raw); } catch (e) { return { state: fresh(), corrupt: true }; }
-  const sql = o && typeof o === 'object' && !Array.isArray(o) && o.langs && typeof o.langs === 'object' && !Array.isArray(o.langs) ? o.langs[LANG] : null;
-  if (!o || typeof o !== 'object' || Array.isArray(o) || o.v !== 1 || !sql || typeof sql !== 'object' || !sql.days || typeof sql.days !== 'object' || Array.isArray(sql.days)) return { state: fresh(), corrupt: true };
+  const okObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  if (!okObj(o) || o.v !== 1 || !okObj(o.langs)) return { state: fresh(), corrupt: true };
   const s = fresh();
   let dropped = false;
-  const keys = Object.keys(sql.days).slice(0, MAX_DAYS);
-  for (const k of keys) {
-    const n = Number(k);
-    const e = isInt(n) && String(n) === k ? validEntry(sql.days[k]) : null;
-    if (e) s.langs[LANG].days[n] = e; else dropped = true;
+  for (const [lk, lv] of Object.entries(o.langs)) {
+    if (!LANG_KEY.test(lk)) { dropped = true; continue; }
+    if (!okObj(lv) || !okObj(lv.days)) { dropped = true; continue; }
+    const days = {};
+    for (const k of Object.keys(lv.days).slice(0, MAX_DAYS)) {
+      const n = Number(k);
+      const e = isInt(n) && String(n) === k ? validEntry(lv.days[k]) : null;
+      if (e) days[n] = e; else dropped = true;
+    }
+    s.langs[lk] = { days };
   }
+  if (!s.langs[lang]) s.langs[lang] = { days: {} };
   s.seenStrip = o.seenStrip === true;
-  const p = o.prefs && typeof o.prefs === 'object' ? o.prefs : {};
+  const p = okObj(o.prefs) ? o.prefs : {};
   s.prefs.motion = p.motion === 'full' || p.motion === 'calm' ? p.motion : 'auto';
   s.prefs.sound = p.sound === 'on' ? 'on' : 'off';
   return { state: s, corrupt: dropped };
 }
 
-export function createStore(getStorage = () => globalThis.localStorage) {
+export function createStore(getStorage = () => globalThis.localStorage, lang = LANG) {
   let ls = null;
   let persistent = true;
   let notice = null;
@@ -53,13 +61,13 @@ export function createStore(getStorage = () => globalThis.localStorage) {
     ls = getStorage();
     if (!ls) throw new Error('no storage');
     const raw = ls.getItem(KEY);
-    const r = parseState(raw);
+    const r = parseState(raw, lang);
     state = r.state;
     if (r.corrupt) notice = 'corrupt';
   } catch (e) {
     persistent = false;
     ls = null;
-    state = parseState(null).state;
+    state = parseState(null, lang).state;
   }
   const save = () => {
     if (!ls) return false;
@@ -70,12 +78,12 @@ export function createStore(getStorage = () => globalThis.localStorage) {
     get persistent() { return persistent; },
     get notice() { return notice; },
     clearNotice() { notice = null; },
-    days: () => state.langs[LANG].days,
-    played: (n) => state.langs[LANG].days[n] || null,
+    days: () => state.langs[lang].days,
+    played: (n) => state.langs[lang].days[n] || null,
     recordPlay(n, entry) {
       const e = validEntry(entry);
       if (!e) return false;
-      state.langs[LANG].days[n] = e;
+      state.langs[lang].days[n] = e;
       return save();
     },
     setPref(k, v) {

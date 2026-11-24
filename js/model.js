@@ -61,6 +61,11 @@ export function validPuzzle(p) {
   }
 }
 
+// Language label shown on cards and in the share line. The brand names no language; the label does.
+const LANGS = { sql: { label: 'SQL', name: 'SQL' }, py: { label: 'PY', name: 'Python' } };
+export const langLabel = (lang) => (LANGS[lang] ? LANGS[lang].label : String(lang).toUpperCase());
+export const langName = (lang) => (LANGS[lang] ? LANGS[lang].name : String(lang).toUpperCase());
+
 export const nowMs = () => (typeof globalThis.__rowheistNow === 'number' ? globalThis.__rowheistNow : Date.now());
 
 // Everything the result screen shows, from the player's stored play. Scores come from the engine.
