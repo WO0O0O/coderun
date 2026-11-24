@@ -1,4 +1,4 @@
-// coderun, guest game. app.js owns state and screens and works on its own; motion.js is an optional enhancement.
+// ROW HEIST, guest game. app.js owns state and screens and works on its own; motion.js is an optional enhancement.
 // Guest only: no accounts, no network except the one data file. Progress lives in localStorage with an in-memory fallback.
 import { shareLine } from '../engine/share.mjs';
 import { createRouter, SCREENS } from './router.js';
@@ -78,7 +78,7 @@ const router = createRouter({
   motion: null,
   prep,
   focus: focusTo,
-  report: (d) => { doc.dispatchEvent(new CustomEvent('coderun:transition', { detail: d })); },
+  report: (d) => { doc.dispatchEvent(new CustomEvent('rowheist:transition', { detail: d })); },
   now: () => performance.now(),
 });
 const nav = (to, opts) => router.go(to, Object.assign({ fromClick: true }, opts)).catch(() => {});

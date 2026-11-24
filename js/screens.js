@@ -88,7 +88,7 @@ export function setEcho(doc, text) {
 
 export function fillHome(doc, v) {
   const out = v.today > v.last; // past the last published day: no puzzle today, the archive still works
-  $(doc, '#homeSub').textContent = out ? 'A daily SQL puzzle' : 'A daily SQL puzzle. Puzzle #' + puzzleNumber(v.today);
+  $(doc, '#homeSub').textContent = out ? 'Steal the right rows. One query a day.' : 'One query a day. Case #' + puzzleNumber(v.today);
   $(doc, '#playNo').textContent = v.played ? (v.played.solved ? 'played ' + v.played.score : 'played, not solved') : out ? 'none today' : '#' + puzzleNumber(v.today);
   const note = $(doc, '#homeNote');
   const msg = v.notice === 'corrupt' ? 'Saved progress on this device could not be read and was reset.' : !v.persistent ? 'Progress is not being saved on this device (storage is blocked). You can still play.' : '';
@@ -115,7 +115,7 @@ export function fillDash(doc, v) {
       '<button class="slab h btn" data-view="' + dayN + '"><span class="sk">See your result<span class="ar" aria-hidden="true">&rarr;</span></span></button>' +
       '<button class="slab k btn" data-go="arch"><span class="sk">Play an earlier puzzle</span></button>';
   } else {
-    act.innerHTML = '<button class="slab h btn" data-go="call"><span class="sk">Open the puzzle<span class="ar" aria-hidden="true">&rarr;</span></span></button><p class="hint">Placeholder puzzle: the real puzzles arrive with the engine.</p>';
+    act.innerHTML = '<button class="slab h btn" data-go="call"><span class="sk">Open the case<span class="ar" aria-hidden="true">&rarr;</span></span></button><p class="hint">Placeholder puzzle: the real puzzles arrive with the engine.</p>';
   }
 }
 

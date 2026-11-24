@@ -1,9 +1,9 @@
-// Guest progress in localStorage: key coderun.v1, validated field by field on load, a bad record is dropped, never repaired.
+// Guest progress in localStorage: key rowheist.v1, validated field by field on load, a bad record is dropped, never repaired.
 // Shape: { v: 1, langs: { sql: { days: { [dayNumber]: play } } }, seenStrip, prefs }. A second language gets its own entry under langs.
 // Every storage call is in try/catch. If storage is blocked or full the game keeps working from memory and says so.
 import { MAX_ATTEMPTS, attemptScore } from '../engine/score.mjs';
 
-export const KEY = 'coderun.v1';
+export const KEY = 'rowheist.v1';
 const LANG = 'sql';
 const MAX_DAYS = 400;
 const TRIES = ['miss', 'near', 'hit'];

@@ -23,14 +23,14 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --dist: serve the built deploy set (tools/make-dist.mjs) instead of the repo root, so the run sees only what the host serves.
-const DIST_DIR = arg('dist', false) ? mkdtempSync(join(tmpdir(), 'coderun-dist-run-')) : '';
+const DIST_DIR = arg('dist', false) ? mkdtempSync(join(tmpdir(), 'rowheist-dist-run-')) : '';
 if (DIST_DIR) buildDist(join(import.meta.dirname, '..'), DIST_DIR);
 const server = arg('url', '') ? null : await startServer(0, '127.0.0.1', DIST_DIR || undefined);
 const BASE = arg('url', '') || 'http://127.0.0.1:' + server.address().port + '/';
 const origin = new URL(BASE).origin;
 
 // ---- Chrome and a minimal CDP client ----
-const profile = mkdtempSync(join(tmpdir(), 'coderun-chrome-'));
+const profile = mkdtempSync(join(tmpdir(), 'rowheist-chrome-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const wsUrl = await new Promise((res, rej) => {
   let buf = '';
@@ -83,17 +83,17 @@ if (BLOCK_MOTION || BLOCK_FONTS || BLOCK_DATA || HANG_MOTION) await cdp('Fetch.e
 const [dy, dm, dd] = DATE.split('-').map(Number);
 const probe = `
 (() => {
-  window.__coderunNow = ${new Date(dy, dm - 1, dd, 12).getTime()};
+  window.__rowheistNow = ${new Date(dy, dm - 1, dd, 12).getTime()};
   ${STUB === 'remove' ? 'Element.prototype.animate = undefined;' : ''}
   ${STUB === 'noop' ? 'Element.prototype.animate = function () { return undefined; };' : ''}
   ${BREAK_BOOT ? "const sa = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (this.id === 'motionBtn' && k === 'aria-pressed') throw new Error('injected boot failure'); return sa.call(this, k, v); };" : ''}
   ${BLOCK_STORAGE ? "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });" : ''}
-  ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('coderun.v1')) { const e = (puzzle, arch) => ({ solved: true, attempts: 1, score: 100, hint: false, tries: ['hit'], runs: 1, puzzle, arch, ts: 1 });
-    localStorage.setItem('coderun.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-6': e(1, true), '-5': e(2, true), '-3': e(4, true), '0': e(7, false), '1': e(8, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
+  ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('rowheist.v1')) { const e = (puzzle, arch) => ({ solved: true, attempts: 1, score: 100, hint: false, tries: ['hit'], runs: 1, puzzle, arch, ts: 1 });
+    localStorage.setItem('rowheist.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-6': e(1, true), '-5': e(2, true), '-3': e(4, true), '0': e(7, false), '1': e(8, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
   window.__tl = []; window.__frames = []; window.__csp = []; window.__flashes = 0; window.__lastInput = 0; window.__inputs = [];
   document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);
   ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { window.__lastInput = performance.now(); window.__inputs.push(window.__lastInput); }, true));
-  document.addEventListener('coderun:transition', (e) => { window.__tl.push(Object.assign({}, e.detail, { t: performance.now(), input: window.__lastInput, flashes: window.__flashes })); window.__flashes = 0; });
+  document.addEventListener('rowheist:transition', (e) => { window.__tl.push(Object.assign({}, e.detail, { t: performance.now(), input: window.__lastInput, flashes: window.__flashes })); window.__flashes = 0; });
   let last = 0; const loop = (t) => { if (last) window.__frames.push([t, t - last]); last = t; if (window.__frames.length < 40000) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   document.addEventListener('DOMContentLoaded', () => { const f = document.getElementById('flash'); if (f) new MutationObserver(() => { if (!f.hidden) window.__flashes++; }).observe(f, { attributes: true, attributeFilter: ['hidden'] }); });
 })();`;
@@ -335,7 +335,7 @@ try {
     n = await tlen(); await click('[data-go="share"]'); r = await waitTl(n); await state('share');
     await click('#shareBtn'); await sleep(300);
     check('copy gives feedback', (await ev("!!document.querySelector('.copied')")), '');
-    check('share text under 100 characters and names coderun SQL', await ev("(() => { const t = document.getElementById('shareTxt').textContent; return t.length < 100 && t.startsWith('coderun SQL #'); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    check('share text under 100 characters and names ROW HEIST SQL', await ev("(() => { const t = document.getElementById('shareTxt').textContent; return t.length < 100 && t.startsWith('ROW HEIST SQL #'); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
     // share -> archive -> play an earlier day -> dash (archive banner)
     n = await tlen(); await click('[data-go="arch"]'); r = await waitTl(n); await state('archive');
     const tiles = await ev("[...document.querySelectorAll('[data-day]')].map((b) => b.dataset.day + ':' + b.className.includes('un')).join()");

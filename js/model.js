@@ -61,7 +61,7 @@ export function validPuzzle(p) {
   }
 }
 
-export const nowMs = () => (typeof globalThis.__coderunNow === 'number' ? globalThis.__coderunNow : Date.now());
+export const nowMs = () => (typeof globalThis.__rowheistNow === 'number' ? globalThis.__rowheistNow : Date.now());
 
 // Everything the result screen shows, from the player's stored play. Scores come from the engine.
 export function buildResult(play) {

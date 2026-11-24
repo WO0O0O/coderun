@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>coderun</title>
-<meta name="description" content="A daily SQL puzzle. One small dataset, one question, a new puzzle every day.">
+<title>ROW HEIST</title>
+<meta name="description" content="Steal the right rows. One query a day. A daily SQL puzzle.">
 <meta name="color-scheme" content="dark">
-<meta property="og:title" content="coderun">
-<meta property="og:description" content="A daily SQL puzzle. One small dataset, one question, a new puzzle every day.">
-<meta property="og:url" content="https://coderun.wo0.dev/">
+<meta property="og:title" content="ROW HEIST">
+<meta property="og:description" content="Steal the right rows. One query a day. A daily SQL puzzle.">
+<meta property="og:url" content="https://rowheist.wo0.dev/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="coderun">
-<meta name="twitter:description" content="A daily SQL puzzle. One small dataset, one question, a new puzzle every day.">
+<meta name="twitter:title" content="ROW HEIST">
+<meta name="twitter:description" content="Steal the right rows. One query a day. A daily SQL puzzle.">
 <link rel="preload" href="fonts/Anton-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/BarlowSemiCondensed-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -24,26 +24,26 @@
 <div class="wrap">
 
 <header class="bar" aria-label="Game controls">
-  <div class="brand-s disp"><svg class="ico hue" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#i-beaker"/></svg>coderun</div>
+  <div class="brand-s disp"><svg class="ico hue" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#i-beaker"/></svg>ROW HEIST</div>
   <div class="grp">
     <button class="seg" id="homeBtn" data-go="home" hidden>Home</button>
     <button class="seg" id="motionBtn" aria-pressed="false" aria-label="Motion mode: Full. Press to switch to Calm.">Motion: Full</button>
   </div>
 </header>
 
-<noscript><p class="stage-note">coderun needs JavaScript to run. Nothing is sent anywhere; your progress stays on this device.</p></noscript>
+<noscript><p class="stage-note">ROW HEIST needs JavaScript to run. Nothing is sent anywhere; your progress stays on this device.</p></noscript>
 
 <main class="stage" id="stage">
   <div class="flashlayer" id="flashlayer"><div class="flash" id="flash" hidden></div></div>
 
   <!-- LOADING SHELL: plain HTML and CSS, painted before any script runs; app.js hides it when the first screen is ready -->
-  <div class="boot" id="boot" role="status"><div class="slab k lay"><div class="nm disp">coderun</div><div class="sub">Loading today's puzzle</div></div></div>
+  <div class="boot" id="boot" role="status"><div class="slab k lay"><div class="nm disp">ROW HEIST</div><div class="sub">Loading today's puzzle</div></div></div>
 
   <!-- HOME -->
   <section class="scr home" id="s-home" data-shear="14" tabindex="-1" aria-labelledby="h-home" hidden>
     <svg class="scene" id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
-    <h2 id="h-home" class="sr">coderun, main menu</h2>
-    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">coderun</div><div class="sub" id="homeSub">A daily SQL puzzle</div></div></div>
+    <h2 id="h-home" class="sr">ROW HEIST, main menu</h2>
+    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">ROW HEIST</div><div class="sub" id="homeSub">Steal the right rows. One query a day.</div></div></div>
     <div class="echo disp" id="echo" aria-hidden="true" data-st></div>
     <nav class="menu" aria-label="Main menu" id="menu">
       <button class="slab mi cur" id="menuPlay" data-go="dash" data-echo="Play" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-rocket"/></svg><span class="nm disp">Play today</span><span class="no num" id="playNo"></span></button>
@@ -57,7 +57,7 @@
   <!-- DASHBOARD -->
   <section class="scr" id="s-dash" data-shear="6" tabindex="-1" aria-labelledby="h-dash" hidden>
     <div class="hd">
-      <div class="slab k lay t ttl" data-st><h2 id="h-dash" class="disp" data-r="coderun"><span class="b hue-txt" id="dashNo"></span></h2></div>
+      <div class="slab k lay t ttl" data-st><h2 id="h-dash" class="disp" data-r="ROW HEIST"><span class="b hue-txt" id="dashNo"></span></h2></div>
       <div class="side">
         <div class="slab h banner" data-banner data-st hidden>Archive puzzle: does not count for your streak</div>
         <div class="slab h pill breathe" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-flag"/></svg><span class="big num" id="dashDay"></span><span id="dashDate"></span></div>
@@ -76,7 +76,7 @@
   <!-- PUZZLE (placeholder body; the id s-call is kept from the copy) -->
   <section class="scr" id="s-call" data-shear="12" tabindex="-1" aria-labelledby="h-call" hidden>
     <div class="hd">
-      <div class="slab k lay t" data-st><h2 id="h-call" class="disp" data-r="Today's puzzle"></h2></div>
+      <div class="slab k lay t" data-st><h2 id="h-call" class="disp" data-r="Today's case"></h2></div>
       <div class="side">
         <div class="slab h banner" data-banner data-st hidden>Archive puzzle: does not count for your streak</div>
         <div class="recap slab k pill" data-st id="recap"></div>
@@ -89,7 +89,7 @@
   <!-- RESULT -->
   <section class="scr" id="s-reveal" data-shear="12" tabindex="-1" aria-labelledby="h-reveal" hidden>
     <div class="hd">
-      <div class="slab k lay t" data-st><h2 id="h-reveal" class="disp" data-r="The result"></h2></div>
+      <div class="slab k lay t" data-st><h2 id="h-reveal" class="disp" data-r="Calling card"></h2></div>
       <div class="side"><div class="slab h banner" data-banner data-st hidden>Archive puzzle: does not count for your streak</div></div>
     </div>
     <div class="axis" id="axis">

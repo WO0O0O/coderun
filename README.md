@@ -1,4 +1,4 @@
-# coderun (working name)
+# ROW HEIST (working name)
 
 A daily programming puzzle game. It starts with SQL only; Python comes later, once the SQL version is finished. Each day brings one small puzzle with the same flow as Ship or Wait: home, today's puzzle, answer, reveal, share and streak, archive.
 
@@ -6,7 +6,7 @@ A daily programming puzzle game. It starts with SQL only; Python comes later, on
 
 Pre-build. This repo is a copy of the Ship or Wait site (run 04 app at commit f4772de, imported without history). It still contains Ship or Wait's A/B-test game: `engine/`, `data/scenarios.json`, the call and catch screens and the readout chart. These get removed and replaced with the SQL puzzle once the puzzle format is decided. Nothing is deployed.
 
-Remote: `git@github.com:WO0O0O/coderun.git` (private).
+Remote: `git@github.com:WO0O0O/ROW HEIST.git` (private).
 
 ## What is kept from Ship or Wait
 

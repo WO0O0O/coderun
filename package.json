@@ -1,9 +1,9 @@
 {
-  "name": "coderun",
+  "name": "rowheist",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "coderun: a daily SQL puzzle game. No runtime dependencies.",
+  "description": "ROW HEIST: steal the right rows, one query a day. No runtime dependencies.",
   "scripts": {
     "test": "node --test"
   },
