@@ -1,0 +1,127 @@
+// The engine worker run for real in Node: the real worker source, the real vendored sql.js wasm, a fake `self`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FATAL, isFatalMessage } from '../js/sqlclient.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const vdir = join(root, 'vendor', 'sql.js');
+const workerSrc = readFileSync(join(root, 'worker', 'sql-worker.js'), 'utf8');
+const SCHEMA = "CREATE TABLE books (id INTEGER, genre TEXT, price REAL, rooms INTEGER);\nINSERT INTO books VALUES (1, 'fantasy', 9.5, 1), (2, 'crime', 7, 2);";
+
+function loadSqlJs() {
+  const file = join(vdir, 'sql-wasm.js');
+  const mod = { exports: {} };
+  new Function('module', 'exports', 'require', '__dirname', '__filename', readFileSync(file, 'utf8'))(mod, mod.exports, createRequire(file), vdir, file);
+  return mod.exports;
+}
+const initSqlJs = loadSqlJs();
+
+function makeWorker() {
+  const sent = [];
+  const self = { postMessage: (m) => sent.push(m), initSqlJs: () => initSqlJs({ locateFile: (f) => join(vdir, f) }) };
+  new Function('self', 'importScripts', workerSrc)(self, () => {});
+  let id = 0;
+  return { sent, async send(msg) { const n = sent.length; await self.onmessage({ data: msg && typeof msg === 'object' ? { id: ++id, ...msg } : msg }); return sent[n]; }, self };
+}
+const ready = async () => { const w = makeWorker(); const r = await w.send({ cmd: 'init' }); assert.equal(r.ok, true); return w; };
+const run = (w, sql) => w.send({ cmd: 'run', schema: SCHEMA, sql });
+
+test('fatal detection is anchored: words that merely contain "oom" or "abort" are ordinary SQL errors', () => {
+  for (const m of ['no such column: rooms', 'no such table: zoom', 'no such column: aborted_at', 'near "boom": syntax error']) assert.equal(isFatalMessage(m), false, m);
+  for (const m of ['Aborted(OOM). Build with -sASSERTIONS for more info.', 'Aborted()', 'out of memory', 'memory access out of bounds']) assert.equal(isFatalMessage(m), true, m);
+  assert.ok(workerSrc.includes(FATAL.source), 'the worker uses the same pattern as the client');
+});
+
+test('worker: "no such column: rooms" is kind sql, not fatal', async () => {
+  const w = await ready();
+  const r = await run(w, 'SELECT roomz FROM books');
+  assert.equal(r.ok, false);
+  assert.equal(r.kind, 'sql');
+  const r2 = await run(w, 'SELECT nosuch_rooms FROM books');
+  assert.equal(r2.kind, 'sql');
+  assert.match(r2.message, /no such column/);
+});
+
+test('worker: a trailing semicolon, a trailing comment and empty statements are one query', async () => {
+  const w = await ready();
+  for (const sql of ['SELECT 1;', 'SELECT 1; -- done', 'SELECT 1;;', 'SELECT 1; /* end */ ;', 'SELECT 1 ;\n']) {
+    const r = await run(w, sql);
+    assert.equal(r.ok, true, JSON.stringify(sql) + ' ' + JSON.stringify(r));
+    assert.deepEqual(r.rows, [[1]]);
+  }
+});
+
+test('worker: two real statements are refused with a plain message', async () => {
+  const w = await ready();
+  for (const sql of ['SELECT 1; SELECT 2', 'SELECT 1; SELECT 2;', 'SELECT 1;; SELECT 2']) {
+    const r = await run(w, sql);
+    assert.equal(r.ok, false, sql);
+    assert.match(r.message, /one statement/i);
+  }
+});
+
+test('worker: writes that DO return columns are stopped by query_only (the layer, not the zero-column check)', async () => {
+  const w = await ready();
+  for (const sql of ['DELETE FROM books RETURNING *', "INSERT INTO books VALUES (9, 'x', 1, 1) RETURNING id", 'UPDATE books SET price = 1 RETURNING price']) {
+    const r = await run(w, sql);
+    assert.equal(r.ok, false, sql);
+    assert.match(r.message, /readonly/i, sql + ' -> ' + r.message);
+  }
+});
+
+test('worker: statements with no result columns name the zero-column layer', async () => {
+  const w = await ready();
+  for (const sql of ['DROP TABLE books', "INSERT INTO books VALUES (9, 'x', 1, 1)", 'WITH t AS (SELECT 1) DELETE FROM books', 'PRAGMA writable_schema = 1', "ATTACH DATABASE ':memory:' AS x"]) {
+    const r = await run(w, sql);
+    assert.equal(r.ok, false, sql);
+    assert.match(r.message, /only queries that return rows/i, sql + ' -> ' + r.message);
+  }
+});
+
+test('worker: heavy but bounded queries return (triple cross join, ORDER BY over a cross join)', async () => {
+  const w = await ready();
+  const a = await run(w, 'SELECT COUNT(*) FROM books a, books b, books c');
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.rows, [[8]]);
+  const b = await run(w, 'SELECT a.id, b.id, c.id FROM books a, books b, books c ORDER BY a.price DESC, b.price, c.price');
+  assert.equal(b.ok, true);
+  assert.equal(b.rows.length, 8);
+});
+
+test('worker: the row cap and the length cap hold inside the worker too', async () => {
+  const w = await ready();
+  const r = await run(w, 'WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM r) SELECT x FROM r');
+  assert.equal(r.rows.length, 500);
+  assert.equal(r.truncated, true);
+  const long = await run(w, 'SELECT 1' + ' '.repeat(2001));
+  assert.equal(long.ok, false);
+  assert.match(long.message, /too long/i);
+});
+
+test('worker hardening: unknown command, run before init, null or non-object messages never throw and always get a reply when they have an id', async () => {
+  const w = makeWorker();
+  const early = await run(w, 'SELECT 1');
+  assert.equal(early.ok, false);
+  assert.match(early.message, /not loaded|init/i);
+  const unk = await w.send({ cmd: 'launch-missiles' });
+  assert.equal(unk.ok, false);
+  assert.match(unk.message, /unknown/i);
+  const before = w.sent.length;
+  await w.send(null);
+  await w.send('text');
+  await w.send(undefined);
+  assert.ok(w.sent.length >= before, 'no exception escaped');
+  const bad = await w.send({ cmd: 'run', schema: 5, sql: {} });
+  assert.equal(bad.ok, false);
+});
+
+test('worker: markup in a column name comes back as plain text in the column list', async () => {
+  const w = await ready();
+  const r = await run(w, 'SELECT 1 AS "<img src=x onerror=alert(1)>"');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.columns, ['<img src=x onerror=alert(1)>']);
+});

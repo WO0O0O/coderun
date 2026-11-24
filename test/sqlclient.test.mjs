@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSqlClient, MAX_SQL_CHARS, TIMEOUT_MS } from '../js/sqlclient.js';
+import { createSqlClient, MAX_SQL_CHARS, TIMEOUT_MS, INIT_TIMEOUT_MS } from '../js/sqlclient.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -25,7 +25,41 @@ const okScript = (w, m) => {
 };
 const T = [{ name: 't', columns: [{ name: 'a', type: 'INTEGER' }], rows: [[1]] }];
 
-test('constants: 2000 characters, 2000 ms', () => { assert.equal(MAX_SQL_CHARS, 2000); assert.equal(TIMEOUT_MS, 2000); });
+test('constants: 2000 characters, 2000 ms query limit, 20000 ms load limit', () => { assert.equal(MAX_SQL_CHARS, 2000); assert.equal(TIMEOUT_MS, 2000); assert.equal(INIT_TIMEOUT_MS, 20000); });
+
+test('F3: the query timer starts AFTER init resolves: a slow engine load does not cause a false timeout', async () => {
+  const f = fakeFactory((w, m) => {
+    if (m.cmd === 'init') setTimeout(() => w.reply({ id: m.id, ok: true }), 120); // slow download, longer than the query limit
+    else w.reply({ id: m.id, ok: true, columns: ['n'], rows: [[1]], truncated: false });
+  });
+  const states = [];
+  const c = createSqlClient({ WorkerCtor: f.W, timeoutMs: 40, initTimeoutMs: 2000, onStatus: (s) => states.push(s) });
+  const r = await c.run(T, 'SELECT 1');
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(f.all.length, 1, 'no restart');
+  assert.deepEqual(states, ['loading', 'ready'], 'the UI is told the engine is loading, then ready');
+});
+
+test('F3: init has its own limit; past it the worker is terminated and the answer is kind load', async () => {
+  const f = fakeFactory(() => {}); // init never answers
+  const states = [];
+  const c = createSqlClient({ WorkerCtor: f.W, timeoutMs: 20, initTimeoutMs: 60, onStatus: (s) => states.push(s) });
+  const t = Date.now();
+  const r = await c.run(T, 'SELECT 1');
+  assert.equal(r.kind, 'load');
+  assert.ok(Date.now() - t >= 50 && Date.now() - t < 1000);
+  assert.equal(f.all[0].terminated, true);
+  assert.equal(states[0], 'loading');
+  assert.equal(states[states.length - 1], 'failed');
+});
+
+test('F1: an ordinary error that contains "oom" does not terminate the worker', async () => {
+  const f = fakeFactory((w, m) => (m.cmd === 'init' ? w.reply({ id: m.id, ok: true }) : w.reply({ id: m.id, ok: false, kind: 'sql', message: 'no such column: rooms' })));
+  const c = createSqlClient({ WorkerCtor: f.W });
+  const r = await c.run(T, 'SELECT rooms FROM t');
+  assert.deepEqual(r, { ok: false, kind: 'sql', message: 'no such column: rooms' });
+  assert.equal(f.all[0].terminated, false);
+});
 
 test('lazy: no worker exists until the first run, and it is started with the worker file path', async () => {
   const f = fakeFactory(okScript);
