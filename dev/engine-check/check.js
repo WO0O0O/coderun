@@ -68,6 +68,12 @@ try {
     await run(name, sql, 'fatal at once (heap limit), worker replaced', (x) => !x.ok && x.kind === 'fatal' && performance.now() - t < 1000);
     await run(name + ': next run works on a fresh worker', 'SELECT 1', 'ok', (x) => x.ok && x.result.rows[0][0] === 1);
   }
+  // Player PRAGMA / ATTACH / DETACH are refused as a user error (kind sql), and the worker is not wedged afterwards.
+  for (const [name, sql] of [['PRAGMA hard_heap_limit=1', 'PRAGMA hard_heap_limit = 1'], ['comment then pragma', '/* x */ pragma hard_heap_limit = 1'], ['ATTACH', "ATTACH DATABASE ':memory:' AS x"], ['DETACH', 'DETACH DATABASE x']]) {
+    await run(name, sql, 'refused as an ordinary error (kind sql)', isErr('sql'));
+    await run(name + ': next run works', 'SELECT 1', 'ok', (x) => x.ok && x.result.rows[0][0] === 1);
+  }
+  await run("SELECT 'pragma' still runs", "SELECT 'pragma' AS p", 'ok', (x) => x.ok && x.result.rows[0][0] === 'pragma');
   await run('1 MB blob still runs', 'SELECT length(zeroblob(1000000))', 'ok, 1000000', (x) => x.ok && x.result.rows[0][0] === 1000000);
 } catch (e) { REC('harness', 'no exception', String(e && e.message ? e.message : e), false, 0); }
 c.dispose();

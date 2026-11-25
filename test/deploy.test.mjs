@@ -193,3 +193,12 @@ test('Vercel Web Analytics: exactly one same-origin script in index.html, no oth
   }
   assert.match(read('index.html'), /<script defer src="\/_vercel\/insights\/script\.js"><\/script>/);
 });
+
+test('no dev preview hook ships: no preview script, no reference to it, and no page code reads ?day or ?date', () => {
+  assert.ok(!files.some((f) => /dev-preview|serve\.mjs/.test(f)), 'preview file in dist');
+  for (const f of textFiles()) {
+    const t = read(f);
+    assert.ok(!/__dev-preview|dev-preview\.js/.test(t), 'preview reference in ' + f);
+    if (/\.(js|mjs|html)$/.test(f)) assert.ok(!/location\.search|URLSearchParams|searchParams/.test(t), 'page code reads the query string: ' + f);
+  }
+});

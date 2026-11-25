@@ -145,3 +145,27 @@ test('worker: ordinary and moderately large values still run, and the player can
   await run(w, 'PRAGMA hard_heap_limit = 900000000'); // a raise attempt is ignored by SQLite, or refused
   assert.equal((await run(w, 'SELECT zeroblob(1000000000)')).kind, 'fatal');
 });
+
+// A player must not be able to lower the process-global heap limit (PRAGMA hard_heap_limit = 1 wedged every later run in that worker),
+// nor ATTACH or DETACH. The first keyword after leading comments and whitespace decides; a SELECT that only mentions the word runs.
+test('worker: PRAGMA, ATTACH and DETACH are refused with a friendly user error (kind sql), also behind comments', async () => {
+  const w = await ready();
+  for (const sql of ['PRAGMA hard_heap_limit = 1', '/* x */ pragma hard_heap_limit = 1', '-- note\n  PRAGMA table_info(books)', '  /* a */ /* b */\n\tPrAgMa query_only = 0', "ATTACH DATABASE ':memory:' AS x", '/* c */ attach database \':memory:\' as y', 'DETACH DATABASE x', 'detach x']) {
+    const r = await run(w, sql);
+    assert.equal(r.ok, false, sql);
+    assert.equal(r.kind, 'sql', sql);
+    assert.match(r.message, /not available|isn't available|not allowed/i, sql);
+  }
+  // The limit survives: the next run on the same worker still works, and a huge value is still fatal.
+  assert.equal((await run(w, 'SELECT 1 AS n')).ok, true);
+  assert.equal((await run(w, 'SELECT zeroblob(1000000000)')).kind, 'fatal');
+});
+
+test('worker: a SELECT that merely contains the word pragma, attach or detach still runs', async () => {
+  const w = await ready();
+  for (const sql of ["SELECT 'pragma' AS p", "SELECT 'attach database' AS a", 'SELECT 1 AS pragma', 'SELECT 1 AS detach', "/* pragma */ SELECT 'x' AS p -- attach"]) {
+    const r = await run(w, sql);
+    assert.equal(r.ok, true, sql);
+  }
+});
+
