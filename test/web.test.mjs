@@ -10,6 +10,7 @@ import { createStore, parseState, KEY } from '../js/store.js';
 import { RUN_SIZE, dayScore } from '../engine/score.mjs';
 import { shareLine } from '../engine/share.mjs';
 import { MOTION, BUDGET } from '../js/motion.js';
+import { buildScene, fillHome } from '../js/screens.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (f) => readFileSync(join(here, '..', f), 'utf8');
@@ -391,9 +392,95 @@ test('keyboard and focus: the Esc-then-Tab flag clears on blur; no focus ring on
   assert.match(app, /function showCase[\s\S]*?(pzEditor|pzAnswer)[\s\S]*?\.focus\(/, 'a new case focuses its input');
 });
 
-test('home layout (Slice Gate S1): the menu follows the title instead of being pushed to the bottom, and the scene horizon is raised', () => {
+test('home layout (Slice Gate S7): title box top-left, menu bottom-left, the scene fills the sky above the old horizon', () => {
   const css = read('css/screens.css');
-  assert.ok(!/\.menu\{margin-top:auto/.test(css), 'menu is no longer pushed to the bottom');
-  const scene = read('js/screens.js').match(/const VX = (\d+), VY = (\d+)/);
-  assert.ok(Number(scene[2]) <= 230, 'horizon at or above y 230 of 900, was 330');
+  assert.match(css, /\.menu\{[^}]*margin-top:auto/, 'the menu is pushed to the bottom of the home screen');
+  assert.match(css, /\.brand\{[^}]*align-self:flex-start/, 'the title box sits top-left');
+  assert.match(css, /\.note-line\{[^}]*background:var\(--black\)/, 'the note is a solid panel (readable over the art)');
+  assert.match(css, /\.home\{[^}]*padding-top:(\d+)px/);
+  assert.ok(Number(css.match(/\.home\{[^}]*padding-top:(\d+)px/)[1]) <= 32, 'title box top within 32 px of the header');
 });
+
+// Pure geometry of the home scene: the horizontal extent painted at a given height of the 1600 x 900 view box (union of the polygon cuts).
+function paintedAt(y, x0 = 0, x1 = 1600) {
+  const el = { innerHTML: '' };
+  buildScene(el);
+  const iv = [];
+  for (const m of el.innerHTML.matchAll(/<polygon[^>]*points="([^"]+)"/g)) {
+    const pts = m[1].trim().split(/\s+/).map((p) => p.split(',').map(Number));
+    const xs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+      if ((ay <= y && by >= y) || (by <= y && ay >= y)) xs.push(ay === by ? ax : ax + ((y - ay) / (by - ay)) * (bx - ax), ay === by ? bx : ax);
+    }
+    if (xs.length) iv.push([Math.max(x0, Math.min(...xs)), Math.min(x1, Math.max(...xs))]);
+  }
+  iv.sort((a, b) => a[0] - b[0]);
+  let tot = 0, end = -Infinity;
+  for (const [a, b] of iv) { if (b <= a) continue; const s = Math.max(a, end); if (b > s) { tot += b - s; end = b; } }
+  return tot / (x1 - x0);
+}
+
+test('home scene: the structures reach the top of the view, no empty sky band (left half too, where the title box sits)', () => {
+  const vy = Number(read('js/screens.js').match(/const VX = (\d+), VY = (\d+)/)[2]);
+  assert.ok(vy <= 100, 'horizon high up: ' + vy);
+  for (const y of [20, 60, 120, 200, 300]) {
+    assert.ok(paintedAt(y) >= 0.7, 'whole width painted at y ' + y + ': ' + paintedAt(y).toFixed(2));
+    assert.ok(paintedAt(y, 0, 800) >= 0.7, 'left half painted at y ' + y + ': ' + paintedAt(y, 0, 800).toFixed(2));
+  }
+  assert.ok(paintedAt(800, 0, 800) >= 0.5, 'the bottom-left, where the menu sits, has art under it');
+});
+
+test('home note: a first-time visitor (nothing saved) and a valid saved store show no notice', () => {
+  const doc = (() => { const els = { '#homeSub': {}, '#playNo': {}, '#homeNote': { hidden: true, textContent: '' } }; return { els, querySelector: (s) => els[s] }; })();
+  const v = { today: 3, last: 30, played: null, started: false };
+  const fresh = createStore(() => ({ getItem: () => null, setItem() {} }));
+  assert.equal(fresh.notice, null);
+  fillHome(doc, { ...v, notice: fresh.notice, persistent: fresh.persistent });
+  assert.equal(doc.els['#homeNote'].hidden, true);
+  assert.equal(doc.els['#homeNote'].textContent, '');
+  fillHome(doc, { ...v, notice: 'corrupt', persistent: true });
+  assert.equal(doc.els['#homeNote'].hidden, false, 'real corruption is still reported');
+});
+
+test('store: a valid current-format store never raises the corrupt notice, whatever it holds', () => {
+  const mem = {};
+  const io = () => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } });
+  const a = createStore(io);
+  const combos = [];
+  for (let n = 0; n < 12; n++) combos.push(Array.from({ length: RUN_SIZE }, (_, i) => ((n >> i) & 1 ? 'hit' : 'miss')));
+  combos.forEach((results, n) => assert.equal(a.recordPlay(n, play({ results, score: dayScore(results), arch: n % 3 === 0, puzzle: n })), true));
+  a.setOpen(12, ['hit', 'miss']);
+  a.setPref('motion', 'calm');
+  a.markStripSeen();
+  const b = createStore(io);
+  assert.equal(b.notice, null);
+  assert.equal(parseState(mem[KEY]).corrupt, false);
+  assert.equal(Object.keys(b.days()).length, 12);
+  assert.deepEqual(b.open(), { day: 12, results: ['hit', 'miss'] });
+});
+
+// The format before the 5-case run (M1c): attempts, tries, hint, solved. Daniel's browser still held this.
+const oldEntry = (o = {}) => ({ solved: true, attempts: 2, score: 80, hint: false, tries: ['miss', 'hit'], runs: 3, puzzle: 1, arch: false, ts: 1, ...o });
+
+test('store: a saved day in the pre-5-case format is dropped without the corrupt notice (pre-launch dev data); current days beside it are kept', () => {
+  const raw = JSON.stringify({ v: 1, langs: { sql: { days: { 0: oldEntry(), 1: oldEntry({ solved: false, attempts: 5, score: 0, tries: ['miss', 'miss', 'miss', 'miss', 'miss'] }), 2: play() } } }, prefs: { motion: 'calm', sound: 'off' } });
+  const r = parseState(raw);
+  assert.equal(r.corrupt, false, 'old format is not corruption');
+  assert.deepEqual(Object.keys(r.state.langs.sql.days), ['2']);
+  assert.equal(r.state.prefs.motion, 'calm');
+  const st = createStore(() => ({ getItem: () => raw, setItem() {} }));
+  assert.equal(st.notice, null);
+});
+
+test('store: the old-format exemption is narrow: a record that mixes both shapes, or is broken in any other way, is still corrupt', () => {
+  const bad = [
+    { ...oldEntry(), results: ['x'] },
+    oldEntry({ tries: 'miss,hit' }),
+    { results: [], score: 0 },
+    { attempts: 2 },
+    'text',
+  ];
+  for (const e of bad) assert.equal(parseState(JSON.stringify({ v: 1, langs: { sql: { days: { 0: e } } } })).corrupt, true, JSON.stringify(e));
+});
+

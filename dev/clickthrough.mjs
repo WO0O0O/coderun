@@ -122,6 +122,26 @@ async function state(name, wantShot = true) {
   check(`${name}: no horizontal scroll`, m.sw <= m.iw, `scrollWidth ${m.sw} vs ${m.iw}`);
   check(`${name}: text 16px or more`, m.minFont >= 16, `min ${m.minFont}px (${m.who})`);
   if (m.screen === 'call' && W > 1000) check(`${name}: no vertical page scroll on the case screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
+  if (m.screen === 'home') {
+    // Home layout (Slice Gate S7). Title box top-left just under the header, menu bottom-left, the art fills the area under the header:
+    // the scene starts at the header edge, a structure is painted at the header edge, and a row of points just under the header hits painted polygons.
+    const g = await ev(`(() => {
+      const bar = document.querySelector('.bar').getBoundingClientRect().bottom, sc = document.getElementById('scene').getBoundingClientRect();
+      const ttl = document.querySelector('#s-home .brand').getBoundingClientRect(), menu = document.getElementById('menu').getBoundingClientRect();
+      const tops = [...document.querySelectorAll('#scene polygon')].map((p) => p.getBoundingClientRect().top);
+      const hit = (x, y) => document.elementsFromPoint(x, y).some((e) => e.tagName.toLowerCase() === 'polygon' && e.closest('#scene'));
+      const row = (y, a, b) => { let n = 0, h = 0; for (let x = a; x < b; x += 10) { n++; if (hit(x, y)) h++; } return +(h / n).toFixed(2); };
+      return { bar, scTop: sc.top, scBottom: sc.bottom, ttlTop: ttl.top, ttlLeft: ttl.left, menuBottom: menu.bottom, menuLeft: menu.left, artTop: Math.min.apply(null, tops), full: row(bar + 6, sc.left, sc.right), left: row(bar + 6, sc.left, sc.left + sc.width / 2), docH: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) };
+    })()`);
+    const lap = W > 1000;
+    check(`${name}: scene starts at the header edge (no empty band)`, Math.abs(g.scTop - g.bar) <= 1, `scene top ${g.scTop} header bottom ${g.bar}`);
+    check(`${name}: a structure is painted at the header edge`, g.artTop <= g.bar + 2, `highest polygon top ${Math.round(g.artTop)} header bottom ${g.bar}`);
+    check(`${name}: the row just under the header is painted (whole width, left half)`, g.full >= (lap ? 0.6 : 0.5) && g.left >= (lap ? 0.6 : 0.5), `painted share ${g.full} whole, ${g.left} left half`);
+    check(`${name}: title box top is within the header + 32 px`, g.ttlTop <= g.bar + 34, `title top ${Math.round(g.ttlTop)} header bottom ${g.bar}`);
+    check(`${name}: title box and menu are on the left`, g.ttlLeft < W * 0.2 && g.menuLeft < W * 0.2, `title left ${Math.round(g.ttlLeft)} menu left ${Math.round(g.menuLeft)}`);
+    check(`${name}: menu bottom is near the viewport bottom`, g.menuBottom >= H - 70 && g.menuBottom <= H, `menu bottom ${Math.round(g.menuBottom)} viewport ${H}`);
+    if (lap) check(`${name}: no vertical page scroll on home at ${W}x${H}`, g.docH <= H + 1, `document height ${g.docH} against viewport ${H}`);
+  }
   const au = await ev(AUDIT_SRC);
   if (au.calls.length) LAYOUT.calls = au.calls;
   for (const k of ['overlap', 'clip', 'outside']) {
