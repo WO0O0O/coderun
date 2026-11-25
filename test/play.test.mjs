@@ -1,85 +1,73 @@
-// Play logic (pure): attempts, verdict lines (D38: no row counts), READ answer parsing, the stored entry. No DOM, no engine.
+// Play logic for a daily run of cases (pure: no DOM, no engine). Each case is right or wrong; day score = number right.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { newPlay, applyVerdict, checkRead, verdictLines, entryFrom, judgeWrite, MAX_ERROR_RUNS, tilesOf } from '../js/play.js';
-import { MAX_ATTEMPTS } from '../engine/score.mjs';
-import { validPuzzle } from '../js/model.js';
+import { newRun, answerCase, noteRun, canRun, isDone, entryFrom, judgeSubmit, checkRead, splashFor, RUN_CAP } from '../js/play.js';
+import { RUN_SIZE, dayScore } from '../engine/score.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pool = JSON.parse(readFileSync(join(here, '..', 'data', 'puzzles.json'), 'utf8'));
-const WRITE = pool.find((p) => p.day === 0), READ = pool.find((p) => p.day === 1);
+const day1 = pool.find((d) => d.day === 1);
+const day0 = pool.find((d) => d.day === 0);
+const READ = day1.cases[0], WRITE = day0.cases[0];
 
-test('the pool holds ONE real WRITE (day 0) and ONE real READ (day 1) case; the rest are flagged placeholders', () => {
-  assert.equal(WRITE.kind, 'write'); assert.equal(READ.kind, 'read');
-  assert.ok(!WRITE.placeholder && !READ.placeholder);
-  assert.equal(pool.filter((p) => p.placeholder === true).length, 35);
-  assert.ok(pool.every(validPuzzle));
+test('constants: a run is 5 cases (one constant), 60 free runs per case', () => { assert.equal(RUN_SIZE, 5); assert.equal(RUN_CAP, 60); });
+
+test('dayScore: the number of hits out of RUN_SIZE; anything but a full list of hit or miss is refused', () => {
+  assert.equal(dayScore(['hit', 'hit', 'miss', 'hit', 'miss']), 3);
+  assert.equal(dayScore(['miss', 'miss', 'miss', 'miss', 'miss']), 0);
+  assert.equal(dayScore(['hit', 'hit', 'hit', 'hit', 'hit']), 5);
+  for (const bad of [[], ['hit'], ['hit', 'hit', 'hit', 'hit', 'near'], ['hit', 'hit', 'hit', 'hit', 'hit', 'hit'], 'hit', null]) assert.throws(() => dayScore(bad), /results/i);
 });
 
-test('validPuzzle: real records need their tables and check; broken ones are refused', () => {
-  const bad = [
-    { ...WRITE, tables: [] }, { ...WRITE, tables: undefined }, { ...WRITE, check: undefined }, { ...WRITE, check: { ...WRITE.check, kind: 'answer' } },
-    { ...WRITE, check: { ...WRITE.check, expected: { columns: ['a'], rows: [[1, 2]] } } }, { ...WRITE, reveal: undefined }, { ...WRITE, tables: [{ name: 'bad;name', columns: [{ name: 'a', type: 'TEXT' }], rows: [] }] },
-    { ...READ, query: '' }, { ...READ, check: { ...READ.check, type: 'essay' } }, { ...READ, check: { ...READ.check, answer: 'four' } }, { ...READ, check: { ...READ.check, result: undefined } },
-  ];
-  for (const b of bad) assert.equal(validPuzzle(b), false, JSON.stringify(b).slice(0, 80));
-  assert.ok(validPuzzle(WRITE) && validPuzzle(READ));
+test('newRun and answerCase: results accumulate, the run ends after RUN_SIZE, nothing changes after the end, input is never mutated', () => {
+  let r = newRun();
+  assert.deepEqual(r, { results: [], caseRuns: 0, runs: 0 });
+  const r1 = answerCase(r, 'hit');
+  assert.deepEqual(r.results, []);
+  assert.deepEqual(r1.results, ['hit']);
+  r = r1;
+  for (const v of ['miss', 'hit', 'miss']) r = answerCase(r, v);
+  assert.equal(isDone(r), false);
+  r = answerCase(r, 'hit');
+  assert.equal(isDone(r), true);
+  assert.deepEqual(r.results, ['hit', 'miss', 'hit', 'miss', 'hit']);
+  assert.equal(answerCase(r, 'miss').results.length, RUN_SIZE, 'finished: ignored');
+  assert.throws(() => answerCase(newRun(), 'near'), /verdict/i);
+  assert.deepEqual(newRun(['hit', 'miss']).results, ['hit', 'miss'], 'resume from stored progress');
+  assert.throws(() => newRun(['hit', 'zap']), /results/i);
 });
 
-test('newPlay and applyVerdict: tries accumulate, a hit solves, the fifth miss loses, nothing changes after the end', () => {
-  let s = newPlay();
-  assert.deepEqual(s, { tries: [], hint: false, runs: 0, errorRuns: 0, solved: false, lost: false });
-  s = applyVerdict(s, 'near');
-  assert.deepEqual(s.tries, ['near']); assert.equal(s.solved, false); assert.equal(s.runs, 1);
-  s = applyVerdict(s, 'hit');
-  assert.equal(s.solved, true); assert.equal(s.lost, false);
-  assert.equal(applyVerdict(s, 'miss').tries.length, 2, 'finished: ignored');
-  let l = newPlay();
-  for (let i = 0; i < MAX_ATTEMPTS; i++) l = applyVerdict(l, 'miss');
-  assert.equal(l.lost, true); assert.equal(l.solved, false); assert.equal(l.tries.length, 5);
-  assert.throws(() => applyVerdict(newPlay(), 'weird'), /verdict/i);
+test('free runs: counted per case, reset by the next case, capped at RUN_CAP', () => {
+  let r = newRun();
+  for (let i = 0; i < RUN_CAP; i++) { assert.equal(canRun(r), true); r = noteRun(r); }
+  assert.equal(canRun(r), false);
+  assert.equal(r.caseRuns, RUN_CAP);
+  r = answerCase(r, 'miss');
+  assert.equal(r.caseRuns, 0);
+  assert.equal(canRun(r), true);
+  assert.equal(r.runs, RUN_CAP, 'the total is kept');
 });
 
-test('applyVerdict does not mutate its input', () => {
-  const s = newPlay();
-  const t = applyVerdict(s, 'miss');
-  assert.deepEqual(s.tries, []);
-  assert.notEqual(s, t);
+test('entryFrom: a finished run becomes a valid store entry; an unfinished run is refused', () => {
+  let r = newRun();
+  for (const v of ['hit', 'hit', 'miss', 'hit', 'miss']) r = noteRun(answerCase(r, v));
+  assert.deepEqual(entryFrom(r, 8, false, 123), { results: ['hit', 'hit', 'miss', 'hit', 'miss'], score: 3, runs: 5, puzzle: 8, arch: false, ts: 123 });
+  assert.throws(() => entryFrom(newRun(['hit']), 8, false, 1), /finished/i);
 });
 
-test('entryFrom: a finished play becomes a valid store entry with the engine score; an unfinished play is refused', () => {
-  let s = applyVerdict(applyVerdict(newPlay(), 'near'), 'hit');
-  const e = entryFrom(s, 7, false, 123);
-  assert.deepEqual(e, { solved: true, attempts: 2, score: 80, hint: false, tries: ['near', 'hit'], runs: 2, puzzle: 7, arch: false, ts: 123 });
-  s = { ...s, hint: true };
-  assert.equal(entryFrom(s, 7, true, 1).score, 70);
-  let l = newPlay();
-  for (let i = 0; i < 5; i++) l = applyVerdict(l, 'miss');
-  const le = entryFrom(l, 7, false, 1);
-  assert.equal(le.solved, false); assert.equal(le.score, 0); assert.equal(le.attempts, 5);
-  assert.throws(() => entryFrom(newPlay(), 7, false, 1), /finished/i);
-});
-
-test('verdictLines (D38): no row counts and no expected values, ever; plain words per part', () => {
-  const lines = verdictLines({ verdict: 'near', columns: 'ok', rows: 'differs', content: 'differs' });
-  assert.deepEqual(lines, ['Columns: right count', 'Rows: the number of rows is different', 'Content: does not match']);
-  assert.deepEqual(verdictLines({ verdict: 'hit', columns: 'ok', rows: 'same', content: 'match' }), ['Columns: right count', 'Rows: the number of rows is right', 'Content: matches']);
-  assert.deepEqual(verdictLines({ verdict: 'miss', columns: 'differs', rows: 'same', content: 'differs' })[0], 'Columns: the number of columns is different');
-  for (const l of verdictLines({ verdict: 'near', columns: 'ok', rows: 'differs', content: 'differs' })) assert.ok(!/\d/.test(l), l);
-});
-
-test('judgeWrite: the real WRITE puzzle accepts its own expected result and refuses a swap, a subset and an error-shaped input', () => {
+test('judgeSubmit (WRITE): hit only when the result equals the expected one; the same query result is hit, anything else is miss', () => {
   const ex = WRITE.check.expected;
-  assert.equal(judgeWrite(WRITE, { columns: ex.columns, rows: ex.rows, truncated: false }).verdict, 'hit');
-  assert.equal(judgeWrite(WRITE, { columns: ['x', 'y'], rows: [...ex.rows].reverse(), truncated: false }).verdict, 'miss', 'needAlias n is missing');
-  assert.equal(judgeWrite(WRITE, { columns: ['plan', 'n'], rows: ex.rows.slice(1), truncated: false }).verdict, 'near');
-  assert.equal(judgeWrite(WRITE, { columns: ['n', 'plan'], rows: ex.rows.map(([a, b]) => [b, a]), truncated: false }).verdict, 'near');
+  assert.equal(judgeSubmit(WRITE, { columns: ex.columns, rows: ex.rows, truncated: false }), 'hit');
+  assert.equal(judgeSubmit(WRITE, { columns: ex.columns, rows: [...ex.rows].reverse(), truncated: false }), 'hit', 'row order ignored');
+  assert.equal(judgeSubmit(WRITE, { columns: ex.columns, rows: ex.rows.slice(1), truncated: false }), 'miss');
+  assert.equal(judgeSubmit(WRITE, { columns: ex.columns.concat('x'), rows: ex.rows.map((r) => r.concat(1)), truncated: false }), 'miss');
+  assert.equal(judgeSubmit(WRITE, { columns: ex.columns, rows: ex.rows, truncated: true }), 'miss');
 });
 
-test('checkRead: only a clean number counts; text, empty, NaN, Infinity and "4abc" are refused as input errors, not attempts', () => {
+test('checkRead: only a clean number counts; text, empty, NaN, Infinity and "4abc" are input errors, not answers', () => {
   const a = READ.check.answer;
   assert.deepEqual(checkRead(READ, String(a)), { ok: true, verdict: 'hit' });
   assert.deepEqual(checkRead(READ, ' ' + a + ' '), { ok: true, verdict: 'hit' });
@@ -89,15 +77,8 @@ test('checkRead: only a clean number counts; text, empty, NaN, Infinity and "4ab
   assert.match(checkRead(READ, 'four').message, /number/i);
 });
 
-test('limits and tiles', () => {
-  assert.equal(MAX_ERROR_RUNS, 30);
-  assert.deepEqual(tilesOf(['miss', 'near', 'hit']), ['miss', 'near', 'hit']);
-});
-
-test('the cases carry the reveal text a player reads after the puzzle', () => {
-  for (const p of [WRITE, READ]) {
-    assert.ok(typeof p.reveal.idea === 'string' && p.reveal.idea.length > 20, p.id);
-    assert.ok(typeof p.hint === 'string' && p.hint.length > 5, p.id);
-  }
-  assert.ok(typeof WRITE.reference === 'string' && /select/i.test(WRITE.reference));
+test('splashFor: two own words, nothing else', () => {
+  assert.deepEqual(splashFor('hit'), { word: 'CRACKED', tone: 'hit' });
+  assert.deepEqual(splashFor('miss'), { word: 'BUSTED', tone: 'miss' });
+  assert.throws(() => splashFor('near'), /verdict/i);
 });
