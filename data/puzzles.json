@@ -1367,14 +1367,1258 @@
   "id": "run-0005",
   "lang": "sql",
   "day": 2,
-  "placeholder": true
+  "flavour": "Two crews, one vault, and a bill nobody wants to split.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0009-1",
+    "kind": "write",
+    "level": 1,
+    "concepts": [
+     "where",
+     "comparison"
+    ],
+    "title": "The heat check",
+    "question": "Which readings are strictly above 70 degrees? Show the sensor and temp_c.",
+    "tables": [
+     {
+      "name": "readings",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "sensor",
+        "type": "TEXT"
+       },
+       {
+        "name": "temp_c",
+        "type": "INTEGER"
+       },
+       {
+        "name": "shift",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "alpha",
+        64,
+        "day"
+       ],
+       [
+        2,
+        "bravo",
+        71,
+        "day"
+       ],
+       [
+        3,
+        "alpha",
+        72,
+        "night"
+       ],
+       [
+        4,
+        "charlie",
+        70,
+        "day"
+       ],
+       [
+        5,
+        "bravo",
+        68,
+        "night"
+       ],
+       [
+        6,
+        "charlie",
+        75,
+        "night"
+       ],
+       [
+        7,
+        "delta",
+        70,
+        "night"
+       ],
+       [
+        8,
+        "alpha",
+        81,
+        "day"
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "sensor",
+       "temp_c"
+      ],
+      "rows": [
+       [
+        "bravo",
+        71
+       ],
+       [
+        "alpha",
+        72
+       ],
+       [
+        "charlie",
+        75
+       ],
+       [
+        "alpha",
+        81
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT sensor, temp_c FROM readings WHERE temp_c > 70",
+    "reveal": {
+     "idea": "Strictly above means > and not >=: the two readings of exactly 70 stay out. WHERE keeps a row only if its own value passes the test."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0009-2",
+    "kind": "read",
+    "level": 2,
+    "concepts": [
+     "dates",
+     "count",
+     "range"
+    ],
+    "title": "The month-end miss",
+    "question": "What number does this query return in column n?",
+    "tables": [
+     {
+      "name": "signups",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       },
+       {
+        "name": "plan",
+        "type": "TEXT"
+       },
+       {
+        "name": "signed_up",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada",
+        "pro",
+        "2026-02-27"
+       ],
+       [
+        2,
+        "ben",
+        "free",
+        "2026-03-01"
+       ],
+       [
+        3,
+        "cy",
+        "pro",
+        "2026-03-09"
+       ],
+       [
+        4,
+        "dee",
+        "free",
+        "2026-03-15"
+       ],
+       [
+        5,
+        "eli",
+        "pro",
+        "2026-03-30"
+       ],
+       [
+        6,
+        "fay",
+        "free",
+        "2026-03-31"
+       ],
+       [
+        7,
+        "gus",
+        "pro",
+        "2026-03-31"
+       ],
+       [
+        8,
+        "hal",
+        "free",
+        "2026-04-01"
+       ],
+       [
+        9,
+        "ivy",
+        "pro",
+        "2026-03-02"
+       ],
+       [
+        10,
+        "jo",
+        "free",
+        "2026-03-31"
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT COUNT(*) AS n\nFROM signups\nWHERE signed_up >= '2026-03-01'\n  AND signed_up < '2026-03-31'",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 5,
+     "result": {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        5
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "The upper bound is exclusive, so everything dated the 31st is dropped. Eight people signed up in March, but three of them on the 31st. Use < the first day of April, or <= the 31st."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0009-3",
+    "kind": "write",
+    "level": 3,
+    "concepts": [
+     "where",
+     "group-by",
+     "having",
+     "sum"
+    ],
+    "title": "The fat envelopes",
+    "question": "Which crews have been paid more than 100 in total? Count only payouts with status 'paid'. Show the crew and the total, with the total named total.",
+    "tables": [
+     {
+      "name": "payouts",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "crew",
+        "type": "TEXT"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       },
+       {
+        "name": "amount",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "red",
+        "paid",
+        60
+       ],
+       [
+        2,
+        "red",
+        "paid",
+        50
+       ],
+       [
+        3,
+        "red",
+        "void",
+        40
+       ],
+       [
+        4,
+        "blue",
+        "paid",
+        100
+       ],
+       [
+        5,
+        "blue",
+        "void",
+        25
+       ],
+       [
+        6,
+        "green",
+        "paid",
+        45
+       ],
+       [
+        7,
+        "green",
+        "paid",
+        70
+       ],
+       [
+        8,
+        "gold",
+        "paid",
+        90
+       ],
+       [
+        9,
+        "gold",
+        "void",
+        20
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "total"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "crew",
+       "total"
+      ],
+      "rows": [
+       [
+        "green",
+        115
+       ],
+       [
+        "red",
+        110
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT crew, SUM(amount) AS total FROM payouts WHERE status = 'paid' GROUP BY crew HAVING SUM(amount) > 100",
+    "reveal": {
+     "idea": "WHERE removes rows before the groups exist (void payouts go here, or every total grows). HAVING tests the finished totals. A total of exactly 100 is not more than 100."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0009-4",
+    "kind": "read",
+    "level": 4,
+    "concepts": [
+     "left-join",
+     "where",
+     "row-loss"
+    ],
+    "title": "The vanishing services",
+    "question": "How many rows does this query return?",
+    "tables": [
+     {
+      "name": "services",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       },
+       {
+        "name": "tier",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "api",
+        "core"
+       ],
+       [
+        2,
+        "billing",
+        "core"
+       ],
+       [
+        3,
+        "cache",
+        "support"
+       ],
+       [
+        4,
+        "db",
+        "core"
+       ],
+       [
+        5,
+        "edge",
+        "support"
+       ]
+      ]
+     },
+     {
+      "name": "incidents",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "service_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "severity",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        "high"
+       ],
+       [
+        2,
+        1,
+        "low"
+       ],
+       [
+        3,
+        1,
+        "high"
+       ],
+       [
+        4,
+        2,
+        "low"
+       ],
+       [
+        5,
+        3,
+        "medium"
+       ],
+       [
+        6,
+        4,
+        "high"
+       ],
+       [
+        7,
+        4,
+        "low"
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT s.name, COUNT(i.id) AS high_incidents\nFROM services s\nLEFT JOIN incidents i ON i.service_id = s.id\nWHERE i.severity = 'high'\nGROUP BY s.name\nORDER BY s.name",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 2,
+     "result": {
+      "columns": [
+       "name",
+       "high_incidents"
+      ],
+      "rows": [
+       [
+        "api",
+        2
+       ],
+       [
+        "db",
+        1
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "A LEFT JOIN keeps services with no incident, but they get NULL in every incident column, and WHERE i.severity = 'high' throws those rows away again. The filter belongs in the ON clause to keep all five services."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0009-5",
+    "kind": "write",
+    "level": 5,
+    "concepts": [
+     "fan-out",
+     "cte",
+     "left-join",
+     "coalesce"
+    ],
+    "title": "The split bill",
+    "question": "For every account, show its name, its total charges named charged and its total credits named credited. An account with no charges or no credits shows 0 there. Every account appears once.",
+    "tables": [
+     {
+      "name": "accounts",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ember"
+       ],
+       [
+        2,
+        "flint"
+       ],
+       [
+        3,
+        "gale"
+       ],
+       [
+        4,
+        "haze"
+       ]
+      ]
+     },
+     {
+      "name": "charges",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "account_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "amount",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        100
+       ],
+       [
+        2,
+        1,
+        50
+       ],
+       [
+        3,
+        2,
+        80
+       ],
+       [
+        4,
+        3,
+        40
+       ],
+       [
+        5,
+        3,
+        60
+       ]
+      ]
+     },
+     {
+      "name": "credits",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "account_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "amount",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        20
+       ],
+       [
+        2,
+        1,
+        10
+       ],
+       [
+        3,
+        1,
+        5
+       ],
+       [
+        4,
+        3,
+        30
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "charged",
+      "credited"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "name",
+       "charged",
+       "credited"
+      ],
+      "rows": [
+       [
+        "ember",
+        150,
+        35
+       ],
+       [
+        "flint",
+        80,
+        0
+       ],
+       [
+        "gale",
+        100,
+        30
+       ],
+       [
+        "haze",
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT a.name, COALESCE((SELECT SUM(c.amount) FROM charges c WHERE c.account_id = a.id), 0) AS charged, COALESCE((SELECT SUM(k.amount) FROM credits k WHERE k.account_id = a.id), 0) AS credited FROM accounts a",
+    "reveal": {
+     "idea": "Joining two one-to-many tables at once multiplies the rows: ember has 2 charges and 3 credits, so 6 joined rows and every sum is inflated. Total each table on its own (a subquery or a CTE), then attach the totals and turn the gaps into 0."
+    }
+   }
+  ]
  },
  {
   "v": 1,
   "id": "run-0006",
   "lang": "sql",
   "day": 3,
-  "placeholder": true
+  "flavour": "The inside man left blanks. Read between the rows.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0010-1",
+    "kind": "read",
+    "level": 1,
+    "concepts": [
+     "null",
+     "count"
+    ],
+    "title": "The blank readings",
+    "question": "What number does this query return in column n?",
+    "tables": [
+     {
+      "name": "samples",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "label",
+        "type": "TEXT"
+       },
+       {
+        "name": "reading",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "s01",
+        82
+       ],
+       [
+        2,
+        "s02",
+        null
+       ],
+       [
+        3,
+        "s03",
+        91
+       ],
+       [
+        4,
+        "s04",
+        67
+       ],
+       [
+        5,
+        "s05",
+        null
+       ],
+       [
+        6,
+        "s06",
+        74
+       ],
+       [
+        7,
+        "s07",
+        58
+       ],
+       [
+        8,
+        "s08",
+        88
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT COUNT(reading) AS n\nFROM samples",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 6,
+     "result": {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        6
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "COUNT(column) counts only the rows where that column is not NULL; COUNT(*) counts every row. Two samples have no reading, so 6 and not 8."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0010-2",
+    "kind": "write",
+    "level": 2,
+    "concepts": [
+     "conditional-aggregation",
+     "count",
+     "case"
+    ],
+    "title": "The failed checks",
+    "question": "In one row, show failed, the number of checks with status 'fail', and total, the number of all checks in the table (skipped ones included).",
+    "tables": [
+     {
+      "name": "checks",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "service",
+        "type": "TEXT"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "api",
+        "pass"
+       ],
+       [
+        2,
+        "api",
+        "fail"
+       ],
+       [
+        3,
+        "db",
+        "pass"
+       ],
+       [
+        4,
+        "db",
+        "skip"
+       ],
+       [
+        5,
+        "cache",
+        "fail"
+       ],
+       [
+        6,
+        "cache",
+        "pass"
+       ],
+       [
+        7,
+        "edge",
+        "fail"
+       ],
+       [
+        8,
+        "edge",
+        "pass"
+       ],
+       [
+        9,
+        "billing",
+        "skip"
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "failed",
+      "total"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "failed",
+       "total"
+      ],
+      "rows": [
+       [
+        3,
+        9
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT SUM(CASE WHEN status = 'fail' THEN 1 ELSE 0 END) AS failed, COUNT(*) AS total FROM checks",
+    "reveal": {
+     "idea": "A CASE expression inside an aggregate counts a subset without losing the other rows. COUNT counts every non-NULL value, so COUNT(CASE ... ELSE 0) counts all rows; give the other branch no value (NULL) or use SUM of 1 and 0."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0010-3",
+    "kind": "read",
+    "level": 3,
+    "concepts": [
+     "join",
+     "max",
+     "dedup",
+     "ties"
+    ],
+    "title": "The latest settings",
+    "question": "How many rows does this query return?",
+    "tables": [
+     {
+      "name": "history",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "user_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "theme",
+        "type": "TEXT"
+       },
+       {
+        "name": "saved_at",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        "light",
+        "2026-03-01"
+       ],
+       [
+        2,
+        1,
+        "dark",
+        "2026-03-05"
+       ],
+       [
+        3,
+        2,
+        "dark",
+        "2026-03-02"
+       ],
+       [
+        4,
+        2,
+        "light",
+        "2026-03-02"
+       ],
+       [
+        5,
+        3,
+        "light",
+        "2026-03-03"
+       ],
+       [
+        6,
+        3,
+        "dark",
+        "2026-03-04"
+       ],
+       [
+        7,
+        4,
+        "light",
+        "2026-03-01"
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT h.user_id, h.theme\nFROM history h\nJOIN (SELECT user_id, MAX(saved_at) AS last_at\n      FROM history\n      GROUP BY user_id) m\n  ON m.user_id = h.user_id AND m.last_at = h.saved_at\nORDER BY h.user_id, h.id",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 5,
+     "result": {
+      "columns": [
+       "user_id",
+       "theme"
+      ],
+      "rows": [
+       [
+        1,
+        "dark"
+       ],
+       [
+        2,
+        "dark"
+       ],
+       [
+        2,
+        "light"
+       ],
+       [
+        3,
+        "dark"
+       ],
+       [
+        4,
+        "light"
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "Joining back on the latest time returns every row with that time. User 2 saved twice on the same day, so both rows come back: five rows for four users. To keep one row per user, break the tie (the highest id) or number the rows."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0010-4",
+    "kind": "write",
+    "level": 3,
+    "concepts": [
+     "anti-join",
+     "not-exists",
+     "filter-in-match"
+    ],
+    "title": "The silent line",
+    "question": "Which tickets have never had a reply from staff (author_role = 'staff')? Show the ticket id only, as id.",
+    "tables": [
+     {
+      "name": "tickets",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "title",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "login loop"
+       ],
+       [
+        2,
+        "slow export"
+       ],
+       [
+        3,
+        "bad invoice"
+       ],
+       [
+        4,
+        "dark mode"
+       ],
+       [
+        5,
+        "api timeout"
+       ],
+       [
+        6,
+        "wrong total"
+       ]
+      ]
+     },
+     {
+      "name": "replies",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "ticket_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "author_role",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        "staff"
+       ],
+       [
+        2,
+        1,
+        "customer"
+       ],
+       [
+        3,
+        2,
+        "customer"
+       ],
+       [
+        4,
+        3,
+        "staff"
+       ],
+       [
+        5,
+        5,
+        "customer"
+       ],
+       [
+        6,
+        5,
+        "customer"
+       ],
+       [
+        7,
+        6,
+        "staff"
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "id"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "id"
+      ],
+      "rows": [
+       [
+        2
+       ],
+       [
+        4
+       ],
+       [
+        5
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT t.id FROM tickets t WHERE NOT EXISTS (SELECT 1 FROM replies r WHERE r.ticket_id = t.id AND r.author_role = 'staff')",
+    "reveal": {
+     "idea": "An anti-join keeps the rows with no match, and \"match\" here means a staff reply, so the staff test goes inside the match (NOT EXISTS subquery or the ON clause). Tickets with only customer replies, and tickets with none, both stay."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0010-5",
+    "kind": "read",
+    "level": 4,
+    "concepts": [
+     "self-join",
+     "funnel",
+     "count-distinct"
+    ],
+    "title": "The order of events",
+    "question": "What number does this query return in column n?",
+    "tables": [
+     {
+      "name": "events",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "user_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "step",
+        "type": "TEXT"
+       },
+       {
+        "name": "minute",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        "view",
+        10
+       ],
+       [
+        2,
+        1,
+        "buy",
+        15
+       ],
+       [
+        3,
+        2,
+        "buy",
+        5
+       ],
+       [
+        4,
+        2,
+        "view",
+        20
+       ],
+       [
+        5,
+        3,
+        "view",
+        3
+       ],
+       [
+        6,
+        3,
+        "view",
+        9
+       ],
+       [
+        7,
+        3,
+        "buy",
+        12
+       ],
+       [
+        8,
+        4,
+        "view",
+        7
+       ],
+       [
+        9,
+        5,
+        "buy",
+        8
+       ],
+       [
+        10,
+        6,
+        "view",
+        30
+       ],
+       [
+        11,
+        6,
+        "buy",
+        30
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT COUNT(DISTINCT v.user_id) AS n\nFROM events v\nJOIN events b\n  ON b.user_id = v.user_id\n AND b.step = 'buy'\n AND b.minute > v.minute\nWHERE v.step = 'view'",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 2,
+     "result": {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        2
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "A funnel needs the steps in order: the buy must come strictly after a view. Four users did both, but one bought before viewing and one did both in the same minute, so only two count. DISTINCT stops a user with two views counting twice."
+    }
+   }
+  ]
  },
  {
   "v": 1,

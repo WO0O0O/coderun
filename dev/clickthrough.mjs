@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { startServer } from './serve.mjs';
 import { buildDist } from '../tools/make-dist.mjs';
 import { dayIso, LY, LM, LD } from './launch-days.mjs';
+import { DAYS } from './cases-source.mjs';
 
 const arg = (k, d) => { const a = process.argv.find((x) => x === '--' + k || x.startsWith('--' + k + '=')); return a === undefined ? d : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
 const W = Number(arg('w', 1470)), H = Number(arg('h', 956));
@@ -18,6 +19,7 @@ const MODE = arg('mode', 'full'), PRM = !!arg('prm', false), BLOCK_MOTION = !!ar
 const HANG_MOTION = !!arg('hang-motion', false), BREAK_BOOT = !!arg('break-boot', false);
 const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (backlog day -2 played from the archive, -1 left open, days 0 and 1 played on their own day)
 const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), CASES = !!arg('cases', false), DATE = arg('date', dayIso(arg('cases', false) ? 1 : 2)), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
+const DAYN = [2, 3, 4, 5, 6, 7].find((n) => dayIso(n) === DATE) || 0; // authored pool day played by --cases (0 when the date is another day)
 const TAG = arg('tag', `${W}x${H}-${MODE}${DATE !== dayIso(2) ? '-' + DATE : ''}${HISTORY ? '-hist' : ''}${BLOCK_MOTION ? '-nomotion' : ''}${STUB ? '-stub' + STUB : ''}${BLOCK_FONTS ? '-nofonts' : ''}${BLOCK_STORAGE ? '-nostorage' : ''}${HANG_MOTION ? '-hangmotion' : ''}${BREAK_BOOT ? '-breakboot' : ''}`);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -401,6 +403,30 @@ try {
   } else if (BLOCK_DATA) {
     check('failed data load shows the error screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")).startsWith('Could not load'), first);
     await state('err-load');
+  } else if (CASES && DAYN >= 2) {
+    // Authored days 2 and up: the run is played from the authoring source (WRITE: the reference query; READ: the answer, except the first READ after case 1, which gets the trap).
+    const day = DAYS.find((d) => d.day === DAYN);
+    const txt = (id) => ev(`document.getElementById('${id}').textContent`);
+    check('app boots (data-ready)', ready === '1', ready);
+    check('the authoring source has day ' + DAYN + ' with five cases', !!day && day.cases.length === 5, String(!!day));
+    const missAt = day.cases.findIndex((c, i) => i > 0 && c.kind === 'read');
+    const script = day.cases.map((c, i) => ({ kind: c.kind, text: c.kind === 'write' ? c.reference : String(i === missAt ? c.trap : c.answer), want: i === missAt ? 'miss' : 'hit' }));
+    const hits = script.filter((s) => s.want === 'hit').length;
+    const no = DAYN + 3;
+    await sleep(700); await state('home'); await pace('home');
+    let n = await tlen(); await key('Enter'); await waitTl(n); await state('dash-day' + DAYN); await pace('briefing');
+    check('dash lists the five cases as case-file cards, not a placeholder', await ev("document.querySelectorAll('#ctxDl .card').length === 5 && /Case 1/.test(document.getElementById('ctxDl').textContent) && !/Placeholder/i.test(document.getElementById('ctxQ').textContent)"), await txt('ctxDl'));
+    check("the targets panel shows the day's own flavour line", (await txt('tgtFlavour')) === day.flavour, await txt('tgtFlavour'));
+    check('the puzzle number is #' + no, (await txt('dashNo')).includes('#' + no), await txt('dashNo'));
+    n = await tlen(); await click('[data-go="call"]'); await waitTl(n);
+    await playRun(script, 'day ' + DAYN, true);
+    await sleep(500);
+    const statuses = await ev("[...document.querySelectorAll('#revList .rv-st')].map((e) => e.textContent).join()");
+    check('the calling card shows ' + hits + ' of 5 and one row per case', (await txt('scoreNum')) === String(hits) && statuses === script.map((s) => (s.want === 'hit' ? 'Cracked' : 'Busted')).join(), statuses);
+    await state('reveal-day' + DAYN);
+    n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-day' + DAYN);
+    const share = await txt('shareTxt');
+    check('share line is spoiler-free: ROW HEIST SQL #' + no + ', ' + hits + '/5 and five tiles', share.startsWith('ROW HEIST SQL #' + no + '  ' + hits + '/5\n') && /^[■□]{5}$/.test(share.split('\n')[1]), share.replace(/\n/g, ' | '));
   } else if (CASES) {
     // The ten real cases through real input: today is day 1 (READ, WRITE, READ, WRITE, READ); day 0 is played from the archive.
     const val = (id) => ev(`document.getElementById('${id}').value`);
