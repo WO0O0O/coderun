@@ -56,12 +56,19 @@ try {
   await run('text that looks like markup stays plain text', "SELECT '<img src=x onerror=alert(1)>' AS x", 'ok, value unchanged', (r) => r.ok && r.result.rows[0][0] === '<img src=x onerror=alert(1)>');
   await run('over 2000 characters', 'SELECT 1' + ' '.repeat(2000), 'input error, no worker work', isErr('input'));
   await run('unbounded recursive CTE, no sort (row cap)', 'WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM r) SELECT x FROM r', 'ok, 500 rows, truncated', (r) => r.ok && r.result.rows.length === 500 && r.result.truncated === true);
-  for (const [name, sql] of [['unbounded sort (timeout)', 'WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM r) SELECT x FROM r ORDER BY x DESC'], ['zeroblob(1e9)', 'SELECT zeroblob(1000000000)']]) {
+  {
+    const name = 'unbounded sort (timeout)';
     const t = performance.now();
-    const r = await run(name, sql, 'timeout or fatal within about 2 s, worker replaced', (x) => !x.ok && (x.kind === 'timeout' || x.kind === 'fatal') && performance.now() - t < 3500);
-    const after = await run(name + ': next run works on a fresh worker', 'SELECT 1', 'ok', (x) => x.ok && x.result.rows[0][0] === 1);
-    void r; void after;
+    await run(name, 'WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM r) SELECT x FROM r ORDER BY x DESC', 'timeout or fatal within about 2 s, worker replaced', (x) => !x.ok && (x.kind === 'timeout' || x.kind === 'fatal') && performance.now() - t < 3500);
+    await run(name + ': next run works on a fresh worker', 'SELECT 1', 'ok', (x) => x.ok && x.result.rows[0][0] === 1);
   }
+  // Memory guard (hard heap limit 64 MB in the worker). Measured without it: zeroblob(1e9) grew the wasm allocator to 1.0 GB and returned ok.
+  for (const [name, sql] of [['zeroblob(1e9)', 'SELECT zeroblob(1000000000)'], ['hex(zeroblob(6e7))', 'SELECT hex(zeroblob(60000000))'], ['randomblob(9e8)', 'SELECT randomblob(900000000)']]) {
+    const t = performance.now();
+    await run(name, sql, 'fatal at once (heap limit), worker replaced', (x) => !x.ok && x.kind === 'fatal' && performance.now() - t < 1000);
+    await run(name + ': next run works on a fresh worker', 'SELECT 1', 'ok', (x) => x.ok && x.result.rows[0][0] === 1);
+  }
+  await run('1 MB blob still runs', 'SELECT length(zeroblob(1000000))', 'ok, 1000000', (x) => x.ok && x.result.rows[0][0] === 1000000);
 } catch (e) { REC('harness', 'no exception', String(e && e.message ? e.message : e), false, 0); }
 c.dispose();
 R.done = true;

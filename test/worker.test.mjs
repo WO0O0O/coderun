@@ -125,3 +125,23 @@ test('worker: markup in a column name comes back as plain text in the column lis
   assert.equal(r.ok, true);
   assert.deepEqual(r.columns, ['<img src=x onerror=alert(1)>']);
 });
+
+// Memory guard: a hard heap limit on the engine. Measured (node, vendored sql.js 1.17.0): without a limit `SELECT zeroblob(1000000000)` grows the
+// wasm allocator to 1,000,145,272 bytes (process rss 53 -> 903 MB) and the heap never shrinks after db.close(). With 64 MB it fails at once with "out of memory".
+test('worker: a huge value is refused as fatal (hard heap limit), not allocated', async () => {
+  const w = await ready();
+  for (const sql of ['SELECT zeroblob(1000000000)', 'SELECT hex(zeroblob(60000000))', 'SELECT randomblob(900000000)']) {
+    const r = await run(w, sql);
+    assert.equal(r.ok, false, sql);
+    assert.equal(r.kind, 'fatal', sql);
+  }
+});
+
+test('worker: ordinary and moderately large values still run, and the player cannot raise the limit', async () => {
+  const w = await ready();
+  const r = await run(w, 'SELECT length(zeroblob(1000000)) AS n');
+  assert.equal(r.ok, true);
+  assert.equal(r.rows[0][0], 1000000);
+  await run(w, 'PRAGMA hard_heap_limit = 900000000'); // a raise attempt is ignored by SQLite, or refused
+  assert.equal((await run(w, 'SELECT zeroblob(1000000000)')).kind, 'fatal');
+});
