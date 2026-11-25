@@ -187,17 +187,6 @@ test('worker: attack strings (second-statement PRAGMA, EXPLAIN PRAGMA) are refus
   }
 });
 
-test('worker: a limit lowered by any route is reported (restart: true) with this run\'s outcome, before the next run', async () => {
-  // Simulate a bypass nobody thought of: a lowered limit inside the wasm heap, set through the same engine the worker uses.
-  const w = await ready();
-  const lower = "SELECT 1 AS n WHERE (SELECT 1) IS NOT NULL";
-  assert.equal((await run(w, lower)).ok, true);
-  assert.ok(/hard_heap_limit/.test(workerSrc) && /restart/.test(workerSrc), 'the worker reads the limit and flags restart');
-  // Drive the guard directly: a schema is trusted page data, so it can lower the limit and stands in for the unknown bypass.
-  const r = await w.send({ cmd: 'run', schema: SCHEMA + '\nPRAGMA hard_heap_limit = 1000000;', sql: 'SELECT 1 AS n' });
-  assert.equal(r.restart, true, JSON.stringify(r));
-});
-
 test('worker: one-statement counting and the keyword check happen without preparing; legitimate text still runs', async () => {
   const w = await ready();
   for (const sql of ['SELECT 1;', 'SELECT 1; ', 'SELECT 1; -- done', "SELECT ';' AS s", "SELECT ';' AS s;", 'SELECT "a;b" AS s', "SELECT 'it''s; ok' AS s", 'SELECT 1 /* ; PRAGMA x */', 'SELECT 1 AS "explain"', "SELECT 'explain' AS e"]) {

@@ -63,6 +63,7 @@ export function createSqlClient({ WorkerCtor = globalThis.Worker, url = '/worker
     }
     if (w !== me) return { ok: false, kind: 'fatal', message: MSG.fatal };
     const r = await limited(me, call({ cmd: 'run', schema, sql }), timeoutMs, 'timeout');
+    if (r.restart && w === me) kill('fatal'); // the worker's own limit read found the heap limit lowered: deliver this outcome, then replace the worker
     if (r.ok) return { ok: true, result: { columns: r.columns, rows: r.rows, truncated: !!r.truncated } };
     if (r.kind === 'timeout') return { ok: false, kind: 'timeout', message: MSG.timeout };
     if (r.kind === 'fatal' || isFatalMessage(r.message)) { if (w === me) kill('fatal'); return { ok: false, kind: 'fatal', message: MSG.fatal }; }
