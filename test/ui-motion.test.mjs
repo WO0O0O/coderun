@@ -189,14 +189,16 @@ test('motion: skyline layers animate as their own elements (HTML-level svg), not
 });
 
 // ---------- copy: five cases a day ----------
-test('home title box says five cases a day (S9), not one case a day; the old tagline stays in meta until Daniel decides', () => {
+test('home title box says five cases a day (S9), not one case a day; S12 tagline approved, so meta, og and twitter match', () => {
   const doc = (() => { const els = { '#homeSub': {}, '#playNo': {}, '#homeNote': { hidden: true, textContent: '' } }; return { els, querySelector: (s) => els[s] }; })();
   fillHome(doc, { today: 3, last: 30, played: null, started: false, persistent: true });
   assert.ok(!/one case/i.test(doc.els['#homeSub'].textContent), doc.els['#homeSub'].textContent);
   assert.match(doc.els['#homeSub'].textContent, /Five cases a day/);
   fillHome(doc, { today: 99, last: 30, played: null, started: false, persistent: true });
   assert.ok(!/one case/i.test(doc.els['#homeSub'].textContent), 'the out-of-puzzles line too: ' + doc.els['#homeSub'].textContent);
-  assert.match(read('index.html'), /<meta name="description" content="Steal the right rows\. One case a day\.">/, 'meta tagline untouched: Daniel decides');
+  const html = read('index.html');
+  for (const re of [/<meta name="description" content="Steal the right rows\. Five cases a day\.">/, /<meta property="og:description" content="Steal the right rows\. Five cases a day\.">/, /<meta name="twitter:description" content="Steal the right rows\. Five cases a day\.">/]) assert.match(html, re);
+  assert.ok(!/One case a day/.test(html) && !/One case a day/.test(read('README.md')), 'no stale tagline');
 });
 
 // ---------- briefing: model helpers ----------
@@ -311,4 +313,16 @@ test('zoom edge stays inside its 450 ms budget with the dossier cards staggering
   assert.ok(MOTION.zoomOut + MOTION.zoomIn <= BUDGET.zoom - 60, 'zoom plan ' + (MOTION.zoomOut + MOTION.zoomIn));
   assert.ok(MOTION.cardStep * 4 + MOTION.cardDur + MOTION.zoomOut <= BUDGET.zoom - 60, 'last card lands inside the budget');
   assert.ok(MOTION.stampDelay + MOTION.stampDur <= MOTION.cardStep * 0 + MOTION.cardDur + 20, 'stamp lands with its card');
+});
+
+// ---------- full-bleed home scene (round 3 follow-up) ----------
+test('home scene is full-bleed: sized by the viewport, not the .wrap (max 1360) or the page padding; the stage no longer clips it sideways', () => {
+  const css = read('css/screens.css');
+  const rule = css.match(/\.scr>\.scene\{[^}]*\}/);
+  assert.ok(rule, 'a .scr>.scene rule exists');
+  assert.match(rule[0], /width:100vw/, 'scene is one viewport wide');
+  assert.match(rule[0], /left:calc\(50% - 50vw\)/, 'and centred on the viewport');
+  const stage = css.match(/\.stage\{[^}]*\}/)[0];
+  assert.ok(!/overflow-x:clip/.test(stage), 'the stage must not clip the scene at the .wrap edge (.app clips at the viewport)');
+  assert.match(read('css/theme.css'), /\.app\{[^}]*overflow-x:clip/, 'the page still clips sideways at the viewport: no horizontal scroll');
 });

@@ -16,7 +16,7 @@ const arg = (k, d) => { const a = process.argv.find((x) => x === '--' + k || x.s
 const W = Number(arg('w', 1470)), H = Number(arg('h', 956));
 const MODE = arg('mode', 'full'), PRM = !!arg('prm', false), BLOCK_MOTION = !!arg('block-motion', false), STUB = arg('stub-animate', ''), BLOCK_FONTS = !!arg('block-fonts', false);
 const HANG_MOTION = !!arg('hang-motion', false), BREAK_BOOT = !!arg('break-boot', false);
-const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (3 backlog days played from the archive, days 0 and 1 played on their own day)
+const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (2 backlog days, -2 and -1, played from the archive, days 0 and 1 played on their own day)
 const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), CASES = !!arg('cases', false), DATE = arg('date', dayIso(arg('cases', false) ? 1 : 2)), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
 const TAG = arg('tag', `${W}x${H}-${MODE}${DATE !== dayIso(2) ? '-' + DATE : ''}${HISTORY ? '-hist' : ''}${BLOCK_MOTION ? '-nomotion' : ''}${STUB ? '-stub' + STUB : ''}${BLOCK_FONTS ? '-nofonts' : ''}${BLOCK_STORAGE ? '-nostorage' : ''}${HANG_MOTION ? '-hangmotion' : ''}${BREAK_BOOT ? '-breakboot' : ''}`);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -91,7 +91,7 @@ const probe = `
   ${BREAK_BOOT ? "const sa = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (this.id === 'motionBtn' && k === 'aria-pressed') throw new Error('injected boot failure'); return sa.call(this, k, v); };" : ''}
   ${BLOCK_STORAGE ? "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });" : ''}
   ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('rowheist.v1')) { const e = (puzzle, arch) => ({ results: ['hit', 'hit', 'hit', 'miss', 'miss'], score: 3, runs: 0, puzzle, arch, ts: 1 });
-    localStorage.setItem('rowheist.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-6': e(1, true), '-5': e(2, true), '-3': e(4, true), '0': e(7, false), '1': e(8, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
+    localStorage.setItem('rowheist.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-2': e(1, true), '-1': e(2, true), '0': e(3, false), '1': e(4, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
   window.__tl = []; window.__frames = []; window.__csp = []; window.__flashes = 0; window.__lastInput = 0; window.__inputs = [];
   document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);
   ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { window.__lastInput = performance.now(); window.__inputs.push(window.__lastInput); }, true));
@@ -140,10 +140,11 @@ async function state(name, wantShot = true) {
       const tops = [...document.querySelectorAll('#scene polygon.t')].map((p) => p.getBoundingClientRect().top);
       const hit = (x, y) => document.elementsFromPoint(x, y).some((e) => ['polygon', 'rect', 'circle', 'path'].includes(e.tagName.toLowerCase()) && e.closest('#scene'));
       const row = (y, a, b) => { let n = 0, h = 0; for (let x = a; x < b; x += 10) { n++; if (hit(x, y)) h++; } return +(h / n).toFixed(2); };
-      return { bar, scTop: sc.top, scBottom: sc.bottom, ttlTop: ttl.top, ttlLeft: ttl.left, menuBottom: menu.bottom, menuLeft: menu.left, artTop: Math.min.apply(null, tops), full: row(bar + 6, sc.left, sc.right), left: row(bar + 6, sc.left, sc.left + sc.width / 2), docH: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) };
+      return { bar, scTop: sc.top, scLeft: sc.left, scRight: sc.right, scBottom: sc.bottom, ttlTop: ttl.top, ttlLeft: ttl.left, menuBottom: menu.bottom, menuLeft: menu.left, artTop: Math.min.apply(null, tops), full: row(bar + 6, sc.left, sc.right), left: row(bar + 6, sc.left, sc.left + sc.width / 2), docH: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) };
     })()`);
     const lap = W > 1000;
     check(`${name}: scene starts at the header edge (no empty band)`, Math.abs(g.scTop - g.bar) <= 1, `scene top ${g.scTop} header bottom ${g.bar}`);
+    check(`${name}: scene is full-bleed: left edge <= 1 px, right edge >= viewport width - 1 px (no black gutter)`, g.scLeft <= 1 && g.scRight >= (await ev('document.documentElement.clientWidth')) - 1, `scene ${Math.round(g.scLeft)} to ${Math.round(g.scRight)}, viewport ${W}`);
     check(`${name}: sky shows: the highest tower top is well below the header edge (at least 12 percent of the scene)`, g.artTop >= g.bar + 0.12 * (g.scBottom - g.scTop), `highest tower top ${Math.round(g.artTop)} header bottom ${g.bar}`);
     check(`${name}: the row just under the header is painted by the sky, never black (whole width, left half)`, g.full >= 0.95 && g.left >= 0.95, `painted share ${g.full} whole, ${g.left} left half`);
     check(`${name}: title box top is within the header + 32 px`, g.ttlTop <= g.bar + 34, `title top ${Math.round(g.ttlTop)} header bottom ${g.bar}`);
@@ -386,17 +387,17 @@ try {
   } else if (DATE < dayIso(0)) {
     check('before launch day shows the launches-soon screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")) === 'Launches soon', first);
     await state('err-soon');
-  } else if (DATE > dayIso(30) && !BLOCK_DATA) {
-    // after day 30 the pool is used up: Play says so (never a wrapped repeat), the archive still lists and plays all 37
-    check('after day 30 the game boots to Home', first === 'home', first);
+  } else if (DATE > dayIso(7) && !BLOCK_DATA) {
+    // after day 7 the pool is used up: Play says so (never a wrapped repeat), the archive still lists and plays all 10
+    check('after day 7 the game boots to Home', first === 'home', first);
     await state('home-later');
     let n = await tlen(); await key('Enter'); await waitTl(n); await state('err-later');
-    check('after day 30 Play shows the no-puzzle-today screen', (await ev("document.getElementById('errTitle').textContent")) === 'No puzzle today', await ev("document.getElementById('errTitle').textContent"));
+    check('after day 7 Play shows the no-puzzle-today screen', (await ev("document.getElementById('errTitle').textContent")) === 'No puzzle today', await ev("document.getElementById('errTitle').textContent"));
     n = await tlen(); await click('#errBtn'); await waitTl(n);
     n = await tlen(); await click('[data-go="arch"]'); await waitTl(n); await state('archive-later');
     const cells = await ev("document.querySelectorAll('[data-day]').length");
-    check('after day 30 the archive lists all 37 published days', cells === 37, String(cells));
-    check('after day 30 the archive highlights no day and the detail says no puzzle today', await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length === 0 && document.getElementById('dtl').textContent.includes('No puzzle today')"), await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length + ' pressed, ' + document.getElementById('dtl').textContent.slice(0, 60)"));
+    check('after day 7 the archive lists all 10 published days', cells === 10, String(cells));
+    check('after day 7 the archive highlights no day and the detail says no puzzle today', await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length === 0 && document.getElementById('dtl').textContent.includes('No puzzle today')"), await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length + ' pressed, ' + document.getElementById('dtl').textContent.slice(0, 60)"));
   } else if (BLOCK_DATA) {
     check('failed data load shows the error screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")).startsWith('Could not load'), first);
     await state('err-load');
@@ -528,8 +529,8 @@ try {
     n = await tlen(); await click('[data-go="arch"]'); r = await waitTl(n); await state('archive');
     const tiles = await ev("[...document.querySelectorAll('[data-day]')].map((b) => b.dataset.day + ':' + b.className.includes('un')).join()");
     const dayNow = Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(LY, LM - 1, LD)) / 86400000);
-    check('archive offers every published day from -6 to today (backlog included)', tiles.split(',').length === Math.min(dayNow, 30) + 7 && tiles.startsWith('-6:'), tiles);
-    check('archive shows the played days with a score and the others as open', HISTORY ? (await ev("[...document.querySelectorAll('[data-day]')].filter((b) => !b.className.includes('un')).length")) >= 5 : true, '');
+    check('archive offers every published day from -2 to today (backlog included)', tiles.split(',').length === Math.min(dayNow, 7) + 3 && tiles.startsWith('-2:'), tiles);
+    check('archive shows the played days with a score and the others as open', HISTORY ? (await ev("[...document.querySelectorAll('[data-day]')].filter((b) => !b.className.includes('un')).length")) >= 4 : true, '');
     await click('.day.un'); await sleep(200); await state('archive-detail');
     n = await tlen(); await click('[data-play]'); r = await waitTl(n); await state('archive-dash');
     check('archive play shows the streak banner', await ev("[...document.querySelectorAll('[data-banner]')].some((b) => !b.hidden && b.offsetParent !== null)"), '');

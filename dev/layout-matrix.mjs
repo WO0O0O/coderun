@@ -1,7 +1,7 @@
 // Runs dev/contrast.mjs (token pairs), then dev/clickthrough.mjs for every viewport x mode (1920x1080, 1470x956, 820x1180, 390x844; Full and Calm; laptop widths first, 390 phone is secondary),
-// the two boot-failure runs (motion hung, boot throws) at 1470x956, and the date runs of M4 (launch day, day 30 at two widths, after day 30),
+// the two boot-failure runs (motion hung, boot throws) at 1470x956, and the date runs of M4 (launch day, last day 7 at two widths, after day 7),
 // and prints one line per run with the layout finding counts (overlap, clip, outside) and the result-column balance (SANITY).
-// Runs from 2026-11-24 on play with a seeded history (--history): three backlog days played from the archive, days 0 and 1 played on their day.
+// Runs from 2026-11-24 on play with a seeded history (--history): two backlog days played from the archive, days 0 and 1 played on their day.
 // Usage: node dev/layout-matrix.mjs [--shots=DIR] [--only=1920x1080] [--fails] [--throttle=4] [--dist]
 // Exit code 0 only if every run passed. A transition-timing failure is a SANITY failure under machine load: rerun and report both.
 import { spawnSync } from 'node:child_process';
@@ -18,10 +18,10 @@ for (const [w, h] of SIZES) for (const mode of ['full', 'calm']) runs.push({ w, 
 // the two real cases (READ then WRITE) through real input, laptop widths first, phone second, Full and Calm at 1470
 runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--cases'] }, { w: 1470, h: 956, mode: 'calm', extra: ['--cases'] }, { w: 1280, h: 800, mode: 'full', extra: ['--cases'] }, { w: 390, h: 844, mode: 'full', extra: ['--cases'] });
 runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--hang-motion'] }, { w: 1470, h: 956, mode: 'full', extra: ['--break-boot'] });
-// M4 date runs: launch day (7 archive cells, no history because days 0 and 1 would be played already), day 30 (37 cells, the tallest calendar), after day 30
+// M4 date runs: launch day (3 archive cells, no history because days 0 and 1 would be played already), day 7 (10 cells, the tallest calendar), after day 7
 runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--date=' + dayIso(0)] });
-runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--history', '--date=' + dayIso(30)] }, { w: 390, h: 844, mode: 'full', extra: ['--history', '--date=' + dayIso(30)] });
-runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--date=' + dayIso(44)] });
+runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--history', '--date=' + dayIso(7)] }, { w: 390, h: 844, mode: 'full', extra: ['--history', '--date=' + dayIso(7)] });
+runs.push({ w: 1470, h: 956, mode: 'full', extra: ['--date=' + dayIso(21)] });
 
 let bad = 0;
 const tot = { overlap: 0, clip: 0, outside: 0, failed: 0 };

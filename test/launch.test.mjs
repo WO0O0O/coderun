@@ -38,7 +38,7 @@ test('dateOfDay is the inverse of dayNumberOf and day 0 is LAUNCH_DAY', () => {
 
 test('the shipped pool is addressed by day number only, so it moves with LAUNCH_DAY', () => {
   const pool = JSON.parse(readFileSync(join(here, '..', 'data', 'puzzles.json'), 'utf8'));
-  assert.equal(lastDayOf(pool), 30);
+  assert.equal(lastDayOf(pool), 7);
   assert.equal(dayNumberOf(at(0)), puzzleFor(pool, 0).day);
   assert.ok(!JSON.stringify(pool).includes(LAUNCH_DAY), 'no calendar date inside the data');
 });

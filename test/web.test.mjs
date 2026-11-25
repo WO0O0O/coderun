@@ -101,11 +101,12 @@ test('the result splash is short: in, hold and out add up to at most 700 ms, and
   assert.ok(/prefers-reduced-motion|mode === 'calm'/.test(read('js/motion.js')), 'a calm path exists');
 });
 
-test('pool: 37 day records, day -6 to 30, unique ids, two real days (0 and 1) of RUN_SIZE cases, the other 35 flagged as placeholders', () => {
+test('pool: 10 day records (S9: 5 cases x 10 days), day -2 to 7, unique ids, two real days (0 and 1) of RUN_SIZE cases, the other 8 flagged as placeholders', () => {
   assert.equal(RUN_SIZE, 5);
-  assert.equal(pool.length, 37);
+  assert.equal(pool.length, 10);
   assert.ok(pool.every(validDay));
-  assert.equal(new Set(pool.map((d) => d.id)).size, 37);
+  assert.equal(new Set(pool.map((d) => d.id)).size, 10);
+  assert.deepEqual(pool.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7]);
   assert.ok(pool.every((d) => d.lang === 'sql'));
   const real = pool.filter((d) => d.placeholder !== true);
   assert.deepEqual(real.map((d) => d.day), [0, 1]);
@@ -131,7 +132,7 @@ test('validDay and validCase: a bad record is refused, never repaired', () => {
     { ...day, cases: day.cases.map((c, i) => (i === 2 ? { ...c, kind: 'quiz' } : c)) },
     { ...day, cases: day.cases.map((c, i) => (i === 0 ? { ...c, tables: [] } : c)) },
     { ...day, cases: day.cases.map((c, i) => (i === 0 ? { ...c, tables: [{ name: 'bad;name', columns: [{ name: 'a', type: 'TEXT' }], rows: [] }] } : c)) },
-    { ...day, placeholder: 'yes' }, { v: 1, id: 'run-0001', lang: 'sql', day: -6, placeholder: true, cases: [] }];
+    { ...day, placeholder: 'yes' }, { v: 1, id: 'run-0001', lang: 'sql', day: -2, placeholder: true, cases: [] }];
   for (const b of bad) assert.equal(validDay(b), false, JSON.stringify(b).slice(0, 90));
   const c = day.cases[0], r = day.cases.find((x) => x.kind === 'read');
   for (const b of [{ ...c, check: undefined }, { ...c, check: { ...c.check, kind: 'answer' } }, { ...c, check: { ...c.check, expected: { columns: ['a'], rows: [[1, 2]] } } }, { ...c, reveal: undefined }, { ...c, reference: '' },
@@ -325,26 +326,26 @@ test('day selection: date to day number, day record by day (no wrap), archive da
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld, 0, 5)), 0);
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld + 2, 23, 55)), 2);
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld - 1, 12)), -1);
-  assert.equal(BACKLOG_DAYS, 6);
-  assert.equal(lastDayOf(pool), 30);
-  for (let n = -6; n <= 30; n++) assert.equal(puzzleFor(pool, n).day, n);
-  assert.equal(puzzleFor(pool, 31), null, 'no wrapped repeat after day 30');
-  assert.equal(puzzleFor(pool, -7), null);
+  assert.equal(BACKLOG_DAYS, 2);
+  assert.equal(lastDayOf(pool), 7);
+  for (let n = -2; n <= 7; n++) assert.equal(puzzleFor(pool, n).day, n);
+  assert.equal(puzzleFor(pool, 8), null, 'no wrapped repeat after day 7');
+  assert.equal(puzzleFor(pool, -3), null);
   assert.equal(puzzleFor([], 0), null);
-  assert.deepEqual(archiveDays(0, 30), [-6, -5, -4, -3, -2, -1, 0]);
-  assert.equal(archiveDays(2, 30).length, 9);
-  assert.equal(archiveDays(30, 30).length, 37);
-  assert.deepEqual(archiveDays(45, 30), archiveDays(30, 30), 'capped at the last published day');
-  assert.deepEqual(archiveDays(-3, 30), [-6, -5, -4, -3]);
-  assert.deepEqual(archiveDays(-7, 30), []);
+  assert.deepEqual(archiveDays(0, 7), [-2, -1, 0]);
+  assert.equal(archiveDays(2, 7).length, 5);
+  assert.equal(archiveDays(7, 7).length, 10);
+  assert.deepEqual(archiveDays(45, 7), archiveDays(7, 7), 'capped at the last published day');
+  assert.deepEqual(archiveDays(-1, 7), [-2, -1]);
+  assert.deepEqual(archiveDays(-3, 7), []);
 });
 
 test('streak calendar covers the backlog and labels unplayed backlog days as open, not missed', () => {
-  assert.deepEqual(calendarDays(0), [-6, -5, -4, -3, -2, -1, 0]);
-  assert.deepEqual(calendarDays(2), [-4, -3, -2, -1, 0, 1, 2]);
+  assert.deepEqual(calendarDays(0), [-2, -1, 0]);
+  assert.deepEqual(calendarDays(2), [-2, -1, 0, 1, 2]);
   assert.deepEqual(calendarDays(10), [4, 5, 6, 7, 8, 9, 10]);
-  assert.equal(calendarState(-3, 2, null), 'open');
-  assert.equal(calendarState(-3, 2, { arch: true }), 'played');
+  assert.equal(calendarState(-2, 2, null), 'open');
+  assert.equal(calendarState(-2, 2, { arch: true }), 'played');
   assert.equal(calendarState(1, 2, null), 'missed');
   assert.equal(calendarState(1, 2, { arch: false }), 'played');
   assert.equal(calendarState(2, 2, null), 'today');
@@ -415,13 +416,13 @@ test('store: storage that throws on access, read or write keeps the game working
   assert.equal(d.recordPlay(3, play({ score: 5 })), false, 'invalid entry refused');
 });
 
-test('puzzle number is offset: day -6 is #1, launch day 0 is #7, day 30 is #37, one number per day', () => {
-  assert.equal(puzzleNumber(-6), 1);
-  assert.equal(puzzleNumber(-1), 6);
-  assert.equal(puzzleNumber(0), 7);
-  assert.equal(puzzleNumber(2), 9);
-  assert.equal(puzzleNumber(30), 37);
-  assert.deepEqual(Array.from({ length: 37 }, (_, i) => puzzleNumber(i - 6)), Array.from({ length: 37 }, (_, i) => i + 1));
+test('puzzle number is offset: day -2 is #1, launch day 0 is #3, day 7 is #10, one number per day', () => {
+  assert.equal(puzzleNumber(-2), 1);
+  assert.equal(puzzleNumber(-1), 2);
+  assert.equal(puzzleNumber(0), 3);
+  assert.equal(puzzleNumber(2), 5);
+  assert.equal(puzzleNumber(7), 10);
+  assert.deepEqual(Array.from({ length: 10 }, (_, i) => puzzleNumber(i - 2)), Array.from({ length: 10 }, (_, i) => i + 1));
 });
 
 test('vercel.json: security headers (CSP self-only, HSTS with subdomains, nosniff, no framing)', () => {
@@ -438,7 +439,7 @@ test('brand-level copy is language-neutral: SQL appears only as a language label
   const html = read('index.html');
   const metas = [...html.matchAll(/<title>([^<]*)<|<meta [^>]*content="([^"]*)"/g)].map((m) => m[1] || m[2]).join(' | ');
   assert.ok(!/SQL/i.test(metas), 'title or meta names a language: ' + metas);
-  assert.ok(/Steal the right rows\. One case a day\./.test(metas), 'tagline');
+  assert.ok(/Steal the right rows\. Five cases a day\./.test(metas), 'tagline (S12, approved)');
   const homeSub = read('js/screens.js').match(/#homeSub'\)\.textContent = ([^\n]*)/)[1];
   assert.ok(!/SQL/i.test(homeSub), homeSub);
   assert.ok(!/SQL/i.test(read('privacy.html').split('<h2>')[0]), 'privacy intro names a language');
