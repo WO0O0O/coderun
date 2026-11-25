@@ -75,7 +75,7 @@ test('worker: writes that DO return columns are stopped by query_only (the layer
 
 test('worker: statements with no result columns name the zero-column layer', async () => {
   const w = await ready();
-  for (const sql of ['DROP TABLE books', "INSERT INTO books VALUES (9, 'x', 1, 1)", 'WITH t AS (SELECT 1) DELETE FROM books', 'PRAGMA writable_schema = 1', "ATTACH DATABASE ':memory:' AS x"]) {
+  for (const sql of ['DROP TABLE books', "INSERT INTO books VALUES (9, 'x', 1, 1)", 'WITH t AS (SELECT 1) DELETE FROM books']) { // PRAGMA, ATTACH and DETACH are refused earlier (see the PRAGMA test below)
     const r = await run(w, sql);
     assert.equal(r.ok, false, sql);
     assert.match(r.message, /only queries that return rows/i, sql + ' -> ' + r.message);

@@ -22,10 +22,22 @@ function statementColumns(db, sql) {
   return cols;
 }
 
+// First keyword of the player's text, after leading whitespace and comments. PRAGMA could LOWER the process-global heap limit (PRAGMA hard_heap_limit = 1
+// then wedges every later run in this worker); ATTACH and DETACH open other databases. Players never need them. Only the first keyword is checked, so a
+// SELECT that has the word in a string or as a column name still runs. An unterminated block comment is left to SQLite.
+const LEADING_NOISE = /^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)/;
+const BLOCKED_FIRST = /^(pragma|attach|detach)\b/i;
+function firstKeywordBlocked(sql) {
+  let rest = sql, m;
+  while ((m = LEADING_NOISE.exec(rest))) rest = rest.slice(m[0].length);
+  return BLOCKED_FIRST.test(rest);
+}
+
 function runOne(schema, sql) {
   if (typeof schema !== 'string' || schema.length > MAX_SCHEMA_CHARS) throw new UserError('Bad puzzle data.');
   if (typeof sql !== 'string' || !sql.trim()) throw new UserError('Write a query first.');
   if (sql.length > MAX_SQL_CHARS) throw new UserError('That query is too long (limit ' + MAX_SQL_CHARS + ' characters).');
+  if (firstKeywordBlocked(sql)) throw new UserError("PRAGMA, ATTACH and DETACH are not available here. Use a SELECT to look at the data.");
   let db = null;
   try {
     db = new SQL.Database();
