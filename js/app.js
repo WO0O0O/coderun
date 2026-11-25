@@ -111,7 +111,7 @@ function finishPlaceholder() {
 // The SQL client is created at once but starts no worker until the first run, so the engine is never requested by the shell.
 const sql = createSqlClient({ onStatus: (s) => { if (S.view && s === 'loading') setStatus('Loading the engine...'); } });
 function setStatus(text, bad) { const el = $('#pzStatus'); el.textContent = text; el.className = 'pz-status' + (bad ? ' bad' : ''); }
-function lockPlay() { ['#pzRun', '#pzHintBtn', '#pzEditor', '#pzAnswer'].forEach((q) => { $(q).disabled = true; }); $('#pzDoneRow').hidden = false; }
+function lockPlay() { ['#pzRun', '#pzHintBtn', '#pzEditor', '#pzAnswer'].forEach((q) => { $(q).disabled = true; }); $('#pzDoneRow').hidden = false; try { $('#pzDone').focus({ preventScroll: false }); } catch (e) { /* focus is a nicety */ } }
 function afterVerdict(play, text) {
   const v = S.view;
   v.play = play;
@@ -187,6 +187,7 @@ $('#pzEditor').addEventListener('keydown', (e) => {
   }
   escArmed = false;
 });
+$('#pzEditor').addEventListener('blur', () => { escArmed = false; });
 $('#pzAnswer').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runPuzzle(); } });
 
 function viewResult(n) {

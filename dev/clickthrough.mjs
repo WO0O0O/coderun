@@ -359,9 +359,11 @@ try {
     check('WRITE: a syntax error is shown as text and uses no attempt', (await txt('pzStatus')).includes('syntax error') && (await txt('pzStatus')).includes('does not use an attempt') && (await txt('pzAttempt')) === 'Attempt 2 of 5', await txt('pzStatus'));
     await ev("document.getElementById('pzEditor').focus()"); await ev("document.getElementById('pzEditor').value = 'a'; document.getElementById('pzEditor').setSelectionRange(1, 1)"); await mod('Tab', 0);
     check('WRITE: Tab indents (two spaces) and keeps focus in the box', (await val('pzEditor')) === 'a  ' && (await ev('document.activeElement.id')) === 'pzEditor', JSON.stringify(await val('pzEditor')));
+    await ev("document.getElementById('pzEditor').focus()"); await mod('Escape', 0); await mod('Tab', 0);
+    check('WRITE: Esc then Tab leaves the editor (the keyboard is never trapped)', (await ev('document.activeElement && document.activeElement.id')) !== 'pzEditor', await ev('document.activeElement && document.activeElement.id'));
     await typeInto('pzEditor', "SELECT plan, COUNT(*) AS n\n  FROM subscriptions WHERE status = 'active' GROUP BY plan;");
     await click('#pzRun'); await ev('new Promise((r) => { const t0 = Date.now(); const i = setInterval(() => { if (!document.getElementById("pzDoneRow").hidden || Date.now() - t0 > 8000) { clearInterval(i); r(); } }, 50); })');
-    check('WRITE: a correct query (with a trailing semicolon) finishes the case', await ev("!document.getElementById('pzDoneRow').hidden"), await txt('pzStatus'));
+    check('WRITE: a correct query (with a trailing semicolon) finishes the case and focus moves to the result button', await ev("!document.getElementById('pzDoneRow').hidden && document.activeElement.id === 'pzDone'"), await txt('pzStatus') + ' / ' + await ev('document.activeElement.id'));
     await state('puzzle-write-solved');
     n = await tlen(); await click('#pzDone'); await waitTl(n); await sleep(500); await state('reveal-write');
     check('WRITE result: attempt 2 scores 80 and the model answer is shown', (await txt('scoreNum')) === '80' && (await txt('revRef')).includes('GROUP BY plan'), await txt('scoreNum'));
