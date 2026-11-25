@@ -38,6 +38,30 @@ const replies = T('replies', [['id', 'INTEGER'], ['ticket_id', 'INTEGER'], ['aut
 const events = T('events', [['id', 'INTEGER'], ['user_id', 'INTEGER'], ['step', 'TEXT'], ['minute', 'INTEGER']], [
   [1, 1, 'view', 10], [2, 1, 'buy', 15], [3, 2, 'buy', 5], [4, 2, 'view', 20], [5, 3, 'view', 3], [6, 3, 'view', 9], [7, 3, 'buy', 12], [8, 4, 'view', 7], [9, 5, 'buy', 8], [10, 6, 'view', 30], [11, 6, 'buy', 30]]);
 
+// ---- batch B2 tables (pool days 4 and 5) ----
+const logins = T('logins', [['id', 'INTEGER'], ['user_name', 'TEXT'], ['country', 'TEXT']], [
+  [1, 'ada', 'DE'], [2, 'ben', 'US'], [3, 'cy', 'DE'], [4, 'dee', 'FR'], [5, 'eli', 'US'], [6, 'fay', 'DE'], [7, 'gus', 'NL']]);
+const jobs = T('jobs', [['id', 'INTEGER'], ['name', 'TEXT'], ['state', 'TEXT']], [
+  [1, 'backup', 'done'], [2, 'export', 'failed'], [3, 'import', null], [4, 'report', 'done'], [5, 'sync', 'running'], [6, 'purge', null], [7, 'index', 'failed'], [8, 'mail', 'done']]);
+const hauls = T('hauls', [['id', 'INTEGER'], ['crew', 'TEXT'], ['amount', 'INTEGER']], [
+  [1, 'red', 40], [2, 'red', 60], [3, 'blue', 30], [4, 'blue', 20], [5, 'blue', 25], [6, 'blue', 45], [7, 'green', 90], [8, 'gold', 70], [9, 'gold', 80]]);
+const prices = T('prices', [['id', 'INTEGER'], ['plan', 'TEXT'], ['price', 'INTEGER'], ['valid_from', 'TEXT'], ['valid_to', 'TEXT']], [
+  [1, 'pro', 40, '2026-01-01', '2026-03-31'], [2, 'pro', 45, '2026-03-31', '2026-06-30'], [3, 'pro', 50, '2026-06-30', '2026-12-31']]);
+const sales = T('sales', [['id', 'INTEGER'], ['plan', 'TEXT'], ['sold_on', 'TEXT']], [
+  [1, 'pro', '2026-02-10'], [2, 'pro', '2026-03-31'], [3, 'pro', '2026-05-01'], [4, 'pro', '2026-06-30'], [5, 'pro', '2026-08-15']]);
+const deals = T('deals', [['id', 'INTEGER'], ['region', 'TEXT'], ['rep', 'TEXT'], ['amount', 'INTEGER']], [
+  [1, 'north', 'ann', 500], [2, 'north', 'bob', 300], [3, 'north', 'cat', 700], [4, 'north', 'dan', 200], [5, 'south', 'eve', 400], [6, 'south', 'fay', 600], [7, 'south', 'gus', 100],
+  [8, 'east', 'hal', 250], [9, 'east', 'ivy', 900], [10, 'east', 'jo', 350], [11, 'east', 'kim', 150], [12, 'east', 'lee', 800], [13, 'west', 'max', 450]]);
+const files = T('files', [['id', 'INTEGER'], ['name', 'TEXT']], [
+  [1, 'sales_2026.csv'], [2, 'sales-2026.csv'], [3, 'salesQ2026.csv'], [4, 'sales2026.csv'], [5, 'sales_2025.csv'], [6, 'notes_2026.txt']]);
+const sessions = T('sessions', [['id', 'INTEGER'], ['channel', 'TEXT'], ['bought', 'INTEGER']], [
+  [1, 'search', 1], [2, 'search', 1], [3, 'email', 1], [4, 'email', 0], [5, 'social', 1], [6, 'social', 1], [7, 'search', 0], [8, 'email', 1]]);
+const pings = T('pings', [['id', 'INTEGER'], ['host', 'TEXT'], ['ms', 'INTEGER']], [[1, 'web', 22], [2, 'db', 95], [3, 'web', 12], [4, 'api', 30], [5, 'db', 15], [6, 'api', 18]]);
+const payments = T('payments', [['id', 'INTEGER'], ['paid_at', 'TEXT'], ['amount', 'INTEGER']], [
+  [1, '2025-12-31 23:59:59', 10], [2, '2026-01-01 00:00:00', 20], [3, '2026-01-15 12:30:00', 30], [4, '2026-01-31 23:59:59', 5], [5, '2026-02-01 00:00:00', 40], [6, '2026-02-14 09:00:00', 15],
+  [7, '2026-02-28 18:45:00', 25], [8, '2025-02-10 08:00:00', 50], [9, '2025-12-05 10:00:00', 60], [10, '2026-03-01 00:00:00', 35]]);
+const traffic = T('traffic', [['id', 'INTEGER'], ['day', 'TEXT'], ['visits', 'INTEGER']], [[1, '2026-03-03', 130], [2, '2026-03-01', 100], [3, '2026-03-04', 120], [4, '2026-03-02', 110], [5, '2026-03-05', 150]]);
+
 // READ answer rules: 'rowcount', 'cell:r:c', 'find:<first column value>:<column index>', 'max:<column index>'.
 export function readAnswer(c, res) {
   const [k, a, b] = c.rule.split(':');
@@ -188,5 +212,78 @@ export const DAYS = [
       query: "SELECT COUNT(DISTINCT v.user_id) AS n\nFROM events v\nJOIN events b\n  ON b.user_id = v.user_id\n AND b.step = 'buy'\n AND b.minute > v.minute\nWHERE v.step = 'view'", tables: [events],
       result: { columns: ['n'], rows: [[2]] }, rule: 'cell:0:0', answer: 2, trap: 4,
       idea: 'A funnel needs the steps in order: the buy must come strictly after a view. Four users did both, but one bought before viewing and one did both in the same minute, so only two count. DISTINCT stops a user with two views counting twice.' },
+  ] },
+  // ---- batch B2: authoring day A4 = pool day 4 (ramp 1-5, WRITE READ WRITE READ WRITE) ----
+  { day: 4, flavour: 'Every row has a twin. Find the real one.', cases: [
+    { id: 'sql-0011-1', kind: 'write', level: 1, concepts: ['distinct', 'select'], title: 'One of each',
+      question: 'Which countries have at least one login? List each country once. Show the country only.',
+      tables: [logins],
+      reference: 'SELECT DISTINCT country FROM logins', alternatives: ['SELECT country FROM logins GROUP BY country'],
+      mutants: ['SELECT country FROM logins', 'SELECT DISTINCT user_name FROM logins', "SELECT DISTINCT country FROM logins WHERE country <> 'DE'"],
+      expected: { columns: ['country'], rows: [['DE'], ['US'], ['FR'], ['NL']] },
+      idea: 'Plain SELECT returns one row per login, so a country repeats once for every login from it. DISTINCT collapses identical result rows into one.' },
+    { id: 'sql-0011-2', kind: 'read', level: 2, concepts: ['null', 'comparison', 'count'], title: 'The unfinished jobs',
+      question: 'What number does this query return in column n?',
+      query: "SELECT COUNT(*) AS n\nFROM jobs\nWHERE state <> 'done'", tables: [jobs],
+      result: { columns: ['n'], rows: [[3]] }, rule: 'cell:0:0', answer: 3, trap: 5,
+      idea: 'A comparison with NULL is never true, so a job with no state is not "<> done" either and the row is dropped. Five jobs are not done, but two of them have a NULL state, so only three pass. Test NULL on its own: state IS NULL OR state <> \'done\'.' },
+    { id: 'sql-0011-3', kind: 'write', level: 3, concepts: ['cte', 'group-by', 'avg', 'sum'], title: 'Above the average crew',
+      question: 'Which crews have a total take above the average of the crew totals? Show the crew and its total, with the total named total.',
+      tables: [hauls], needAlias: ['total'],
+      reference: 'WITH t AS (SELECT crew, SUM(amount) AS total FROM hauls GROUP BY crew) SELECT crew, total FROM t WHERE total > (SELECT AVG(total) FROM t)',
+      alternatives: ['SELECT crew, SUM(amount) AS total FROM hauls GROUP BY crew HAVING SUM(amount) > (SELECT AVG(s) FROM (SELECT SUM(amount) AS s FROM hauls GROUP BY crew))'],
+      mutants: ['SELECT crew, SUM(amount) AS total FROM hauls GROUP BY crew HAVING SUM(amount) > (SELECT AVG(amount) FROM hauls)', 'SELECT crew, amount AS total FROM hauls WHERE amount > (SELECT AVG(amount) FROM hauls)',
+        'SELECT crew, SUM(amount) AS total FROM hauls GROUP BY crew', 'WITH t AS (SELECT crew, SUM(amount) AS total FROM hauls GROUP BY crew) SELECT crew, total FROM t WHERE total < (SELECT AVG(total) FROM t)'],
+      expected: { columns: ['crew', 'total'], rows: [['blue', 120], ['gold', 150]] },
+      idea: 'Two steps: total each crew first, then compare those totals with their own average. A CTE names the first step so both parts can use it. Averaging the raw rows instead gives a much smaller number and lets every crew through.' },
+    { id: 'sql-0011-4', kind: 'read', level: 4, concepts: ['join', 'between', 'scd', 'row-duplication'], title: 'The price change day',
+      question: 'How many rows does this query return?',
+      query: 'SELECT s.id, p.price\nFROM sales s\nJOIN prices p\n  ON p.plan = s.plan\n AND s.sold_on BETWEEN p.valid_from AND p.valid_to\nORDER BY s.id, p.valid_from', tables: [sales, prices],
+      result: { columns: ['id', 'price'], rows: [[1, 40], [2, 40], [2, 45], [3, 45], [4, 45], [4, 50], [5, 50]] }, rule: 'rowcount', answer: 7, trap: 5,
+      idea: 'BETWEEN includes both ends, and each price row ends on the day the next one starts. A sale on 2026-03-31 or 2026-06-30 matches two price rows, so five sales return seven rows. Make the end exclusive: sold_on >= valid_from AND sold_on < valid_to.' },
+    { id: 'sql-0011-5', kind: 'write', level: 5, concepts: ['window', 'row-number', 'top-n', 'partition'], title: 'The top two per region',
+      question: 'For each region, show its two biggest deals: region, rep and amount. No two deals in a region have the same amount. A region with only one deal shows just that deal.',
+      tables: [deals],
+      reference: 'SELECT region, rep, amount FROM (SELECT region, rep, amount, ROW_NUMBER() OVER (PARTITION BY region ORDER BY amount DESC) AS rn FROM deals) AS r WHERE rn <= 2',
+      alternatives: ['SELECT d.region, d.rep, d.amount FROM deals d WHERE (SELECT COUNT(*) FROM deals x WHERE x.region = d.region AND x.amount > d.amount) < 2'],
+      mutants: ['SELECT region, rep, amount FROM deals ORDER BY amount DESC LIMIT 2', 'SELECT region, rep, amount FROM (SELECT region, rep, amount, ROW_NUMBER() OVER (ORDER BY amount DESC) AS rn FROM deals) AS r WHERE rn <= 2',
+        'SELECT region, rep, amount FROM (SELECT region, rep, amount, ROW_NUMBER() OVER (PARTITION BY region ORDER BY amount DESC) AS rn FROM deals) AS r WHERE rn = 1',
+        'SELECT region, rep, amount FROM (SELECT region, rep, amount, ROW_NUMBER() OVER (PARTITION BY region ORDER BY amount) AS rn FROM deals) AS r WHERE rn <= 2'],
+      expected: { columns: ['region', 'rep', 'amount'], rows: [['east', 'ivy', 900], ['east', 'lee', 800], ['north', 'cat', 700], ['north', 'ann', 500], ['south', 'fay', 600], ['south', 'eve', 400], ['west', 'max', 450]] },
+      idea: 'Top-N per group is a numbering job: ROW_NUMBER() OVER (PARTITION BY region ORDER BY amount DESC) restarts at 1 in every region, and a filter on that number keeps the first two. A global ORDER BY ... LIMIT 2 would give the two biggest deals overall.' },
+  ] },
+  // ---- batch B2: authoring day A5 = pool day 5 (plateau 1-2-3-3-4, READ WRITE READ WRITE READ) ----
+  { day: 5, flavour: 'Clocks drift. Midnight is a matter of opinion.', cases: [
+    { id: 'sql-0012-1', kind: 'read', level: 1, concepts: ['like', 'wildcard', 'count'], title: 'The file hunt',
+      question: 'What number does this query return in column n?',
+      query: "SELECT COUNT(*) AS n\nFROM files\nWHERE name LIKE 'sales_2026%'", tables: [files],
+      result: { columns: ['n'], rows: [[3]] }, rule: 'cell:0:0', answer: 3, trap: 1,
+      idea: 'In LIKE, _ matches any single character and % matches any run of characters. So sales_2026 also matches sales-2026 and salesQ2026. To match a literal underscore, escape it.' },
+    { id: 'sql-0012-2', kind: 'write', level: 2, concepts: ['avg', 'integer-division', 'rate'], title: 'The buy rate',
+      question: 'What share of the sessions ended in a purchase (bought = 1)? Show one number between 0 and 1, named rate.',
+      tables: [sessions], needAlias: ['rate'],
+      reference: 'SELECT AVG(bought) AS rate FROM sessions', alternatives: ['SELECT 1.0 * SUM(bought) / COUNT(*) AS rate FROM sessions', 'SELECT CAST(SUM(bought) AS REAL) / COUNT(*) AS rate FROM sessions'],
+      mutants: ['SELECT SUM(bought) / COUNT(*) AS rate FROM sessions', 'SELECT SUM(bought) AS rate FROM sessions', 'SELECT COUNT(bought) * 1.0 / COUNT(*) AS rate FROM sessions', 'SELECT 1.0 * SUM(bought) / COUNT(DISTINCT channel) AS rate FROM sessions'],
+      expected: { columns: ['rate'], rows: [[0.75]] },
+      idea: 'Dividing one integer by another gives an integer in many engines, so 6 / 8 becomes 0. Make one side a decimal (1.0 * x, CAST ... AS REAL) or use AVG over a 0/1 column, which is the share of ones.' },
+    { id: 'sql-0012-3', kind: 'read', level: 3, concepts: ['median', 'limit-offset', 'subquery'], title: 'The middle ping',
+      question: 'What number does this query return in column median?',
+      query: 'SELECT ms AS median\nFROM pings\nORDER BY ms\nLIMIT 1\nOFFSET (SELECT COUNT(*) / 2 FROM pings)', tables: [pings],
+      result: { columns: ['median'], rows: [[22]] }, rule: 'cell:0:0', answer: 22, trap: 20,
+      idea: 'With six values there is no single middle row. OFFSET 3 skips three rows and returns the fourth (22), the upper middle one. The median of an even count is the average of the two middle values, here (18 + 22) / 2 = 20.' },
+    { id: 'sql-0012-4', kind: 'write', level: 3, concepts: ['dates', 'timestamps', 'group-by', 'strftime'], title: 'The monthly take',
+      question: 'What is the total paid in each calendar month? Show the month as year and month, for example 2026-01, named month, and the total named total.',
+      tables: [payments], needAlias: ['month', 'total'],
+      reference: "SELECT strftime('%Y-%m', paid_at) AS month, SUM(amount) AS total FROM payments GROUP BY strftime('%Y-%m', paid_at)",
+      alternatives: ['SELECT substr(paid_at, 1, 7) AS month, SUM(amount) AS total FROM payments GROUP BY substr(paid_at, 1, 7)'],
+      mutants: ["SELECT strftime('%m', paid_at) AS month, SUM(amount) AS total FROM payments GROUP BY strftime('%m', paid_at)", "SELECT strftime('%Y', paid_at) AS month, SUM(amount) AS total FROM payments GROUP BY strftime('%Y', paid_at)",
+        'SELECT substr(paid_at, 1, 10) AS month, SUM(amount) AS total FROM payments GROUP BY substr(paid_at, 1, 10)', "SELECT strftime('%Y-%m', paid_at) AS month, COUNT(*) AS total FROM payments GROUP BY strftime('%Y-%m', paid_at)"],
+      expected: { columns: ['month', 'total'], rows: [['2025-02', 50], ['2025-12', 70], ['2026-01', 55], ['2026-02', 80], ['2026-03', 35]] },
+      idea: 'Bucket by year and month together: grouping on the month number alone would merge February 2025 into February 2026. Truncate the timestamp (strftime or the first seven characters) and group by that. A payment at 23:59:59 belongs to its own month, and midnight starts the next.' },
+    { id: 'sql-0012-5', kind: 'read', level: 4, concepts: ['window', 'lag', 'order-by'], title: 'The day-over-day dip',
+      question: 'What is the change value on the row for 2026-03-04?',
+      query: 'SELECT day, visits,\n       visits - LAG(visits) OVER (ORDER BY day) AS change\nFROM traffic\nORDER BY day', tables: [traffic],
+      result: { columns: ['day', 'visits', 'change'], rows: [['2026-03-01', 100, null], ['2026-03-02', 110, 10], ['2026-03-03', 130, 20], ['2026-03-04', 120, -10], ['2026-03-05', 150, 30]] }, rule: 'find:2026-03-04:2', answer: -10, trap: 20,
+      idea: 'LAG looks at the previous row in the window ORDER BY, here the previous day, not the previous id. The rows were stored out of date order, so 2026-03-04 is compared with 130 from 2026-03-03, giving -10. The first day has no previous row, so its change is NULL.' },
   ] },
 ];
