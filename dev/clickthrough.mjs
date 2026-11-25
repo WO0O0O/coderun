@@ -16,7 +16,7 @@ const arg = (k, d) => { const a = process.argv.find((x) => x === '--' + k || x.s
 const W = Number(arg('w', 1470)), H = Number(arg('h', 956));
 const MODE = arg('mode', 'full'), PRM = !!arg('prm', false), BLOCK_MOTION = !!arg('block-motion', false), STUB = arg('stub-animate', ''), BLOCK_FONTS = !!arg('block-fonts', false);
 const HANG_MOTION = !!arg('hang-motion', false), BREAK_BOOT = !!arg('break-boot', false);
-const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (2 backlog days, -2 and -1, played from the archive, days 0 and 1 played on their own day)
+const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (backlog day -2 played from the archive, -1 left open, days 0 and 1 played on their own day)
 const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), CASES = !!arg('cases', false), DATE = arg('date', dayIso(arg('cases', false) ? 1 : 2)), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
 const TAG = arg('tag', `${W}x${H}-${MODE}${DATE !== dayIso(2) ? '-' + DATE : ''}${HISTORY ? '-hist' : ''}${BLOCK_MOTION ? '-nomotion' : ''}${STUB ? '-stub' + STUB : ''}${BLOCK_FONTS ? '-nofonts' : ''}${BLOCK_STORAGE ? '-nostorage' : ''}${HANG_MOTION ? '-hangmotion' : ''}${BREAK_BOOT ? '-breakboot' : ''}`);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -91,7 +91,7 @@ const probe = `
   ${BREAK_BOOT ? "const sa = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (this.id === 'motionBtn' && k === 'aria-pressed') throw new Error('injected boot failure'); return sa.call(this, k, v); };" : ''}
   ${BLOCK_STORAGE ? "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });" : ''}
   ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('rowheist.v1')) { const e = (puzzle, arch) => ({ results: ['hit', 'hit', 'hit', 'miss', 'miss'], score: 3, runs: 0, puzzle, arch, ts: 1 });
-    localStorage.setItem('rowheist.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-2': e(1, true), '-1': e(2, true), '0': e(3, false), '1': e(4, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
+    localStorage.setItem('rowheist.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-2': e(1, true), '0': e(3, false), '1': e(4, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
   window.__tl = []; window.__frames = []; window.__csp = []; window.__flashes = 0; window.__lastInput = 0; window.__inputs = [];
   document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);
   ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { window.__lastInput = performance.now(); window.__inputs.push(window.__lastInput); }, true));
@@ -418,7 +418,7 @@ try {
     await key('ArrowUp'); await sleep(120);
     let n = await tlen(); await key('Enter'); await waitTl(n); await state('dash-day1'); await pace('briefing');
     check('dash lists the five cases as case-file cards, easy to hard, and says nothing about the answers', await ev("document.querySelectorAll('#ctxDl .card').length === 5 && /Case 1/.test(document.getElementById('ctxDl').textContent) && /Level 5/.test(document.getElementById('ctxDl').textContent) && document.querySelectorAll('#ctxDl .card .stamp').length === 5"), await txt('ctxDl'));
-    check('dash targets panel shows language, tables, run, date and streak, and a flavour line', await ev("document.getElementById('tgtLang').textContent === 'SQL' && Number(document.getElementById('tgtTables').textContent) >= 1 && /#8/.test(document.getElementById('dashNo').textContent) && document.getElementById('dashStreak').textContent.length > 0 && document.getElementById('tgtFlavour').textContent.length > 20"), '');
+    check('dash targets panel shows language, tables, run, date and streak, and a flavour line', await ev("document.getElementById('tgtLang').textContent === 'SQL' && Number(document.getElementById('tgtTables').textContent) >= 1 && /#4/.test(document.getElementById('dashNo').textContent) && document.getElementById('dashStreak').textContent.length > 0 && document.getElementById('tgtFlavour').textContent.length > 20"), '');
     n = await tlen(); await click('[data-go="call"]'); await waitTl(n);
     check('case 1 (READ): the query and the tables are shown, the answer box has focus, there is no Run button', await ev("!document.getElementById('pzQueryBox').hidden && document.querySelectorAll('#pzTables table').length === 1 && document.activeElement.id === 'pzAnswer' && document.getElementById('pzRun').hidden"), '');
     check('engine still not requested for a READ case', (await engineReqs()) === 0, String(await engineReqs()));
@@ -480,7 +480,7 @@ try {
     check('the calling card shows 4 of 5 and one row per case with right or wrong', (await txt('scoreNum')) === '4' && (await ev("[...document.querySelectorAll('#revList .rv-st')].map((e) => e.textContent).join()")) === 'Cracked,Cracked,Busted,Cracked,Cracked', await ev("[...document.querySelectorAll('#revList .rv-st')].map((e) => e.textContent).join()"));
     await state('reveal-day1');
     n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-day1');
-    check('share line is spoiler-free: ROW HEIST SQL, 4/5 and five tiles', await ev("/^ROW HEIST SQL #8  4\\/5\\n■■□■■\\n/.test(document.getElementById('shareTxt').textContent)"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    check('share line is spoiler-free: ROW HEIST SQL, 4/5 and five tiles', await ev("/^ROW HEIST SQL #4  4\\/5\\n■■□■■\\n/.test(document.getElementById('shareTxt').textContent)"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
     // day 0 from the archive
     n = await tlen(); await click('[data-go="arch"]'); await waitTl(n); await state('archive-cases');
     await click('[data-day="0"]'); await sleep(200);
@@ -530,7 +530,7 @@ try {
     const tiles = await ev("[...document.querySelectorAll('[data-day]')].map((b) => b.dataset.day + ':' + b.className.includes('un')).join()");
     const dayNow = Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(LY, LM - 1, LD)) / 86400000);
     check('archive offers every published day from -2 to today (backlog included)', tiles.split(',').length === Math.min(dayNow, 7) + 3 && tiles.startsWith('-2:'), tiles);
-    check('archive shows the played days with a score and the others as open', HISTORY ? (await ev("[...document.querySelectorAll('[data-day]')].filter((b) => !b.className.includes('un')).length")) >= 4 : true, '');
+    check('archive shows the played days with a score and the others as open', HISTORY ? (await ev("[...document.querySelectorAll('[data-day]')].filter((b) => !b.className.includes('un')).length")) >= 3 : true, '');
     await click('.day.un'); await sleep(200); await state('archive-detail');
     n = await tlen(); await click('[data-play]'); r = await waitTl(n); await state('archive-dash');
     check('archive play shows the streak banner', await ev("[...document.querySelectorAll('[data-banner]')].some((b) => !b.hidden && b.offsetParent !== null)"), '');
