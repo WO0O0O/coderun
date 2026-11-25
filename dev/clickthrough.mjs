@@ -435,6 +435,18 @@ try {
     n = await tlen(); await click('[data-go="call"]'); await waitTl(n);
     check('the run resumes at case 3', await waitCase(2), await txt('recap'));
     check('progress pips show two cracked cases', await ev("[...document.querySelectorAll('#pips li')].map((l) => l.className).join() === 'hit,hit,cur,,'"), await ev("[...document.querySelectorAll('#pips li')].map((l) => l.className).join()"));
+    // switching days must not reset the run: open archive day 0, come back, today still has its two answered cases
+    n = await tlen(); await click('[data-go="home"]'); await waitTl(n);
+    n = await tlen(); await click('[data-go="arch"]'); await waitTl(n);
+    await click('[data-day="0"]'); await sleep(200);
+    n = await tlen(); await click('[data-play]'); await waitTl(n);
+    check('archive day 0 starts clean (0 of 5 done)', !(await txt('dashActions')).includes('of 5 done') || (await txt('dashActions')).includes('0 of 5'), await txt('dashActions'));
+    n = await tlen(); await click('[data-go="home"]'); await waitTl(n);
+    check('home still offers to continue today after a visit to another day', (await txt('playNo')) === 'continue', await txt('playNo'));
+    n = await tlen(); await key('Enter'); await waitTl(n);
+    check('today resumed after the archive visit: still 2 of 5 done', (await txt('dashActions')).includes('2 of 5 done'), await txt('dashActions'));
+    n = await tlen(); await click('[data-go="call"]'); await waitTl(n);
+    check('today resumes at case 3 after the archive visit, answered cases stay locked', await waitCase(2), await txt('recap'));
     // case 3 wrong (the tempting answer), 4 right, 5 right
     sp = await answerCase(DAY1, 2, false);
     check('case 3 answered with the tempting wrong number: BUSTED', sp && sp.word === 'BUSTED' && sp.tone === 'miss', JSON.stringify(sp));
