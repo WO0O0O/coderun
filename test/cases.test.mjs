@@ -41,8 +41,8 @@ function engine2(tables, sql) {
   return { columns: cols, rows };
 }
 
-test('the source holds days 0 to 3, five cases each, levels rising, a mix of READ and WRITE', () => {
-  assert.deepEqual(DAYS.map((d) => d.day), [0, 1, 2, 3]);
+test('the source holds days 0 to 5, five cases each, levels rising, a mix of READ and WRITE', () => {
+  assert.deepEqual(DAYS.map((d) => d.day), [0, 1, 2, 3, 4, 5]);
   for (const d of DAYS) {
     assert.equal(d.cases.length, RUN_SIZE);
     const levels = d.cases.map((c) => c.level);
@@ -65,7 +65,7 @@ test('every WRITE case: reference and alternatives give the stored expected resu
     assert.notEqual(compareResults(c.expected, engine1(c.tables, 'SELECT * FROM ' + c.tables[0].name), opts).verdict, 'hit', c.id + ' SELECT *');
     n++;
   }
-  assert.equal(n, 10, 'ten WRITE cases in all');
+  assert.equal(n, 15, 'fifteen WRITE cases in all');
 });
 
 test('every READ case: the shown query gives the stored result on both engines, the answer follows the stated rule, and the trap answer differs', () => {
@@ -78,7 +78,7 @@ test('every READ case: the shown query gives the stored result on both engines, 
     assert.notEqual(c.trap, c.answer, c.id + ' the tempting wrong answer is not the answer');
     n++;
   }
-  assert.equal(n, 10, 'ten READ cases in all');
+  assert.equal(n, 15, 'fifteen READ cases in all');
 });
 
 test('the shipped file equals the source: ids, questions, tables, expected results and answers', () => {
@@ -99,8 +99,9 @@ test('the shipped file equals the source: ids, questions, tables, expected resul
 });
 
 // Authoring plan (spec/authoring-plan.md) rules for batch B1 (authoring days A2 and A3 = pool days 2 and 3).
-const PLAN = { 2: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 3: { levels: [1, 2, 3, 3, 4], kinds: 'rwrwr' } };
-test('batch B1: pool days 2 and 3 follow the plan curve and the READ/WRITE mix, carry their flavour line, and are language-neutral', () => {
+const PLAN = { 2: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 3: { levels: [1, 2, 3, 3, 4], kinds: 'rwrwr' },
+  4: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 5: { levels: [1, 2, 3, 3, 4], kinds: 'rwrwr' } }; // days 4 and 5 = batch B2
+test('batches B1 and B2: pool days 2 to 5 follow the plan curve and the READ/WRITE mix, carry their flavour line, and are language-neutral', () => {
   for (const [dn, p] of Object.entries(PLAN)) {
     const d = DAYS.find((x) => x.day === Number(dn));
     assert.ok(d, 'day ' + dn + ' is authored');
@@ -116,10 +117,10 @@ test('batch B1: pool days 2 and 3 follow the plan curve and the READ/WRITE mix, 
       assert.ok(c.mutants === undefined || c.mutants.length >= 2);
     }
   }
-  assert.equal(new Set(DAYS.flatMap((d) => d.cases.map((c) => c.id))).size, 4 * RUN_SIZE, 'unique case ids');
+  assert.equal(new Set(DAYS.flatMap((d) => d.cases.map((c) => c.id))).size, 6 * RUN_SIZE, 'unique case ids');
 });
 
-test('make-dist still refuses while placeholders remain, and names exactly 6 puzzle placeholders', async () => {
+test('make-dist still refuses while placeholders remain, and names exactly 4 puzzle placeholders', async () => {
   const { placeholderProblems } = await import('../tools/make-dist.mjs');
-  assert.ok(placeholderProblems(root).some((p) => /^6 puzzle record\(s\) are placeholders/.test(p)), placeholderProblems(root).join('; '));
+  assert.ok(placeholderProblems(root).some((p) => /^4 puzzle record\(s\) are placeholders/.test(p)), placeholderProblems(root).join('; '));
 });
