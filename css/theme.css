@@ -21,7 +21,7 @@ html,body{margin:0;background:var(--black);color:var(--white)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 .app{background:var(--black);color:var(--white);font-family:var(--f-body);font-size:18px;line-height:1.4;min-height:100vh;min-height:100dvh;font-variant-numeric:tabular-nums;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:clip}
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden;overflow-x:clip}
 .wrap{max-width:1360px;margin:0 auto}
 .sprite{position:absolute;width:0;height:0;overflow:hidden}
 h1,h2,h3,p,dl,dd,pre,figure{margin:0}

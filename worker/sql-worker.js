@@ -7,6 +7,7 @@
 const ROW_CAP = 500;
 const MAX_SQL_CHARS = 2000;
 const MAX_SCHEMA_CHARS = 200000;
+const HEAP_LIMIT_BYTES = 64 * 1024 * 1024;
 let SQL = null;
 
 class UserError extends Error {}
@@ -28,6 +29,9 @@ function runOne(schema, sql) {
   let db = null;
   try {
     db = new SQL.Database();
+    // Hard heap limit for the whole wasm allocator (sql.js exposes no sqlite3_limit). SQLite can lower it but never raise it, so a player's PRAGMA cannot lift it.
+    // Without it SELECT zeroblob(1000000000) grew the heap to 1.0 GB (it never shrinks). Over the limit SQLite says "out of memory", which the page treats as fatal.
+    db.run('PRAGMA hard_heap_limit = ' + HEAP_LIMIT_BYTES);
     db.run(schema);
     db.run('PRAGMA query_only = 1');
     const cols = statementColumns(db, sql);
