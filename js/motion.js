@@ -271,14 +271,14 @@ export function createMotion(doc = document) {
     enabled: hasAnimate,
     keyFor(kind) { return mode === 'calm' ? 'fade' : phone() && kind === 'zoom' ? 'wipe' : kind; },
     async run(kind, sf, st, ctx) {
-      stopAmbient(); item = []; resetLayers(); skipped = false; stats.n = 0;
+      stopAmbient(); item = []; ambScreen = null; resetLayers(); skipped = false; stats.n = 0; // ambScreen null: a hover while leaving home starts nothing
       const key = this.keyFor(kind);
       await T[key](sf, st, ctx);
     },
     skip,
     cleanup: resetLayers,
     pop, slideIn, splash,
-    ambient, stopAmbient: () => { stopAmbient(); item = []; }, shake,
+    ambient, stopAmbient: () => { stopAmbient(); item = []; ambScreen = null; }, shake,
     // the selected menu item changed (hover or focus): move its glint and jitter
     focusItem(el) { if (ambScreen === 'home') itemLoop(el); },
     // the tab is hidden or shown again: pause or resume the loops
