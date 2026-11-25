@@ -1,5 +1,5 @@
 // Guest progress in localStorage: key rowheist.v1, validated field by field on load, a bad record is dropped, never repaired.
-// Shape: { v: 1, langs: { sql: { days: { [dayNumber]: day entry }, open?: { day, results } } }, seenStrip, prefs }. A second language gets its own entry under langs.
+// Shape: { v: 1, langs: { sql: { days: { [dayNumber]: day entry }, open?: { [dayNumber]: results so far } } }, seenStrip, prefs }. A second language gets its own entry under langs.
 // Every storage call is in try/catch. If storage is blocked or full the game keeps working from memory and says so.
 import { RUN_SIZE, RESULTS, dayScore } from '../engine/score.mjs';
 
@@ -20,11 +20,28 @@ function validEntry(e) {
 // The format before the 5-case run (attempts, tries, solved, hint; no results list). Only pre-launch dev browsers hold it, so such a day is
 // dropped without a notice. Narrow on purpose: any other bad record is still reported as corrupt.
 const isLegacyDay = (e) => okObj(e) && !('results' in e) && isInt(e.attempts) && Array.isArray(e.tries);
-// A run in progress: the day and the results so far (fewer than RUN_SIZE).
-function validOpen(o) {
-  if (!o || typeof o !== 'object' || !isInt(o.day) || o.day < -1000 || o.day > 1000) return null;
-  if (!Array.isArray(o.results) || o.results.length >= RUN_SIZE || !o.results.every((r) => RESULTS.includes(r))) return null;
-  return { day: o.day, results: o.results.slice() };
+// A run in progress: the results so far (fewer than RUN_SIZE), kept per day so switching days never resets one.
+const validDayN = (n) => isInt(n) && n >= -1000 && n <= 1000;
+const validProgress = (r) => Array.isArray(r) && r.length < RUN_SIZE && r.every((x) => RESULTS.includes(x));
+// The saved open map. A bad run is dropped (dropped = true), the good ones beside it are kept. The earlier single-slot shape
+// { day, results } is read into the map without a notice. A run for a day already played is dropped (the played day wins).
+function readOpen(o, played) {
+  const out = {};
+  if (!okObj(o)) return { out, dropped: true };
+  if ('day' in o && 'results' in o) { // earlier shape
+    const ok = validDayN(o.day) && validProgress(o.results);
+    if (ok && !played[o.day]) out[o.day] = o.results.slice();
+    return { out, dropped: !ok };
+  }
+  let dropped = false;
+  const keys = Object.keys(o);
+  if (keys.length > MAX_DAYS) dropped = true;
+  for (const k of keys.slice(0, MAX_DAYS)) {
+    const n = Number(k);
+    if (!(isInt(n) && String(n) === k && validDayN(n) && validProgress(o[k]))) { dropped = true; continue; }
+    if (!played[n]) out[n] = o[k].slice();
+  }
+  return { out, dropped };
 }
 
 const LANG_KEY = /^[a-z]{2,8}$/;
@@ -53,7 +70,7 @@ export function parseState(raw, lang = LANG) {
       if (e) days[n] = e; else if (!isLegacyDay(lv.days[k])) dropped = true;
     }
     s.langs[lang] = { days };
-    if (lv.open !== undefined) { const op = validOpen(lv.open); if (op) s.langs[lang].open = op; else dropped = true; }
+    if (lv.open !== undefined) { const r = readOpen(lv.open, days); if (Object.keys(r.out).length) s.langs[lang].open = r.out; if (r.dropped) dropped = true; }
   }
   s.seenStrip = o.seenStrip === true;
   const p = okObj(o.prefs) ? o.prefs : {};
@@ -96,14 +113,15 @@ export function createStore(getStorage = () => globalThis.localStorage, lang = L
       if (!e) return false;
       state.langs[lang].days[n] = e;
       const op = state.langs[lang].open;
-      if (op && op.day === n) delete state.langs[lang].open;
+      if (op) { delete op[n]; if (!Object.keys(op).length) delete state.langs[lang].open; }
       return save();
     },
-    open: () => (state.langs[lang].open ? { day: state.langs[lang].open.day, results: state.langs[lang].open.results.slice() } : null),
+    open: (n) => { const op = state.langs[lang].open; return op && Object.prototype.hasOwnProperty.call(op, n) ? op[n].slice() : null; },
     setOpen(day, results) {
-      const o = validOpen({ day, results });
-      if (!o) return false;
-      state.langs[lang].open = o;
+      if (!validDayN(day) || !validProgress(results) || state.langs[lang].days[day]) return false;
+      const op = state.langs[lang].open || (state.langs[lang].open = {});
+      if (!Object.prototype.hasOwnProperty.call(op, day) && Object.keys(op).length >= MAX_DAYS) return false;
+      op[day] = results.slice();
       return save();
     },
     setPref(k, v) {

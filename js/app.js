@@ -51,15 +51,14 @@ SCREENS.forEach((id) => { els[id] = $('#s-' + id); });
 function openDay(n) {
   const day = puzzleFor(S.puzzles, n);
   const entry = store.played(n);
-  const op = store.open();
-  const results = entry ? entry.results : op && op.day === n ? op.results : [];
+  const results = entry ? entry.results : store.open(n) || [];
   S.view = { dayN: n, arch: n !== S.today, day, entry, res: null, run: newRun(results) };
   S.running = false;
 }
 const streakNow = () => streakInfo(store.days(), S.today);
 
 function prep(to) {
-  if (to === 'home') { S.today = dayNumberOf(new Date(nowMs())); fillHome(doc, { today: S.today, last: S.last, played: store.played(S.today), started: !!(store.open() && store.open().day === S.today), notice: store.notice, persistent: store.persistent }); }
+  if (to === 'home') { S.today = dayNumberOf(new Date(nowMs())); fillHome(doc, { today: S.today, last: S.last, played: store.played(S.today), started: store.open(S.today) !== null, notice: store.notice, persistent: store.persistent }); }
   else if (to === 'dash') fillDash(doc, Object.assign({ streak: streakNow().current, done: S.view.run.results.length }, S.view));
   else if (to === 'call') fillCall(doc, Object.assign({ idx: Math.min(S.view.run.results.length, RUN_SIZE - 1), results: S.view.run.results }, S.view));
   else if (to === 'reveal') fillReveal(doc, S.view);
