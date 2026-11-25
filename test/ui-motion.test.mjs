@@ -209,10 +209,10 @@ test('briefing helpers: tablesIn counts distinct tables in the day, flavourFor i
     assert.equal(tablesIn(d), names.size);
     assert.ok(names.size >= 1);
   }
-  assert.equal(tablesIn(pool.find((d) => d.placeholder === true)), 0);
+  assert.equal(tablesIn({ v: 1, id: 'run-0001', lang: 'sql', day: -2, placeholder: true }), 0); // the pool has no placeholder left after B4: a fixture stands in
   const seen = new Set();
   for (let n = -6; n <= 40; n++) {
-    const f = flavourFor(pool[0], n);
+    const f = flavourFor({ v: 1, id: 'run-0001', lang: 'sql', day: -2 }, n); // a day with no flavour line of its own gets a generic one
     assert.ok(typeof f === 'string' && f.length >= 20 && f.length <= 90, f);
     assert.ok(!/SQL|python/i.test(f), 'language-neutral: ' + f);
     seen.add(f);
@@ -284,7 +284,7 @@ test('briefing: progress shows on the cards (cracked, busted, next, classified) 
 
 test('briefing: a placeholder day shows no fake cards, says so, and still offers the run', () => {
   const doc = fakeDom();
-  const ph = pool.find((d) => d.placeholder === true);
+  const ph = { v: 1, id: 'run-0001', lang: 'sql', day: -2, placeholder: true }; // no placeholder is left in the pool after B4: a fixture stands in
   fillDash(doc, { day: ph, dayN: ph.day, entry: null, arch: true, streak: 0, done: 0, run: { results: [] } });
   assert.equal(doc.ids['#ctxDl'].children.length, 0);
   assert.match(doc.ids['#ctxQ'].textContent, /Placeholder/);

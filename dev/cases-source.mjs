@@ -85,6 +85,28 @@ const applicants = T('applicants', [['id', 'INTEGER'], ['email', 'TEXT'], ['crea
 const clicks = T('clicks', [['id', 'INTEGER'], ['user_name', 'TEXT'], ['minute', 'INTEGER']], [
   [1, 'ada', 40], [2, 'ben', 50], [3, 'ada', 0], [4, 'cy', 20], [5, 'ada', 100], [6, 'ben', 5], [7, 'ada', 10], [8, 'ada', 41], [9, 'ben', 95]]);
 
+// ---- batch B4 tables (pool days -2 and -1, the gentle back days; no NULLs on purpose) ----
+const passes = T('passes', [['id', 'INTEGER'], ['guest', 'TEXT'], ['days', 'INTEGER'], ['fee', 'INTEGER']], [
+  [1, 'ada', 3, 10], [2, 'ben', 1, 25], [3, 'cy', 2, 15], [4, 'dee', 5, 8], [5, 'eli', 4, 12]]);
+const arrivals = T('arrivals', [['id', 'INTEGER'], ['guest', 'TEXT'], ['door', 'TEXT']], [
+  [1, 'ada', 'front'], [2, 'ben', 'front'], [3, 'cy', 'side'], [4, 'dee', 'front'], [5, 'eli', 'back'], [6, 'fay', 'side'], [7, 'gus', 'front'], [8, 'hal', 'front']]);
+const lockers = T('lockers', [['id', 'INTEGER'], ['floor_no', 'INTEGER'], ['rent', 'INTEGER']], [
+  [1, 1, 10], [2, 1, 20], [3, 1, 25], [4, 2, 15], [5, 2, 9], [6, 3, 15], [7, 2, 20], [8, 3, 12], [9, 1, 5], [10, 2, 21]]);
+const visits = T('visits', [['id', 'INTEGER'], ['door', 'TEXT'], ['kind', 'TEXT']], [
+  [1, 'front', 'guest'], [2, 'front', 'guest'], [3, 'front', 'courier'], [4, 'side', 'guest'], [5, 'side', 'guest'], [6, 'back', 'guest'], [7, 'front', 'guest'],
+  [8, 'side', 'courier'], [9, 'side', 'guest'], [10, 'back', 'courier'], [11, 'back', 'courier'], [12, 'front', 'courier'], [13, 'back', 'guest']]);
+const doorLog = T('door_log', [['id', 'INTEGER'], ['guest', 'TEXT'], ['day', 'TEXT']], [
+  [1, 'ada', '2026-04-01'], [2, 'ada', '2026-04-02'], [3, 'ben', '2026-04-01'], [4, 'ben', '2026-04-01'], [5, 'cy', '2026-04-02'], [6, 'dee', '2026-04-01'],
+  [7, 'dee', '2026-04-02'], [8, 'dee', '2026-04-02'], [9, 'eli', '2026-04-03'], [10, 'eli', '2026-04-01'], [11, 'fay', '2026-04-02'], [12, 'fay', '2026-04-02']]);
+const gear = T('gear', [['id', 'INTEGER'], ['item', 'TEXT'], ['price', 'INTEGER']], [
+  [1, 'rope', 40], [2, 'torch', 15], [3, 'lockpick', 60], [4, 'gloves', 25], [5, 'mask', 55], [6, 'drill', 120], [7, 'tape', 5]]);
+const stays = T('stays', [['id', 'INTEGER'], ['guest', 'TEXT'], ['check_in', 'TEXT'], ['check_out', 'TEXT']], [
+  [1, 'ada', '2026-03-01', '2026-03-04'], [2, 'ben', '2026-03-10', '2026-03-11'], [3, 'cy', '2026-03-27', '2026-04-02']]);
+const heists = T('heists', [['id', 'INTEGER'], ['name', 'TEXT'], ['crew_id', 'INTEGER'], ['loot', 'INTEGER']], [
+  [1, 'bank', 1, 150], [2, 'mint', 2, 90], [3, 'depot', 2, 120], [4, 'gala', 3, 100], [5, 'dock', 4, 60], [6, 'vault', 1, 200]]);
+const crewNames = T('crews', [['id', 'INTEGER'], ['name', 'TEXT']], [[1, 'red'], [2, 'blue'], [3, 'green'], [4, 'gold']]);
+const scores = T('scores', [['id', 'INTEGER'], ['player', 'TEXT'], ['pts', 'INTEGER']], [[1, 'ada', 90], [2, 'ben', 85], [3, 'cy', 85], [4, 'dee', 80], [5, 'eli', 70]]);
+
 // READ answer rules: 'rowcount', 'cell:r:c', 'find:<first column value>:<column index>', 'max:<column index>'.
 export function readAnswer(c, res) {
   const [k, a, b] = c.rule.split(':');
@@ -323,7 +345,7 @@ export const DAYS = [
       query: 'SELECT COUNT(*) AS n\nFROM (\n  SELECT name FROM north_crew\n  UNION\n  SELECT name FROM south_crew\n)', tables: [northCrew, southCrew],
       result: { columns: ['n'], rows: [[7]] }, rule: 'cell:0:0', answer: 7, trap: 9,
       idea: 'UNION stacks two lists and then drops repeated rows, so cy and dee are counted once: 5 + 4 - 2 = 7 names. UNION ALL keeps every row and would give 9. Pick UNION when "how many different" is the question, UNION ALL when every row counts.' },
-    { id: 'sql-0013-3', kind: 'write', level: 3, concepts: ['percent-of-total', 'group-by', 'subquery', 'integer-division'], title: "Each crew's slice",
+    { id: 'sql-0013-3', kind: 'write', level: 3, concepts: ['percent-of-total', 'group-by', 'subquery', 'grand-total'], title: "Each crew's slice",
       question: 'What share of the whole take did each crew bring in? Show the crew and its share as a number between 0 and 1, named share.',
       tables: [takes], needAlias: ['share'],
       reference: 'SELECT crew, SUM(amount) * 1.0 / (SELECT SUM(amount) FROM takes) AS share FROM takes GROUP BY crew',
@@ -331,7 +353,7 @@ export const DAYS = [
       mutants: ['SELECT crew, SUM(amount) / (SELECT SUM(amount) FROM takes) AS share FROM takes GROUP BY crew', 'SELECT crew, amount * 1.0 / (SELECT SUM(amount) FROM takes) AS share FROM takes', 'SELECT crew, SUM(amount) * 100.0 / (SELECT SUM(amount) FROM takes) AS share FROM takes GROUP BY crew',
         'SELECT crew, SUM(amount) * 1.0 / COUNT(*) AS share FROM takes GROUP BY crew'],
       expected: { columns: ['crew', 'share'], rows: [['blue', 0.3], ['green', 0.2], ['red', 0.5]] },
-      idea: 'A share needs two totals: the crew total on top and the grand total below. Compute the grand total once (a scalar subquery, or SUM(SUM(amount)) OVER ()) and divide, making one side a decimal first; whole-number division would give 0 for every crew. Dividing a single row by the grand total gives a slice of a row, not of a crew.' },
+      idea: 'Divide by the grand total: a share is the crew total on top and the total of everyone below. Compute the grand total once, with a scalar subquery or SUM(SUM(amount)) OVER (), and divide the crew total by it. Dividing a single row by the grand total gives a slice of a row, not of a crew; and make one side a decimal first, or the result is rounded down to 0.' },
     { id: 'sql-0013-4', kind: 'read', level: 4, concepts: ['window', 'running-total', 'frame', 'ties'], title: 'The tied drop',
       question: 'What is the running value on the row labelled b?',
       query: 'SELECT label, day, amount,\n       SUM(amount) OVER (ORDER BY day) AS running\nFROM drops\nORDER BY label', tables: [drops],
@@ -385,5 +407,80 @@ export const DAYS = [
       query: 'WITH g AS (\n  SELECT user_name,\n         CASE WHEN minute - LAG(minute) OVER (PARTITION BY user_name ORDER BY minute) > 30\n              THEN 1 ELSE 0 END AS new_session\n  FROM clicks\n)\nSELECT user_name, 1 + SUM(new_session) AS sessions\nFROM g\nGROUP BY user_name\nORDER BY user_name', tables: [clicks],
       result: { columns: ['user_name', 'sessions'], rows: [['ada', 2], ['ben', 3], ['cy', 1]] }, rule: 'find:ada:1', answer: 2, trap: 3,
       idea: 'A new session starts when the gap to the previous click is MORE than 30 minutes. Sorted by minute, ada clicked at 0, 10, 40, 41 and 100: the gaps are 10, 30, 1 and 59, and only 59 is over 30, so there are two sessions. A gap of exactly 30 does not break a session, and the first click has no previous row, so its gap is NULL and counts as 0.' },
+  ] },
+  // ---- batch B4: authoring day A8 = pool day -2 (gentle 1-1-2-3-4, WRITE READ WRITE READ WRITE; a new player's first archive entry) ----
+  { day: -2, flavour: 'New in town? Start with the front door.', cases: [
+    { id: 'sql-0005-1', kind: 'write', level: 1, concepts: ['select', 'arithmetic', 'alias'], title: 'The door fee',
+      question: 'Each pass is paid per day. Show every guest with the total cost of their pass (days times fee), the cost named total.',
+      tables: [passes], needAlias: ['total'],
+      reference: 'SELECT guest, days * fee AS total FROM passes',
+      alternatives: ['SELECT guest, fee * days AS total FROM passes ORDER BY guest'],
+      mutants: ['SELECT guest, days + fee AS total FROM passes', 'SELECT guest, fee AS total FROM passes', 'SELECT guest, days * fee AS total FROM passes WHERE days > 1'],
+      expected: { columns: ['guest', 'total'], rows: [['ada', 30], ['ben', 25], ['cy', 30], ['dee', 40], ['eli', 48]] },
+      idea: 'A column in the SELECT list does not have to exist in the table: you can calculate it for every row. Multiply days by fee and give the result a name with AS, so the answer column is called total. Adding the two numbers instead of multiplying is the easy slip.' },
+    { id: 'sql-0005-2', kind: 'read', level: 1, concepts: ['count', 'distinct'], title: 'The doors in use',
+      question: 'What number does this query return in column n?',
+      query: 'SELECT COUNT(DISTINCT door) AS n\nFROM arrivals', tables: [arrivals],
+      result: { columns: ['n'], rows: [[3]] }, rule: 'cell:0:0', answer: 3, trap: 8,
+      idea: 'COUNT(DISTINCT door) counts each different door once, however many guests used it. The eight arrivals used three doors: front, side and back. Plain COUNT(door) would count every arrival and give 8.' },
+    { id: 'sql-0005-3', kind: 'write', level: 2, concepts: ['where', 'in', 'between', 'boundary'], title: 'The lobby lockers',
+      question: 'Show the id of every locker that is on floor 1 or floor 2 and has a rent from 10 to 20 (both ends included).',
+      tables: [lockers],
+      reference: 'SELECT id FROM lockers WHERE floor_no IN (1, 2) AND rent BETWEEN 10 AND 20',
+      alternatives: ['SELECT id FROM lockers WHERE (floor_no = 1 OR floor_no = 2) AND rent >= 10 AND rent <= 20'],
+      mutants: ['SELECT id FROM lockers WHERE floor_no IN (1, 2) AND rent > 10 AND rent < 20', 'SELECT id FROM lockers WHERE floor_no = 1 OR floor_no = 2 AND rent BETWEEN 10 AND 20',
+        'SELECT id FROM lockers WHERE floor_no IN (1, 2) OR rent BETWEEN 10 AND 20', 'SELECT id FROM lockers WHERE floor_no IN (1, 2) AND rent BETWEEN 10 AND 19'],
+      expected: { columns: ['id'], rows: [[1], [2], [4], [7]] },
+      idea: 'Two conditions must both hold, so join them with AND. BETWEEN 10 AND 20 includes both 10 and 20, which is what "both ends included" asks for; > and < would drop the lockers that rent for exactly 10 or 20. If you write OR, wrap it in brackets, because AND is applied before OR.' },
+    { id: 'sql-0005-4', kind: 'read', level: 3, concepts: ['group-by', 'having', 'where'], title: 'The busy doors',
+      question: 'What is the n value for the door named side?',
+      query: "SELECT door, COUNT(*) AS n\nFROM visits\nWHERE kind = 'guest'\nGROUP BY door\nHAVING COUNT(*) >= 3\nORDER BY door", tables: [visits],
+      result: { columns: ['door', 'n'], rows: [['front', 3], ['side', 3]] }, rule: 'find:side:1', answer: 3, trap: 4,
+      idea: 'The steps run in order: WHERE keeps only the guest visits, GROUP BY makes one row per door, then HAVING keeps the doors with at least three of them. Side has 3 guest visits (a fourth was a courier, which WHERE already removed), so n is 3, not 4. Back has only 2 guest visits and is filtered out by HAVING.' },
+    { id: 'sql-0005-5', kind: 'write', level: 4, concepts: ['group-by', 'having', 'count-distinct', 'both-conditions'], title: 'The two-night guests',
+      question: 'Which guests came on both 2026-04-01 and 2026-04-02? Show each such guest once, in a column named guest. Visits on other days do not matter, and a guest who came twice on the same day came on only one of the two days.',
+      tables: [doorLog], needAlias: ['guest'],
+      reference: "SELECT guest FROM door_log WHERE day IN ('2026-04-01', '2026-04-02') GROUP BY guest HAVING COUNT(DISTINCT day) = 2",
+      alternatives: ["SELECT guest FROM door_log WHERE day = '2026-04-01' INTERSECT SELECT guest FROM door_log WHERE day = '2026-04-02'",
+        "SELECT DISTINCT a.guest FROM door_log a JOIN door_log b ON b.guest = a.guest WHERE a.day = '2026-04-01' AND b.day = '2026-04-02'"],
+      mutants: ["SELECT guest FROM door_log WHERE day IN ('2026-04-01', '2026-04-02') GROUP BY guest HAVING COUNT(*) = 2", "SELECT DISTINCT guest FROM door_log WHERE day IN ('2026-04-01', '2026-04-02')",
+        'SELECT guest FROM door_log GROUP BY guest HAVING COUNT(DISTINCT day) = 2', "SELECT guest FROM door_log WHERE day IN ('2026-04-01', '2026-04-02') GROUP BY guest HAVING COUNT(DISTINCT day) >= 1"],
+      expected: { columns: ['guest'], rows: [['ada'], ['dee']] },
+      idea: 'Keep only the two days with WHERE, group by guest, and ask HAVING for exactly 2 DIFFERENT days: COUNT(DISTINCT day) = 2. COUNT(*) = 2 is the trap: ben came twice on the same day and would pass. Without the WHERE, eli (days 04-01 and 04-03) would also have two different days.' },
+  ] },
+  // ---- batch B4: authoring day A9 = pool day -1 (gentle 1-1-2-3-4, READ WRITE READ WRITE READ; one more warm-up) ----
+  { day: -1, flavour: 'One more warm-up before the real job.', cases: [
+    { id: 'sql-0006-1', kind: 'read', level: 1, concepts: ['order-by', 'limit'], title: 'The top shelf',
+      question: 'What is the price on the last row of the result?',
+      query: 'SELECT item, price\nFROM gear\nORDER BY price DESC\nLIMIT 3', tables: [gear],
+      result: { columns: ['item', 'price'], rows: [['drill', 120], ['lockpick', 60], ['mask', 55]] }, rule: 'cell:2:1', answer: 55, trap: 120,
+      idea: 'ORDER BY price DESC puts the dearest first, and LIMIT 3 keeps only the first three rows: drill 120, lockpick 60 and mask 55. The question asks about the last of those three rows, so the answer is 55, not the top price 120.' },
+    { id: 'sql-0006-2', kind: 'write', level: 1, concepts: ['min', 'max', 'aggregate'], title: 'The price range',
+      question: 'Show the lowest price and the highest price in the gear list, named lowest and highest.',
+      tables: [gear], needAlias: ['lowest', 'highest'],
+      reference: 'SELECT MIN(price) AS lowest, MAX(price) AS highest FROM gear',
+      alternatives: ['SELECT (SELECT price FROM gear ORDER BY price LIMIT 1) AS lowest, (SELECT price FROM gear ORDER BY price DESC LIMIT 1) AS highest'],
+      mutants: ['SELECT MAX(price) AS lowest, MIN(price) AS highest FROM gear', 'SELECT MIN(price) AS lowest, SUM(price) AS highest FROM gear', 'SELECT MIN(price) AS lowest, MAX(price) AS highest FROM gear WHERE price > 5'],
+      expected: { columns: ['lowest', 'highest'], rows: [[5, 120]] },
+      idea: 'MIN and MAX each collapse a whole column into one number, so one query with no GROUP BY returns a single row. Name them with AS exactly as the question says, and keep them the right way round: lowest is MIN, highest is MAX.' },
+    { id: 'sql-0006-3', kind: 'read', level: 2, concepts: ['dates', 'julianday', 'days-between'], title: 'The nights stayed',
+      question: 'What is the nights value for cy?',
+      query: "SELECT guest, CAST(julianday(check_out) - julianday(check_in) AS INTEGER) AS nights\nFROM stays\nORDER BY guest", tables: [stays],
+      result: { columns: ['guest', 'nights'], rows: [['ada', 3], ['ben', 1], ['cy', 6]] }, rule: 'find:cy:1', answer: 6, trap: 7,
+      idea: 'julianday turns a date into a day number, so subtracting two of them gives the days between. Cy arrives on 27 March and leaves on 2 April: 4 more days to reach 31 March, then 2 more, so 6 nights. Counting both the arrival and the departure date would give 7.' },
+    { id: 'sql-0006-4', kind: 'write', level: 3, concepts: ['join', 'where', 'alias'], title: 'The crew behind each job',
+      question: 'Show each heist with the name of its crew, but only heists with loot of 100 or more. Name the columns heist and crew.',
+      tables: [heists, crewNames], needAlias: ['heist', 'crew'],
+      reference: 'SELECT h.name AS heist, c.name AS crew FROM heists h JOIN crews c ON c.id = h.crew_id WHERE h.loot >= 100',
+      alternatives: ['SELECT h.name AS heist, c.name AS crew FROM crews c JOIN heists h ON h.crew_id = c.id WHERE h.loot >= 100 ORDER BY h.name'],
+      mutants: ['SELECT h.name AS heist, c.name AS crew FROM heists h JOIN crews c ON c.id = h.crew_id WHERE h.loot > 100', 'SELECT h.name AS heist, c.name AS crew FROM heists h JOIN crews c ON c.id = h.id WHERE h.loot >= 100',
+        'SELECT h.name AS heist, c.name AS crew FROM heists h JOIN crews c ON c.id = h.crew_id', 'SELECT h.name AS heist, h.name AS crew FROM heists h JOIN crews c ON c.id = h.crew_id WHERE h.loot >= 100'],
+      expected: { columns: ['heist', 'crew'], rows: [['bank', 'red'], ['depot', 'blue'], ['gala', 'green'], ['vault', 'red']] },
+      idea: 'A join lines up each heist with its crew through crew_id = crews.id. Both tables have a column called name, so put a short table name in front (h.name, c.name) and rename each with AS. "100 or more" means >= 100, which keeps gala at exactly 100.' },
+    { id: 'sql-0006-5', kind: 'read', level: 4, concepts: ['window', 'rank', 'dense-rank', 'ties'], title: 'The tied scores',
+      question: 'What is the pos value for dee?',
+      query: 'SELECT player, pts,\n       RANK() OVER (ORDER BY pts DESC) AS pos\nFROM scores\nORDER BY pts DESC, player', tables: [scores],
+      result: { columns: ['player', 'pts', 'pos'], rows: [['ada', 90, 1], ['ben', 85, 2], ['cy', 85, 2], ['dee', 80, 4], ['eli', 70, 5]] }, rule: 'find:dee:2', answer: 4, trap: 3,
+      idea: 'RANK gives tied rows the same position and then skips: ben and cy share position 2, so the next player, dee, is at position 4, not 3. DENSE_RANK would not skip and would give dee 3. Use RANK when a tie should use up the places behind it, and DENSE_RANK when it should not.' },
   ] },
 ];
