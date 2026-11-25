@@ -41,8 +41,8 @@ function engine2(tables, sql) {
   return { columns: cols, rows };
 }
 
-test('the source holds days 0 to 7, five cases each, levels rising, a mix of READ and WRITE', () => {
-  assert.deepEqual(DAYS.map((d) => d.day), [0, 1, 2, 3, 4, 5, 6, 7]);
+test('the source holds days -2 to 7, five cases each, levels rising, a mix of READ and WRITE', () => {
+  assert.deepEqual(DAYS.map((d) => d.day).sort((a, b) => a - b), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7]);
   for (const d of DAYS) {
     assert.equal(d.cases.length, RUN_SIZE);
     const levels = d.cases.map((c) => c.level);
@@ -65,7 +65,7 @@ test('every WRITE case: reference and alternatives give the stored expected resu
     assert.notEqual(compareResults(c.expected, engine1(c.tables, 'SELECT * FROM ' + c.tables[0].name), opts).verdict, 'hit', c.id + ' SELECT *');
     n++;
   }
-  assert.equal(n, 20, 'twenty WRITE cases in all');
+  assert.equal(n, 25, 'twenty-five WRITE cases in all');
 });
 
 test('every READ case: the shown query gives the stored result on both engines, the answer follows the stated rule, and the trap answer differs', () => {
@@ -78,7 +78,7 @@ test('every READ case: the shown query gives the stored result on both engines, 
     assert.notEqual(c.trap, c.answer, c.id + ' the tempting wrong answer is not the answer');
     n++;
   }
-  assert.equal(n, 20, 'twenty READ cases in all');
+  assert.equal(n, 25, 'twenty-five READ cases in all');
 });
 
 test('the shipped file equals the source: ids, questions, tables, expected results and answers', () => {
@@ -101,8 +101,9 @@ test('the shipped file equals the source: ids, questions, tables, expected resul
 // Authoring plan (spec/authoring-plan.md) rules for batch B1 (authoring days A2 and A3 = pool days 2 and 3).
 const PLAN = { 2: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 3: { levels: [1, 2, 3, 3, 4], kinds: 'rwrwr' },
   4: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 5: { levels: [1, 2, 3, 3, 4], kinds: 'rwrwr' },
-  6: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 7: { levels: [2, 3, 3, 4, 5], kinds: 'rwrwr' } }; // days 4 and 5 = batch B2, days 6 and 7 = batch B3
-test('batches B1 to B3: pool days 2 to 7 follow the plan curve and the READ/WRITE mix, carry their flavour line, and are language-neutral', () => {
+  6: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 7: { levels: [2, 3, 3, 4, 5], kinds: 'rwrwr' },
+  '-2': { levels: [1, 1, 2, 3, 4], kinds: 'wrwrw' }, '-1': { levels: [1, 1, 2, 3, 4], kinds: 'rwrwr' } }; // days 4 and 5 = B2, 6 and 7 = B3, -2 and -1 = B4 (gentle back days)
+test('batches B1 to B4: pool days -2 to 7 follow the plan curve and the READ/WRITE mix, carry their flavour line, and are language-neutral', () => {
   for (const [dn, p] of Object.entries(PLAN)) {
     const d = DAYS.find((x) => x.day === Number(dn));
     assert.ok(d, 'day ' + dn + ' is authored');
@@ -118,10 +119,25 @@ test('batches B1 to B3: pool days 2 to 7 follow the plan curve and the READ/WRIT
       assert.ok(c.mutants === undefined || c.mutants.length >= 2);
     }
   }
-  assert.equal(new Set(DAYS.flatMap((d) => d.cases.map((c) => c.id))).size, 8 * RUN_SIZE, 'unique case ids');
+  assert.equal(new Set(DAYS.flatMap((d) => d.cases.map((c) => c.id))).size, 10 * RUN_SIZE, 'unique case ids');
 });
 
-test('make-dist still refuses while placeholders remain, and names exactly 2 puzzle placeholders', async () => {
+test('after B4 no puzzle placeholder is left: make-dist names only the LAUNCH_DAY placeholder', async () => {
   const { placeholderProblems } = await import('../tools/make-dist.mjs');
-  assert.ok(placeholderProblems(root).some((p) => /^2 puzzle record\(s\) are placeholders/.test(p)), placeholderProblems(root).join('; '));
+  assert.deepEqual(placeholderProblems(root), ['LAUNCH_DAY is a placeholder (js/model.js)']);
+  assert.ok(pool.every((d) => d.placeholder !== true), 'no placeholder day in the pool');
+});
+
+// Batch B4 content rules: the back days are a new player's first archive entries; integer division and NULL-drops-the-row were already used.
+test('batch B4: RANK vs DENSE_RANK is covered; integer division and NULL are not repeated; the slice case leads with the grand total', () => {
+  const b4 = DAYS.filter((d) => d.day < 0).flatMap((d) => d.cases);
+  assert.equal(b4.length, 10);
+  assert.ok(b4.some((c) => c.concepts.includes('rank') && c.concepts.includes('dense-rank')), 'RANK vs DENSE_RANK case');
+  for (const c of b4) {
+    assert.ok(!c.concepts.includes('integer-division') && !c.concepts.includes('null'), c.id + ' repeats a used lesson');
+    assert.ok(!JSON.stringify(c.tables).includes('null'), c.id + ' has no NULL data');
+  }
+  const slice = DAYS.flatMap((d) => d.cases).find((c) => c.id === 'sql-0013-3');
+  assert.ok(!slice.concepts.includes('integer-division'), 'integer division is taught once (The buy rate)');
+  assert.ok(/^Divide by the grand total/.test(slice.idea), 'the slice idea leads with the grand total');
 });
