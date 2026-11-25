@@ -125,7 +125,7 @@ async function state(name, wantShot = true) {
   check(`${name}: text 16px or more`, m.minFont >= 16, `min ${m.minFont}px (${m.who})`);
   if (m.screen === 'call' && W > 1000) check(`${name}: no vertical page scroll on the case screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
   if (m.screen === 'dash' && W > 1000) check(`${name}: no vertical page scroll on the briefing screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
-  if (m.screen === 'dash' && W > 1000) { const hs = await ev("[...document.querySelectorAll('#ctxDl .card')].map((c) => Math.round(c.getBoundingClientRect().height))"); const played = await ev("!!document.querySelector('#dashActions .played-band')"); if (!played) { const want = CASES ? 5 : 0; /* placeholder days (no --cases) show no fake cards */ check(`${name}: the briefing shows exactly ${want} case cards at ${W}x${H}`, hs.length === want, `${hs.length} cards`); } if (hs.length) check(`${name}: every case card stays on one row (equal heights) at ${W}x${H}`, Math.max(...hs) - Math.min(...hs) <= 2, hs.join(',')); }
+  if (m.screen === 'dash' && W > 1000) { const hs = await ev("[...document.querySelectorAll('#ctxDl .card')].map((c) => Math.round(c.getBoundingClientRect().height))"); const played = await ev("!!document.querySelector('#dashActions .played-band')"); if (!played) { const want = 5; /* every pool day is real since B4; a placeholder day would show no cards */ check(`${name}: the briefing shows exactly ${want} case cards at ${W}x${H}`, hs.length === want, `${hs.length} cards`); } if (hs.length) check(`${name}: every case card stays on one row (equal heights) at ${W}x${H}`, Math.max(...hs) - Math.min(...hs) <= 2, hs.join(',')); }
   if (m.screen === 'home' || m.screen === 'dash') {
     // Round 3: every infinite animation is an ambient loop from motion.js. Calm and reduced motion: none running. Full: the loops are alive (so the Calm check is not vacuous).
     const inf = await ev("document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations === Infinity).length");
@@ -535,7 +535,10 @@ try {
     // today is a placeholder case on most dates; on the launch day (day 0) it is the real WRITE case, which is finished with the right query
     const realToday = await ev("document.getElementById('pzPlaceholder').hidden");
     check('case screen: placeholder block for a placeholder day, the real case block for a real one', await ev("document.getElementById('pzPlaceholder').hidden !== document.getElementById('pz').hidden"), String(realToday));
-    if (realToday) { await playRun(DAY0, 'launch day', false); n = await tlen() - 1; } else { n = await tlen(); await click('#lockCall'); }
+    // Every pool day is real now, so today's run is played from the authoring source (as --cases does); DAY0 is the fallback for a date outside the pool.
+    const todaySrc = DAYS.find((d) => d.day === Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(LY, LM - 1, LD)) / 86400000));
+    const todayScript = todaySrc ? todaySrc.cases.map((c, i) => ({ kind: c.kind, text: c.kind === 'write' ? c.reference : String(i === 3 && c.kind === 'read' ? c.trap : c.answer), want: i === 3 && c.kind === 'read' ? 'miss' : 'hit' })) : DAY0;
+    if (realToday) { await playRun(todayScript, 'launch day', false); n = await tlen() - 1; } else { n = await tlen(); await click('#lockCall'); }
     if (!realToday && MODE === 'full' && !BLOCK_MOTION && !STUB) {
       await sleep(70); const c = await center('.bar #motionBtn'); const t1 = Date.now(); await mouse(c.x, c.y); r = await waitTl(n); const tSkip = Date.now() - t1;
       check('input during the reveal skips it to the end state', r.skipped === true || r.used === 'instant', JSON.stringify({ skipped: r.skipped, used: r.used }));
@@ -557,11 +560,16 @@ try {
     const dayNow = Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(LY, LM - 1, LD)) / 86400000);
     check('archive offers every published day from -2 to today (backlog included)', tiles.split(',').length === Math.min(dayNow, 7) + 3 && tiles.startsWith('-2:'), tiles);
     check('archive shows the played days with a score and the others as open', HISTORY ? (await ev("[...document.querySelectorAll('[data-day]')].filter((b) => !b.className.includes('un')).length")) >= 3 : true, '');
+    const archN = Number(await ev("document.querySelector('.day.un').dataset.day")); // the first open archive day (-2, or -1 once -2 is played)
     await click('.day.un'); await sleep(200); await state('archive-detail');
     n = await tlen(); await click('[data-play]'); r = await waitTl(n); await state('archive-dash');
     check('archive play shows the streak banner', await ev("[...document.querySelectorAll('[data-banner]')].some((b) => !b.hidden && b.offsetParent !== null)"), '');
     n = await tlen(); await click('[data-go="call"]'); r = await waitTl(n);
-    n = await tlen(); await click('#lockCall'); r = await waitTl(n); await sleep(500); await state('archive-reveal');
+    // The archive day is real (B4 filled -2 and -1): play it from the authoring source, as for today.
+    const archSrc = DAYS.find((d) => d.day === archN);
+    check('the authoring source has the archive day ' + archN, !!archSrc && archSrc.cases.length === 5, String(archN));
+    await playRun(archSrc.cases.map((c, i) => ({ kind: c.kind, text: c.kind === 'write' ? c.reference : String(i === 3 && c.kind === 'read' ? c.trap : c.answer), want: i === 3 && c.kind === 'read' ? 'miss' : 'hit' })), 'archive day ' + archN, false);
+    n = await tlen() - 1; r = await waitTl(n); await sleep(500); await state('archive-reveal');
     // Home via the bar -> how -> home -> settings -> home
     n = await tlen(); await click('#homeBtn'); r = await waitTl(n);
     check('home after a play shows the played score', (await ev("document.getElementById('playNo').textContent")).startsWith('played'), await ev("document.getElementById('playNo').textContent"));
@@ -605,7 +613,7 @@ const ent = rows.find((r) => r.edge === '->home' && r.used === 'entrance');
 if (ent) check(`home entrance (skyline, title slam, menu stagger) settles within the 600 ms budget (SANITY under load)`, ent.ms <= 600, `${ent.ms} ms`);
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
 if (BLOCK_STORAGE === false && DATE >= dayIso(0)) { /* storage is exercised by the reload check above */ }
-check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run and the launch-day run are exempt, they run a query)', CASES || DATE === dayIso(0) || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
+check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run and the launch-day run are exempt, they run a query; so is any run that plays a pool day, and since B4 every pool day is real)', CASES || (DATE >= dayIso(0) && DATE <= dayIso(7)) || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' || '));
 check('no CSP violations', cspv.length === 0, cspv.slice(0, 4).join(' || '));
 check('no request to a foreign origin', foreign.length === 0, foreign.slice(0, 4).join(' '));
