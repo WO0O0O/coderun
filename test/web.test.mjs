@@ -205,22 +205,105 @@ test('store: the language name is checked (lower case letters, 2 to 8)', () => {
   assert.doesNotThrow(() => createStore(() => ({ getItem: () => null, setItem() {} }), 'py'));
 });
 
-test('store: a run in progress is kept (so a reload cannot give a case back), validated, and cleared when the day is recorded', () => {
+test('store: a run in progress is kept per day (so a reload cannot give a case back), validated, and cleared when the day is recorded', () => {
   const mem = {};
   const io = () => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } });
   const a = createStore(io);
-  assert.equal(a.open(), null);
+  assert.equal(a.open(3), null);
   assert.equal(a.setOpen(3, ['hit', 'miss']), true);
-  assert.deepEqual(createStore(io).open(), { day: 3, results: ['hit', 'miss'] });
+  assert.deepEqual(createStore(io).open(3), ['hit', 'miss']);
   assert.equal(a.setOpen(3, ['hit', 'zap']), false, 'invalid progress refused');
   assert.equal(a.setOpen(3, ['hit', 'hit', 'hit', 'hit', 'hit']), false, 'a finished run is not progress');
   assert.equal(a.setOpen(2.5, ['hit']), false);
   assert.equal(a.recordPlay(3, play()), true);
-  assert.equal(createStore(io).open(), null, 'cleared when the day is recorded');
-  const bad = JSON.stringify({ v: 1, langs: { sql: { days: {}, open: { day: 'x', results: ['hit'] } } } });
+  assert.equal(createStore(io).open(3), null, 'cleared when the day is recorded');
+  const left = JSON.parse(mem[KEY]).langs.sql.open;
+  assert.equal(left === undefined || Object.keys(left).length === 0, true, 'no leftovers');
+  const bad = JSON.stringify({ v: 1, langs: { sql: { days: {}, open: { 4: ['hit', 'zap'] } } } });
   const r = parseState(bad);
   assert.equal(r.corrupt, true);
-  assert.equal(r.state.langs.sql.open, undefined);
+  assert.equal(r.state.langs.sql.open && r.state.langs.sql.open[4], undefined);
+});
+
+test('store: switching days never resets a run in progress (one answer per case, whatever the order of days)', () => {
+  const mem = {};
+  const io = () => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } });
+  const a = createStore(io);
+  a.setOpen(5, ['hit', 'miss']); // day A, two cases answered
+  a.setOpen(2, ['miss']); // the player opens archive day B and answers one
+  assert.deepEqual(a.open(5), ['hit', 'miss'], 'A is still two cases in, answered cases stay locked');
+  assert.deepEqual(a.open(2), ['miss']);
+  a.setOpen(5, ['hit', 'miss', 'hit']); // back to A
+  assert.deepEqual(a.open(2), ['miss'], 'B is untouched by progress on A');
+  const b = createStore(io); // the same after a reload
+  assert.deepEqual(b.open(5), ['hit', 'miss', 'hit']);
+  assert.deepEqual(b.open(2), ['miss']);
+  assert.equal(b.recordPlay(2, play()), true);
+  assert.deepEqual(createStore(io).open(5), ['hit', 'miss', 'hit'], 'finishing B leaves A alone');
+  assert.equal(createStore(io).open(2), null);
+  assert.equal(parseState(mem[KEY]).corrupt, false);
+});
+
+test('store: a returned open run is a copy', () => {
+  const a = createStore(() => ({ getItem: () => null, setItem() {} }));
+  a.setOpen(1, ['hit']);
+  a.open(1).push('miss');
+  assert.deepEqual(a.open(1), ['hit']);
+});
+
+test('store: the saved open runs are validated field by field, hostile values included; a bad run is dropped, a good one beside it kept', () => {
+  const mk = (open) => JSON.stringify({ v: 1, langs: { sql: { days: {}, open } } });
+  const bads = [
+    { 3: ['hit', 'zap'] }, { 3: 'hit' }, { 3: null }, { 3: { 0: 'hit' } }, { 3: ['hit', 'hit', 'hit', 'hit', 'hit'] }, { 3: ['hit', 'hit', 'hit', 'hit', 'hit', 'hit'] },
+    { x: ['hit'] }, { '2.5': ['hit'] }, { '03': ['hit'] }, { '-0': ['hit'] }, { '5000': ['hit'] }, { '-5000': ['hit'] }, { '': ['hit'] },
+    { constructor: ['hit'] }, JSON.parse('{"__proto__": ["hit"]}'), ['hit'], 'hit', 7, null, true,
+    { day: 3, results: ['hit', 'zap'] }, { day: 'x', results: ['hit'] }, { day: 3 },
+  ];
+  for (const bad of bads) {
+    const r = parseState(mk(bad));
+    assert.equal(r.corrupt, true, 'reported: ' + JSON.stringify(bad));
+    const op = r.state.langs.sql.open;
+    assert.deepEqual(op === undefined ? [] : Object.keys(op), [], 'nothing kept: ' + JSON.stringify(bad));
+    assert.equal({}.hit, undefined, 'no prototype pollution');
+  }
+  const mix = parseState(mk({ 3: ['hit', 'zap'], 4: ['miss', 'hit'], x: ['hit'] }));
+  assert.equal(mix.corrupt, true);
+  assert.deepEqual(mix.state.langs.sql.open, { 4: ['miss', 'hit'] }, 'the good run beside the bad ones is kept');
+  const ok = parseState(mk({ 3: [], 4: ['miss'], '-1': ['hit', 'hit', 'miss', 'hit'] }));
+  assert.equal(ok.corrupt, false);
+  assert.deepEqual(ok.state.langs.sql.open, { 3: [], 4: ['miss'], '-1': ['hit', 'hit', 'miss', 'hit'] });
+  assert.equal(parseState(mk({})).corrupt, false, 'an empty map is valid');
+  const many = {}; for (let i = 0; i < 500; i++) many[i] = ['hit'];
+  assert.equal(Object.keys(parseState(mk(many)).state.langs.sql.open || {}).length <= 400, true, 'capped like the days');
+});
+
+test('store: an open run for a day that is already played is dropped on load (the played day wins)', () => {
+  const raw = JSON.stringify({ v: 1, langs: { sql: { days: { 3: play() }, open: { 3: ['hit'], 4: ['miss'] } } } });
+  const r = parseState(raw);
+  assert.deepEqual(r.state.langs.sql.open, { 4: ['miss'] });
+});
+
+test('store: the single-slot open run of the earlier format ({ day, results }) is read into the per-day shape, and saved in the new one', () => {
+  const mem = { [KEY]: JSON.stringify({ v: 1, langs: { sql: { days: {}, open: { day: 7, results: ['hit', 'miss'] } } } }) };
+  const io = () => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } });
+  const a = createStore(io);
+  assert.equal(a.notice, null, 'the old shape is not corruption');
+  assert.deepEqual(a.open(7), ['hit', 'miss']);
+  a.setOpen(8, ['miss']);
+  assert.deepEqual(JSON.parse(mem[KEY]).langs.sql.open, { 7: ['hit', 'miss'], 8: ['miss'] });
+});
+
+test('store: other languages and unknown keys are kept verbatim when open runs are saved', () => {
+  const other = { days: { 1: { anything: true } }, open: { day: 1, results: ['x'] }, extra: [1, 2] };
+  const mem = { [KEY]: JSON.stringify({ v: 1, langs: { sql: { days: {} }, py: other }, future: { a: 1 }, prefs: { motion: 'auto', sound: 'off' } }) };
+  const io = () => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } });
+  const a = createStore(io);
+  a.setOpen(2, ['hit']);
+  a.setOpen(3, ['miss']);
+  const o = JSON.parse(mem[KEY]);
+  assert.deepEqual(o.langs.py, other);
+  assert.deepEqual(o.future, { a: 1 });
+  assert.deepEqual(o.langs.sql.open, { 2: ['hit'], 3: ['miss'] });
 });
 
 test('streak: counts consecutive own days, archive plays do not count, a missed day resets', () => {
@@ -457,7 +540,7 @@ test('store: a valid current-format store never raises the corrupt notice, whate
   assert.equal(b.notice, null);
   assert.equal(parseState(mem[KEY]).corrupt, false);
   assert.equal(Object.keys(b.days()).length, 12);
-  assert.deepEqual(b.open(), { day: 12, results: ['hit', 'miss'] });
+  assert.deepEqual(b.open(12), ['hit', 'miss']);
 });
 
 // The format before the 5-case run (M1c): attempts, tries, hint, solved. Daniel's browser still held this.
