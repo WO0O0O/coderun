@@ -62,6 +62,29 @@ const payments = T('payments', [['id', 'INTEGER'], ['paid_at', 'TEXT'], ['amount
   [7, '2026-02-28 18:45:00', 25], [8, '2025-02-10 08:00:00', 50], [9, '2025-12-05 10:00:00', 60], [10, '2026-03-01 00:00:00', 35]]);
 const traffic = T('traffic', [['id', 'INTEGER'], ['day', 'TEXT'], ['visits', 'INTEGER']], [[1, '2026-03-03', 130], [2, '2026-03-01', 100], [3, '2026-03-04', 120], [4, '2026-03-02', 110], [5, '2026-03-05', 150]]);
 
+// ---- batch B3 tables (pool days 6 and 7) ----
+const sightings = T('sightings', [['id', 'INTEGER'], ['crew', 'TEXT']], [
+  [1, 'Red'], [2, ' red'], [3, 'BLUE'], [4, 'blue '], [5, 'green'], [6, 'Green'], [7, 'Gold '], [8, 'red']]);
+const northCrew = T('north_crew', [['id', 'INTEGER'], ['name', 'TEXT']], [[1, 'ada'], [2, 'ben'], [3, 'cy'], [4, 'dee'], [5, 'eli']]);
+const southCrew = T('south_crew', [['id', 'INTEGER'], ['name', 'TEXT']], [[1, 'cy'], [2, 'dee'], [3, 'fay'], [4, 'gus']]);
+const takes = T('takes', [['id', 'INTEGER'], ['crew', 'TEXT'], ['amount', 'INTEGER']], [[1, 'red', 60], [2, 'red', 40], [3, 'blue', 25], [4, 'blue', 35], [5, 'green', 40]]);
+const drops = T('drops', [['id', 'INTEGER'], ['label', 'TEXT'], ['day', 'TEXT'], ['amount', 'INTEGER']], [
+  [1, 'c', '2026-03-02', 5], [2, 'a', '2026-03-01', 10], [3, 'd', '2026-03-03', 15], [4, 'b', '2026-03-02', 20]]);
+const purchases = T('purchases', [['id', 'INTEGER'], ['customer', 'TEXT'], ['bought_on', 'TEXT']], [
+  [1, 'ada', '2026-01-05'], [2, 'ben', '2026-01-12'], [3, 'cy', '2026-01-20'], [4, 'ada', '2026-02-10'], [5, 'ada', '2026-02-20'], [6, 'cy', '2026-02-02'], [7, 'dee', '2026-02-03'],
+  [8, 'eli', '2026-02-14'], [9, 'fay', '2026-02-25'], [10, 'ada', '2026-03-03'], [11, 'ben', '2026-03-15'], [12, 'dee', '2026-03-04'], [13, 'fay', '2026-03-30'], [14, 'gus', '2026-03-08']]);
+const rates = T('rates', [['id', 'INTEGER'], ['name', 'TEXT'], ['base', 'INTEGER'], ['override', 'INTEGER']], [
+  [1, 'ember', 100, null], [2, 'flint', 100, 80], [3, 'gale', 60, null], [4, 'haze', null, null], [5, 'iron', null, 70]]);
+const bids = T('bids', [['id', 'INTEGER'], ['crew', 'TEXT'], ['amount', 'INTEGER']], [
+  [1, 'red', 20], [2, 'blue', 100], [3, 'red', 49], [4, 'gold', 60], [5, 'green', 130], [6, 'blue', 50], [7, 'gold', 10], [8, 'green', 99], [9, 'red', 75]]);
+const staff = T('staff', [['id', 'INTEGER'], ['name', 'TEXT'], ['boss_id', 'INTEGER'], ['pay', 'INTEGER']], [
+  [1, 'ada', null, 90], [2, 'ben', 1, 70], [3, 'cy', 1, 95], [4, 'dee', 2, 70], [5, 'eli', 2, 75], [6, 'fay', 3, 50], [7, 'gus', null, 80]]);
+const applicants = T('applicants', [['id', 'INTEGER'], ['email', 'TEXT'], ['created_at', 'TEXT']], [
+  [1, 'ada@x.io', '2026-03-05 09:00'], [2, 'ben@x.io', '2026-03-01 10:00'], [3, 'ada@x.io', '2026-03-02 08:30'], [4, 'cy@x.io', '2026-03-07 12:00'],
+  [5, 'ben@x.io', '2026-03-06 18:00'], [6, 'ada@x.io', '2026-03-09 07:45'], [7, 'dee@x.io', '2026-03-04 14:20'], [8, 'cy@x.io', '2026-03-03 16:10']]);
+const clicks = T('clicks', [['id', 'INTEGER'], ['user_name', 'TEXT'], ['minute', 'INTEGER']], [
+  [1, 'ada', 40], [2, 'ben', 50], [3, 'ada', 0], [4, 'cy', 20], [5, 'ada', 100], [6, 'ben', 5], [7, 'ada', 10], [8, 'ada', 41], [9, 'ben', 95]]);
+
 // READ answer rules: 'rowcount', 'cell:r:c', 'find:<first column value>:<column index>', 'max:<column index>'.
 export function readAnswer(c, res) {
   const [k, a, b] = c.rule.split(':');
@@ -285,5 +308,82 @@ export const DAYS = [
       query: 'SELECT day, visits,\n       visits - LAG(visits) OVER (ORDER BY day) AS change\nFROM traffic\nORDER BY day', tables: [traffic],
       result: { columns: ['day', 'visits', 'change'], rows: [['2026-03-01', 100, null], ['2026-03-02', 110, 10], ['2026-03-03', 130, 20], ['2026-03-04', 120, -10], ['2026-03-05', 150, 30]] }, rule: 'find:2026-03-04:2', answer: -10, trap: 20,
       idea: 'LAG looks at the previous row in the window ORDER BY, here the previous day, not the previous id. The rows were stored out of date order, so 2026-03-04 is compared with 130 from 2026-03-03, giving -10. The first day has no previous row, so its change is NULL.' },
+  ] },
+  // ---- batch B3: authoring day A6 = pool day 6 (ramp 1-2-3-4-5, WRITE READ WRITE READ WRITE; every case is about counting the take honestly) ----
+  { day: 6, flavour: 'Count the take, then count it again, honestly.', cases: [
+    { id: 'sql-0013-1', kind: 'write', level: 1, concepts: ['trim', 'lower', 'distinct'], title: 'The name tangle',
+      question: 'Which crews appear in the log? Names that differ only in capital letters or stray spaces at either end are the same crew. Show each crew once, in lower case with no stray spaces, named crew.',
+      tables: [sightings], needAlias: ['crew'],
+      reference: 'SELECT DISTINCT LOWER(TRIM(crew)) AS crew FROM sightings', alternatives: ['SELECT TRIM(LOWER(crew)) AS crew FROM sightings GROUP BY TRIM(LOWER(crew))'],
+      mutants: ['SELECT DISTINCT crew FROM sightings', 'SELECT DISTINCT LOWER(crew) AS crew FROM sightings', 'SELECT DISTINCT TRIM(crew) AS crew FROM sightings', 'SELECT LOWER(TRIM(crew)) AS crew FROM sightings'],
+      expected: { columns: ['crew'], rows: [['red'], ['blue'], ['green'], ['gold']] },
+      idea: 'Text that looks the same to a person is different to a database: "Red", " red" and "red" are three values. Clean each value first (TRIM for the ends, LOWER for the case), then collapse repeats with DISTINCT. Cleaning only one of the two leaves duplicates behind.' },
+    { id: 'sql-0013-2', kind: 'read', level: 2, concepts: ['union', 'union-all', 'count', 'subquery'], title: 'The two ledgers',
+      question: 'What number does this query return in column n?',
+      query: 'SELECT COUNT(*) AS n\nFROM (\n  SELECT name FROM north_crew\n  UNION\n  SELECT name FROM south_crew\n)', tables: [northCrew, southCrew],
+      result: { columns: ['n'], rows: [[7]] }, rule: 'cell:0:0', answer: 7, trap: 9,
+      idea: 'UNION stacks two lists and then drops repeated rows, so cy and dee are counted once: 5 + 4 - 2 = 7 names. UNION ALL keeps every row and would give 9. Pick UNION when "how many different" is the question, UNION ALL when every row counts.' },
+    { id: 'sql-0013-3', kind: 'write', level: 3, concepts: ['percent-of-total', 'group-by', 'subquery', 'integer-division'], title: "Each crew's slice",
+      question: 'What share of the whole take did each crew bring in? Show the crew and its share as a number between 0 and 1, named share.',
+      tables: [takes], needAlias: ['share'],
+      reference: 'SELECT crew, SUM(amount) * 1.0 / (SELECT SUM(amount) FROM takes) AS share FROM takes GROUP BY crew',
+      alternatives: ['SELECT crew, SUM(amount) * 1.0 / SUM(SUM(amount)) OVER () AS share FROM takes GROUP BY crew', 'SELECT crew, CAST(SUM(amount) AS REAL) / (SELECT SUM(amount) FROM takes) AS share FROM takes GROUP BY crew'],
+      mutants: ['SELECT crew, SUM(amount) / (SELECT SUM(amount) FROM takes) AS share FROM takes GROUP BY crew', 'SELECT crew, amount * 1.0 / (SELECT SUM(amount) FROM takes) AS share FROM takes', 'SELECT crew, SUM(amount) * 100.0 / (SELECT SUM(amount) FROM takes) AS share FROM takes GROUP BY crew',
+        'SELECT crew, SUM(amount) * 1.0 / COUNT(*) AS share FROM takes GROUP BY crew'],
+      expected: { columns: ['crew', 'share'], rows: [['blue', 0.3], ['green', 0.2], ['red', 0.5]] },
+      idea: 'A share needs two totals: the crew total on top and the grand total below. Compute the grand total once (a scalar subquery, or SUM(SUM(amount)) OVER ()) and divide, making one side a decimal first; whole-number division would give 0 for every crew. Dividing a single row by the grand total gives a slice of a row, not of a crew.' },
+    { id: 'sql-0013-4', kind: 'read', level: 4, concepts: ['window', 'running-total', 'frame', 'ties'], title: 'The tied drop',
+      question: 'What is the running value on the row labelled b?',
+      query: 'SELECT label, day, amount,\n       SUM(amount) OVER (ORDER BY day) AS running\nFROM drops\nORDER BY label', tables: [drops],
+      result: { columns: ['label', 'day', 'amount', 'running'], rows: [['a', '2026-03-01', 10, 10], ['b', '2026-03-02', 20, 35], ['c', '2026-03-02', 5, 35], ['d', '2026-03-03', 15, 50]] }, rule: 'find:b:3', answer: 35, trap: 30,
+      idea: 'With only ORDER BY, the default frame runs up to the current row AND every row that ties with it on the ordering column. Drops b and c share a day, so both see 10 + 20 + 5 = 35, not 30 for b. To count row by row, add ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, or order by a unique column.' },
+    { id: 'sql-0013-5', kind: 'write', level: 5, concepts: ['cohort', 'retention', 'cte', 'left-join', 'count-distinct'], title: 'The ones who came back',
+      question: "A customer's cohort is the month of their first purchase. For each cohort month, how many of its customers bought again in the month right after it? A customer counts once however many purchases they made that month. Every cohort month appears, with 0 where nobody came back. Show the cohort as year and month, for example 2026-01, named cohort, and the count named returned.",
+      tables: [purchases], needAlias: ['cohort', 'returned'],
+      reference: "WITH f AS (SELECT customer, MIN(substr(bought_on, 1, 7)) AS cohort FROM purchases GROUP BY customer) SELECT f.cohort AS cohort, COUNT(DISTINCT p.customer) AS returned FROM f LEFT JOIN purchases p ON p.customer = f.customer AND substr(p.bought_on, 1, 7) = strftime('%Y-%m', f.cohort || '-01', '+1 month') GROUP BY f.cohort",
+      alternatives: ["WITH f AS (SELECT customer, MIN(substr(bought_on, 1, 7)) AS cohort FROM purchases GROUP BY customer) SELECT cohort, SUM(EXISTS (SELECT 1 FROM purchases p WHERE p.customer = f.customer AND substr(p.bought_on, 1, 7) = strftime('%Y-%m', f.cohort || '-01', '+1 month'))) AS returned FROM f GROUP BY cohort"],
+      mutants: ["WITH f AS (SELECT customer, MIN(substr(bought_on, 1, 7)) AS cohort FROM purchases GROUP BY customer) SELECT f.cohort AS cohort, COUNT(*) AS returned FROM f LEFT JOIN purchases p ON p.customer = f.customer AND substr(p.bought_on, 1, 7) = strftime('%Y-%m', f.cohort || '-01', '+1 month') GROUP BY f.cohort",
+        "WITH f AS (SELECT customer, MIN(substr(bought_on, 1, 7)) AS cohort FROM purchases GROUP BY customer) SELECT f.cohort AS cohort, COUNT(DISTINCT p.customer) AS returned FROM f JOIN purchases p ON p.customer = f.customer AND substr(p.bought_on, 1, 7) = strftime('%Y-%m', f.cohort || '-01', '+1 month') GROUP BY f.cohort",
+        "WITH f AS (SELECT customer, MIN(substr(bought_on, 1, 7)) AS cohort FROM purchases GROUP BY customer) SELECT f.cohort AS cohort, COUNT(DISTINCT p.customer) AS returned FROM f LEFT JOIN purchases p ON p.customer = f.customer AND substr(p.bought_on, 1, 7) > f.cohort GROUP BY f.cohort",
+        'SELECT substr(bought_on, 1, 7) AS cohort, COUNT(DISTINCT customer) AS returned FROM purchases GROUP BY substr(bought_on, 1, 7)'],
+      expected: { columns: ['cohort', 'returned'], rows: [['2026-01', 2], ['2026-02', 2], ['2026-03', 0]] },
+      idea: 'Retention is two steps: first fix each customer\'s cohort (the month of their first purchase), then look for a purchase exactly one month later. Join back to the purchases with a LEFT JOIN so a cohort nobody returned to still shows 0, and COUNT(DISTINCT customer) so a customer with two purchases that month counts once. "Any later month" is a different, looser question.' },
+  ] },
+  // ---- batch B3: authoring day A7 = pool day 7 (late push 2-3-3-4-5, READ WRITE READ WRITE READ; the last day) ----
+  { day: 7, flavour: 'The last night. No easy doors.', cases: [
+    { id: 'sql-0014-1', kind: 'read', level: 2, concepts: ['coalesce', 'null', 'sum'], title: 'The override',
+      question: 'What number does this query return in column total?',
+      query: 'SELECT SUM(COALESCE(override, base, 0)) AS total\nFROM rates', tables: [rates],
+      result: { columns: ['total'], rows: [[310]] }, rule: 'cell:0:0', answer: 310, trap: 330,
+      idea: 'COALESCE returns its first argument that is not NULL, so the order is the rule. Here the override wins over the base: 100 + 80 + 60 + 0 + 70 = 310. Swapping the order (base first) lets the old base beat the override on flint and gives 330.' },
+    { id: 'sql-0014-2', kind: 'write', level: 3, concepts: ['case', 'bucketing', 'group-by', 'boundary'], title: 'The size bands',
+      question: 'Sort the bids into bands by amount: small is under 50, medium is 50 up to 99, large is 100 or more. Show each band and how many bids fall in it, named band and n.',
+      tables: [bids], needAlias: ['band', 'n'],
+      reference: "SELECT CASE WHEN amount < 50 THEN 'small' WHEN amount < 100 THEN 'medium' ELSE 'large' END AS band, COUNT(*) AS n FROM bids GROUP BY CASE WHEN amount < 50 THEN 'small' WHEN amount < 100 THEN 'medium' ELSE 'large' END",
+      alternatives: ["SELECT band, COUNT(*) AS n FROM (SELECT CASE WHEN amount >= 100 THEN 'large' WHEN amount >= 50 THEN 'medium' ELSE 'small' END AS band FROM bids) GROUP BY band"],
+      mutants: ["SELECT CASE WHEN amount <= 50 THEN 'small' WHEN amount < 100 THEN 'medium' ELSE 'large' END AS band, COUNT(*) AS n FROM bids GROUP BY 1", "SELECT CASE WHEN amount < 50 THEN 'small' WHEN amount <= 100 THEN 'medium' ELSE 'large' END AS band, COUNT(*) AS n FROM bids GROUP BY 1",
+        "SELECT CASE WHEN amount < 50 THEN 'small' WHEN amount < 99 THEN 'medium' ELSE 'large' END AS band, COUNT(*) AS n FROM bids GROUP BY 1", "SELECT CASE WHEN amount < 50 THEN 'small' WHEN amount < 100 THEN 'medium' ELSE 'large' END AS band, SUM(amount) AS n FROM bids GROUP BY 1"],
+      expected: { columns: ['band', 'n'], rows: [['large', 2], ['medium', 4], ['small', 3]] },
+      idea: 'CASE turns a number into a label, and the rows are checked top to bottom: the first WHEN that is true wins. Write each boundary exactly as the question words it: "under 50" is < 50, so 50 itself is medium; "100 or more" starts at 100. Then GROUP BY the same label and COUNT.' },
+    { id: 'sql-0014-3', kind: 'read', level: 3, concepts: ['self-join', 'join', 'comparison', 'ties'], title: 'The boss problem',
+      question: 'What number does this query return in column n?',
+      query: 'SELECT COUNT(*) AS n\nFROM staff e\nJOIN staff b ON b.id = e.boss_id\nWHERE e.pay >= b.pay', tables: [staff],
+      result: { columns: ['n'], rows: [[3]] }, rule: 'cell:0:0', answer: 3, trap: 2,
+      idea: 'A self-join reads the same table twice under two names: e is the worker, b is that worker\'s boss, matched on boss_id. Ada and gus have no boss, so they drop out of the join. Of the five pairs left, cy, eli and dee earn at least their boss, and dee ties exactly with ben, so >= keeps dee where > would not.' },
+    { id: 'sql-0014-4', kind: 'write', level: 4, concepts: ['dedup', 'row-number', 'window', 'earliest'], title: 'The first signup',
+      question: 'Some people signed up more than once. For each email keep only the earliest signup (by created_at; no email has two signups at the same moment). Show id, email and created_at.',
+      tables: [applicants],
+      reference: 'SELECT id, email, created_at FROM (SELECT id, email, created_at, ROW_NUMBER() OVER (PARTITION BY email ORDER BY created_at) AS rn FROM applicants) AS r WHERE rn = 1',
+      alternatives: ['SELECT id, email, created_at FROM applicants a WHERE created_at = (SELECT MIN(created_at) FROM applicants x WHERE x.email = a.email)',
+        'SELECT a.id, a.email, a.created_at FROM applicants a JOIN (SELECT email, MIN(created_at) AS first FROM applicants GROUP BY email) m ON m.email = a.email AND m.first = a.created_at'],
+      mutants: ['SELECT MIN(id) AS id, email, MIN(created_at) AS created_at FROM applicants GROUP BY email', 'SELECT id, email, created_at FROM (SELECT id, email, created_at, ROW_NUMBER() OVER (PARTITION BY email ORDER BY id) AS rn FROM applicants) AS r WHERE rn = 1',
+        'SELECT id, email, created_at FROM (SELECT id, email, created_at, ROW_NUMBER() OVER (PARTITION BY email ORDER BY created_at DESC) AS rn FROM applicants) AS r WHERE rn = 1', 'SELECT id, email, created_at FROM (SELECT id, email, created_at, ROW_NUMBER() OVER (ORDER BY created_at) AS rn FROM applicants) AS r WHERE rn = 1'],
+      expected: { columns: ['id', 'email', 'created_at'], rows: [[3, 'ada@x.io', '2026-03-02 08:30'], [2, 'ben@x.io', '2026-03-01 10:00'], [8, 'cy@x.io', '2026-03-03 16:10'], [7, 'dee@x.io', '2026-03-04 14:20']] },
+      idea: 'First means first in time, not lowest id: the rows were saved out of order, so ada\'s earliest signup is id 3 and cy\'s is id 8. Number each email\'s rows by created_at (ROW_NUMBER with PARTITION BY email) and keep number 1. Taking MIN(id) per email picks the wrong row.' },
+    { id: 'sql-0014-5', kind: 'read', level: 5, concepts: ['sessionization', 'window', 'lag', 'cte', 'boundary'], title: 'The night shift',
+      question: 'What is the sessions value for ada?',
+      query: 'WITH g AS (\n  SELECT user_name,\n         CASE WHEN minute - LAG(minute) OVER (PARTITION BY user_name ORDER BY minute) > 30\n              THEN 1 ELSE 0 END AS new_session\n  FROM clicks\n)\nSELECT user_name, 1 + SUM(new_session) AS sessions\nFROM g\nGROUP BY user_name\nORDER BY user_name', tables: [clicks],
+      result: { columns: ['user_name', 'sessions'], rows: [['ada', 2], ['ben', 3], ['cy', 1]] }, rule: 'find:ada:1', answer: 2, trap: 3,
+      idea: 'A new session starts when the gap to the previous click is MORE than 30 minutes. Sorted by minute, ada clicked at 0, 10, 40, 41 and 100: the gaps are 10, 30, 1 and 59, and only 59 is over 30, so there are two sessions. A gap of exactly 30 does not break a session, and the first click has no previous row, so its gap is NULL and counts as 0.' },
   ] },
 ];
