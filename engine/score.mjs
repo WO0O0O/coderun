@@ -1,5 +1,5 @@
 // Scorer for a daily run. Each case is right ('hit') or wrong ('miss'); the day score is the number of right cases out of RUN_SIZE.
-// No hints, no attempts, no per-attempt points. RUN_SIZE is the one constant that sets how many cases make a day (5 now, may become 7).
+// No hints, no attempts, no per-attempt points. RUN_SIZE is the one constant that sets how many cases make a day (5; 7 is no longer planned).
 export const RUN_SIZE = 5;
 export const RESULTS = ['hit', 'miss'];
 
