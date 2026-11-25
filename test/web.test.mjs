@@ -101,7 +101,7 @@ test('the result splash is short: in, hold and out add up to at most 700 ms, and
   assert.ok(/prefers-reduced-motion|mode === 'calm'/.test(read('js/motion.js')), 'a calm path exists');
 });
 
-test('pool: 10 day records (S9: 5 cases x 10 days), day -2 to 7, unique ids, two real days (0 and 1) of RUN_SIZE cases, the other 8 flagged as placeholders', () => {
+test('pool: 10 day records (S9: 5 cases x 10 days), day -2 to 7, unique ids, four real days (0 to 3) of RUN_SIZE cases, the other 6 flagged as placeholders', () => {
   assert.equal(RUN_SIZE, 5);
   assert.equal(pool.length, 10);
   assert.ok(pool.every(validDay));
@@ -109,7 +109,7 @@ test('pool: 10 day records (S9: 5 cases x 10 days), day -2 to 7, unique ids, two
   assert.deepEqual(pool.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7]);
   assert.ok(pool.every((d) => d.lang === 'sql'));
   const real = pool.filter((d) => d.placeholder !== true);
-  assert.deepEqual(real.map((d) => d.day), [0, 1]);
+  assert.deepEqual(real.map((d) => d.day), [0, 1, 2, 3]);
   for (const d of real) {
     assert.equal(d.cases.length, RUN_SIZE);
     assert.ok(d.cases.every(validCase));
@@ -119,7 +119,7 @@ test('pool: 10 day records (S9: 5 cases x 10 days), day -2 to 7, unique ids, two
     assert.deepEqual([...new Set(d.cases.map((c) => c.kind))].sort(), ['read', 'write']);
     assert.ok(d.cases.every((c) => !('hint' in c)), 'no hint');
   }
-  assert.equal(new Set(real.flatMap((d) => d.cases.map((c) => c.id))).size, 2 * RUN_SIZE);
+  assert.equal(new Set(real.flatMap((d) => d.cases.map((c) => c.id))).size, 4 * RUN_SIZE);
   assert.ok(pool.filter((d) => d.placeholder === true).every((d) => !('cases' in d)));
 });
 

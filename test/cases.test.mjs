@@ -41,8 +41,8 @@ function engine2(tables, sql) {
   return { columns: cols, rows };
 }
 
-test('the source holds days 0 and 1, five cases each, levels rising, a mix of READ and WRITE', () => {
-  assert.deepEqual(DAYS.map((d) => d.day), [0, 1]);
+test('the source holds days 0 to 3, five cases each, levels rising, a mix of READ and WRITE', () => {
+  assert.deepEqual(DAYS.map((d) => d.day), [0, 1, 2, 3]);
   for (const d of DAYS) {
     assert.equal(d.cases.length, RUN_SIZE);
     const levels = d.cases.map((c) => c.level);
@@ -65,7 +65,7 @@ test('every WRITE case: reference and alternatives give the stored expected resu
     assert.notEqual(compareResults(c.expected, engine1(c.tables, 'SELECT * FROM ' + c.tables[0].name), opts).verdict, 'hit', c.id + ' SELECT *');
     n++;
   }
-  assert.equal(n, 5, 'five WRITE cases in all');
+  assert.equal(n, 10, 'ten WRITE cases in all');
 });
 
 test('every READ case: the shown query gives the stored result on both engines, the answer follows the stated rule, and the trap answer differs', () => {
@@ -78,7 +78,7 @@ test('every READ case: the shown query gives the stored result on both engines, 
     assert.notEqual(c.trap, c.answer, c.id + ' the tempting wrong answer is not the answer');
     n++;
   }
-  assert.equal(n, 5, 'five READ cases in all');
+  assert.equal(n, 10, 'ten READ cases in all');
 });
 
 test('the shipped file equals the source: ids, questions, tables, expected results and answers', () => {
@@ -96,4 +96,30 @@ test('the shipped file equals the source: ids, questions, tables, expected resul
       assert.ok(!('hint' in s), 'no hint in the new format');
     });
   }
+});
+
+// Authoring plan (spec/authoring-plan.md) rules for batch B1 (authoring days A2 and A3 = pool days 2 and 3).
+const PLAN = { 2: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 3: { levels: [1, 2, 3, 3, 4], kinds: 'rwrwr' } };
+test('batch B1: pool days 2 and 3 follow the plan curve and the READ/WRITE mix, carry their flavour line, and are language-neutral', () => {
+  for (const [dn, p] of Object.entries(PLAN)) {
+    const d = DAYS.find((x) => x.day === Number(dn));
+    assert.ok(d, 'day ' + dn + ' is authored');
+    assert.deepEqual(d.cases.map((c) => c.level), p.levels, 'day ' + dn + ' curve');
+    assert.equal(d.cases.map((c) => c.kind[0]).join(''), p.kinds, 'day ' + dn + ' mix');
+    assert.ok(typeof d.flavour === 'string' && d.flavour.length >= 20 && d.flavour.length <= 90, 'day ' + dn + ' flavour length');
+    assert.equal(pool.find((x) => x.day === d.day).flavour, d.flavour, 'flavour is shipped');
+    for (const c of d.cases) {
+      for (const s of [c.title, c.question, d.flavour]) assert.ok(!/sql/i.test(s), 'language-neutral: ' + s);
+      for (const t of c.tables) assert.ok(t.rows.length < 30, c.id + ' table ' + t.name + ' is small');
+      const nums = JSON.stringify([c.expected, c.result, c.tables]).match(/-?\d+\.\d+/g) || [];
+      assert.ok(nums.every((x) => x.split('.')[1].length <= 4), c.id + ' at most 4 decimals');
+      assert.ok(c.mutants === undefined || c.mutants.length >= 2);
+    }
+  }
+  assert.equal(new Set(DAYS.flatMap((d) => d.cases.map((c) => c.id))).size, 4 * RUN_SIZE, 'unique case ids');
+});
+
+test('make-dist still refuses while placeholders remain, and names exactly 6 puzzle placeholders', async () => {
+  const { placeholderProblems } = await import('../tools/make-dist.mjs');
+  assert.ok(placeholderProblems(root).some((p) => /^6 puzzle record\(s\) are placeholders/.test(p)), placeholderProblems(root).join('; '));
 });
