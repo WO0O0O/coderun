@@ -9,7 +9,7 @@ export const LAUNCH_DAY = '2026-11-24';
 export const LAUNCH_DAY_IS_PLACEHOLDER = true;
 const [LY, LM, LD] = LAUNCH_DAY.split('-').map(Number);
 export const LAUNCH = { y: LY, m: LM - 1, d: LD }; // m is a JS month index (0 to 11)
-export const BACKLOG_DAYS = 6; // days -6 to -1 are published before launch so a new player has something in the archive (6 before, 30 after)
+export const BACKLOG_DAYS = 2; // days -2 and -1 are published before launch so a new player has something in the archive (S9: 10 days in all, days -2 to 7, 5 cases a day)
 
 const MS_DAY = 86400000;
 const utcDay = (y, m, d) => Math.floor(Date.UTC(y, m, d) / MS_DAY);
@@ -21,10 +21,10 @@ export function dayNumberOf(date) {
 export function dateOfDay(n) {
   return new Date(LAUNCH.y, LAUNCH.m, LAUNCH.d + n, 12, 0, 0);
 }
-// Shown to the player: day -6 is puzzle #1, launch day 0 is #7, day 30 is #37 (one number per published day, offset by the backlog).
+// Shown to the player: day -2 is puzzle #1, launch day 0 is #3, day 7 is #10 (one number per published day, offset by the backlog).
 export const puzzleNumber = (n) => n + BACKLOG_DAYS + 1;
 
-// The puzzle published for a day number, or null (before day -6, after the last day, or no data). No wrapping: a day is never repeated.
+// The puzzle published for a day number, or null (before day -2, after the last day, or no data). No wrapping: a day is never repeated.
 export function puzzleFor(pool, n) {
   if (!Array.isArray(pool)) return null;
   return pool.find((p) => p.day === n) || null;

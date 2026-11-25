@@ -103,7 +103,7 @@ function setMode(m) {
 }
 
 // ---------- play flow ----------
-// PLACEHOLDER days (35 of 37): the button records a full run so the result, share, streak and archive screens can be exercised.
+// PLACEHOLDER days (8 of 10): the button records a full run so the result, share, streak and archive screens can be exercised.
 function finishPlaceholder() {
   const v = S.view;
   if (!v || v.entry) return;

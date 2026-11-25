@@ -1,6 +1,6 @@
 // Writes the real days (day 0 and day 1, five cases each) into data/puzzles.json from dev/cases-source.mjs. Every query is run on TWO SQLite
 // builds (sql.js and node:sqlite). The file is written only if the engines agree with each other AND with the hand-derived values in the source,
-// alternatives pass, mutants fail, and READ answers follow their rule. Placeholder days are created for the other days of day -6 to 30.
+// alternatives pass, mutants fail, and READ answers follow their rule. Placeholder days are created for the other days of day -2 to 7 (10 days, S9: 5 cases x 10 days).
 // Usage: node dev/make-cases.mjs   (dev only, not shipped). All data is made up.
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -45,8 +45,8 @@ function build(c) {
 }
 
 const f = join(root, 'data', 'puzzles.json');
-const real = new Map(DAYS.map((d) => [d.day, { v: 1, id: 'run-' + String(d.day + 7).padStart(4, '0'), lang: 'sql', day: d.day, cases: d.cases.map(build) }]));
+const real = new Map(DAYS.map((d) => [d.day, { v: 1, id: 'run-' + String(d.day + 3).padStart(4, '0'), lang: 'sql', day: d.day, cases: d.cases.map(build) }]));
 const out = [];
-for (let day = -6; day <= 30; day++) out.push(real.get(day) || { v: 1, id: 'run-' + String(day + 7).padStart(4, '0'), lang: 'sql', day, placeholder: true });
+for (let day = -2; day <= 7; day++) out.push(real.get(day) || { v: 1, id: 'run-' + String(day + 3).padStart(4, '0'), lang: 'sql', day, placeholder: true });
 writeFileSync(f, JSON.stringify(out, null, 1) + '\n');
 console.log('wrote', out.length, 'day records; real days:', [...real.keys()].join(', '), '| cases:', [...real.values()].flatMap((d) => d.cases.map((c) => c.id + ':' + c.kind + ':L' + c.level)).join(' '));

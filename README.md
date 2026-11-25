@@ -1,6 +1,6 @@
 # ROW HEIST (repo codename: coderun)
 
-Steal the right rows. One case a day. A daily data puzzle game. It starts with SQL; Python follows once the SQL version is finished. The brand names no language: the language is a label on each case ("ROW HEIST SQL #12").
+Steal the right rows. Five cases a day. A daily data puzzle game. It starts with SQL; Python follows once the SQL version is finished. The brand names no language: the language is a label on each case ("ROW HEIST SQL #12").
 
 Address (planned, not deployed): rowheist.wo0.dev. Remote: `git@github.com:WO0O0O/coderun.git` (private).
 

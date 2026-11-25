@@ -8,7 +8,7 @@
 .bar .seg{min-height:44px}
 
 /* stage: screens stack in one grid cell so exit and enter can overlap */
-.stage{position:relative;overflow-x:clip;display:grid;background:var(--black);min-height:calc(100vh - var(--bar-h, 59px));min-height:calc(100dvh - var(--bar-h, 59px))}
+.stage{position:relative;display:grid;background:var(--black);min-height:calc(100vh - var(--bar-h, 59px));min-height:calc(100dvh - var(--bar-h, 59px))}
 .scr{grid-area:1/1;position:relative;padding:var(--pad) 40px;display:flex;flex-direction:column;gap:18px;z-index:1;min-width:0}
 .scr[hidden]{display:none}
 .scr:focus{outline:none}
@@ -35,7 +35,8 @@
 .pill .big{font-family:var(--f-disp);font-size:26px;letter-spacing:.02em;text-transform:uppercase;font-weight:400}
 /* no free-floating guide lines : a diagonal that is not anchored to an element strikes through text */
 .scr>*{position:relative;z-index:1}
-.scr>.scene{position:absolute;z-index:0}
+/* full-bleed: the scene is one viewport wide and centred on it, so it ignores the .wrap max-width and the page padding; .app clips sideways at the viewport */
+.scr>.scene{position:absolute;z-index:0;left:calc(50% - 50vw);right:auto;width:100vw}
 
 /* home: a night skyline in perspective. The scene is a stack of layers (js/screens.js buildScene); motion.js moves them. */
 .scene{inset:0;width:100%;height:100%;display:block;overflow:hidden;overflow:clip;background:var(--black)}

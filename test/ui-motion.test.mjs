@@ -261,7 +261,7 @@ test('briefing: five skewed case cards with kind badge, level meter and a classi
   });
   assert.equal(doc.ids['#tgtLang'].textContent, 'SQL');
   assert.equal(doc.ids['#tgtTables'].textContent, String(tablesIn(day)));
-  assert.equal(doc.ids['#dashNo'].textContent, '#8');
+  assert.equal(doc.ids['#dashNo'].textContent, '#4');
   assert.match(doc.ids['#dashDate'].textContent, /25 Nov 2026/);
   assert.equal(doc.ids['#dashStreak'].textContent, '3');
   assert.equal(doc.ids['#tgtFlavour'].textContent, flavourFor(day, 1));

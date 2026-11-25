@@ -3,47 +3,19 @@
   "v": 1,
   "id": "run-0001",
   "lang": "sql",
-  "day": -6,
+  "day": -2,
   "placeholder": true
  },
  {
   "v": 1,
   "id": "run-0002",
   "lang": "sql",
-  "day": -5,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0003",
-  "lang": "sql",
-  "day": -4,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0004",
-  "lang": "sql",
-  "day": -3,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0005",
-  "lang": "sql",
-  "day": -2,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0006",
-  "lang": "sql",
   "day": -1,
   "placeholder": true
  },
  {
   "v": 1,
-  "id": "run-0007",
+  "id": "run-0003",
   "lang": "sql",
   "day": 0,
   "cases": [
@@ -752,7 +724,7 @@
  },
  {
   "v": 1,
-  "id": "run-0008",
+  "id": "run-0004",
   "lang": "sql",
   "day": 1,
   "cases": [
@@ -1392,205 +1364,44 @@
  },
  {
   "v": 1,
-  "id": "run-0009",
+  "id": "run-0005",
   "lang": "sql",
   "day": 2,
   "placeholder": true
  },
  {
   "v": 1,
-  "id": "run-0010",
+  "id": "run-0006",
   "lang": "sql",
   "day": 3,
   "placeholder": true
  },
  {
   "v": 1,
-  "id": "run-0011",
+  "id": "run-0007",
   "lang": "sql",
   "day": 4,
   "placeholder": true
  },
  {
   "v": 1,
-  "id": "run-0012",
+  "id": "run-0008",
   "lang": "sql",
   "day": 5,
   "placeholder": true
  },
  {
   "v": 1,
-  "id": "run-0013",
+  "id": "run-0009",
   "lang": "sql",
   "day": 6,
   "placeholder": true
  },
  {
   "v": 1,
-  "id": "run-0014",
+  "id": "run-0010",
   "lang": "sql",
   "day": 7,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0015",
-  "lang": "sql",
-  "day": 8,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0016",
-  "lang": "sql",
-  "day": 9,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0017",
-  "lang": "sql",
-  "day": 10,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0018",
-  "lang": "sql",
-  "day": 11,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0019",
-  "lang": "sql",
-  "day": 12,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0020",
-  "lang": "sql",
-  "day": 13,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0021",
-  "lang": "sql",
-  "day": 14,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0022",
-  "lang": "sql",
-  "day": 15,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0023",
-  "lang": "sql",
-  "day": 16,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0024",
-  "lang": "sql",
-  "day": 17,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0025",
-  "lang": "sql",
-  "day": 18,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0026",
-  "lang": "sql",
-  "day": 19,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0027",
-  "lang": "sql",
-  "day": 20,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0028",
-  "lang": "sql",
-  "day": 21,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0029",
-  "lang": "sql",
-  "day": 22,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0030",
-  "lang": "sql",
-  "day": 23,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0031",
-  "lang": "sql",
-  "day": 24,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0032",
-  "lang": "sql",
-  "day": 25,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0033",
-  "lang": "sql",
-  "day": 26,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0034",
-  "lang": "sql",
-  "day": 27,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0035",
-  "lang": "sql",
-  "day": 28,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0036",
-  "lang": "sql",
-  "day": 29,
-  "placeholder": true
- },
- {
-  "v": 1,
-  "id": "run-0037",
-  "lang": "sql",
-  "day": 30,
   "placeholder": true
  }
 ]
