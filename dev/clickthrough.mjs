@@ -90,13 +90,15 @@ const probe = `
   ${STUB === 'noop' ? 'Element.prototype.animate = function () { return undefined; };' : ''}
   ${BREAK_BOOT ? "const sa = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (this.id === 'motionBtn' && k === 'aria-pressed') throw new Error('injected boot failure'); return sa.call(this, k, v); };" : ''}
   ${BLOCK_STORAGE ? "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });" : ''}
-  ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('rowheist.v1')) { const e = (puzzle, arch) => ({ solved: true, attempts: 1, score: 100, hint: false, tries: ['hit'], runs: 1, puzzle, arch, ts: 1 });
+  ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('rowheist.v1')) { const e = (puzzle, arch) => ({ results: ['hit', 'hit', 'hit', 'miss', 'miss'], score: 3, runs: 0, puzzle, arch, ts: 1 });
     localStorage.setItem('rowheist.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-6': e(1, true), '-5': e(2, true), '-3': e(4, true), '0': e(7, false), '1': e(8, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
   window.__tl = []; window.__frames = []; window.__csp = []; window.__flashes = 0; window.__lastInput = 0; window.__inputs = [];
   document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);
   ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { window.__lastInput = performance.now(); window.__inputs.push(window.__lastInput); }, true));
   document.addEventListener('rowheist:transition', (e) => { window.__tl.push(Object.assign({}, e.detail, { t: performance.now(), input: window.__lastInput, flashes: window.__flashes })); window.__flashes = 0; });
   let last = 0; const loop = (t) => { if (last) window.__frames.push([t, t - last]); last = t; if (window.__frames.length < 40000) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  window.__splashes = [];
+  document.addEventListener('DOMContentLoaded', () => { const sp = document.getElementById('splash'); if (sp) new MutationObserver(() => { if (!sp.hidden) window.__splashes.push({ t0: performance.now(), t1: null, word: document.getElementById('spWord').textContent, tone: sp.dataset.tone }); else if (window.__splashes.length && window.__splashes[window.__splashes.length - 1].t1 === null) window.__splashes[window.__splashes.length - 1].t1 = performance.now(); }).observe(sp, { attributes: true, attributeFilter: ['hidden'] }); });
   document.addEventListener('DOMContentLoaded', () => { const f = document.getElementById('flash'); if (f) new MutationObserver(() => { if (!f.hidden) window.__flashes++; }).observe(f, { attributes: true, attributeFilter: ['hidden'] }); });
 })();`;
 await cdp('Page.addScriptToEvaluateOnNewDocument', { source: probe });
@@ -119,6 +121,7 @@ async function state(name, wantShot = true) {
   const m = await ev(`(() => { const de = document.documentElement; let min = 99, who = ''; document.querySelectorAll('.stage *, .bar *').forEach((e) => { if (e.closest('svg') || e.closest('[hidden]') || e.offsetParent === null || !e.childNodes.length) return; if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return; if (getComputedStyle(e).position === 'absolute' && e.className && String(e.className).includes('sr')) return; const s = parseFloat(getComputedStyle(e).fontSize); if (s < min) { min = s; who = e.tagName + '.' + e.className; } }); return { sw: de.scrollWidth, iw: window.innerWidth, body: parseFloat(getComputedStyle(document.body).fontSize), app: parseFloat(getComputedStyle(document.getElementById('app')).fontSize), minFont: min, who, screen: document.getElementById('app').dataset.screen, motion: document.getElementById('app').dataset.motion, h: Math.max(de.scrollHeight, document.body.scrollHeight) }; })()`);
   check(`${name}: no horizontal scroll`, m.sw <= m.iw, `scrollWidth ${m.sw} vs ${m.iw}`);
   check(`${name}: text 16px or more`, m.minFont >= 16, `min ${m.minFont}px (${m.who})`);
+  if (m.screen === 'call' && W > 1000) check(`${name}: no vertical page scroll on the case screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
   const au = await ev(AUDIT_SRC);
   if (au.calls.length) LAYOUT.calls = au.calls;
   for (const k of ['overlap', 'clip', 'outside']) {
@@ -145,6 +148,56 @@ async function harvest() {
     const budget = x.from ? (x.used === 'shatter' ? 800 : 450) : (BUD[x.used] || 450);
     allRows.push({ edge: `${x.from || '-'}>${x.to}`, kind: x.kind, used: x.used, ms: x.ms, inputToSettled: x.input ? Math.round(x.t - x.input) : null, budget, ok: x.skipped || x.ms <= budget, skipped: x.skipped, flashes: x.flashes, medFrame: fr.length ? +fr[Math.floor(fr.length / 2)].toFixed(1) : null, worstFrame: fr.length ? +fr[fr.length - 1].toFixed(1) : null, fallback: x.fallback });
   });
+}
+
+// ---- helpers for playing a run through real input ----
+const splashShots = {};
+const DAY0 = [
+  { kind: 'write', text: "SELECT customer FROM subscriptions WHERE plan = 'team'", want: 'hit' },
+  { kind: 'read', text: '5', want: 'hit' },
+  { kind: 'write', text: "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status = 'active' GROUP BY plan", want: 'hit' },
+  { kind: 'read', text: '2', want: 'miss' },
+  { kind: 'write', text: "SELECT customer, mrr, SUM(mrr) OVER (ORDER BY id) AS running FROM subscriptions WHERE status = 'active'", want: 'hit' },
+];
+const DAY1 = [
+  { kind: 'read', text: '2', want: 'hit' },
+  { kind: 'write', text: "SELECT customer_id, SUM(total) AS revenue FROM orders WHERE status = 'paid' GROUP BY customer_id", want: 'hit' },
+  { kind: 'read', text: '1', want: 'miss' },
+  { kind: 'write', text: "SELECT c.name FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.status = 'paid')", want: 'hit' },
+  { kind: 'read', text: '50', want: 'hit' },
+];
+const waitCase = (i) => ev("new Promise((res) => { const t0 = Date.now(); const iv = setInterval(() => { const ok = document.getElementById('app').dataset.screen === 'call' && document.getElementById('recap').textContent.includes('Case " + (i + 1) + " of 5') && !document.getElementById('pzSubmit').disabled; if (ok || Date.now() - t0 > 8000) { clearInterval(iv); res(ok); } }, 30); })");
+const setField = async (kind, text) => {
+  const id = kind === 'write' ? 'pzEditor' : 'pzAnswer';
+  await ev(`(() => { const e = document.getElementById('${id}'); e.focus(); e.value = ''; })()`);
+  if (text) await cdp('Input.insertText', { text });
+};
+const splashesNow = () => ev('window.__splashes.length');
+const waitSplash = (count) => ev("new Promise((res) => { const t0 = Date.now(); const iv = setInterval(() => { const a = window.__splashes; const l = a[a.length - 1]; if ((a.length > " + count + " && l.t1 !== null) || Date.now() - t0 > 8000) { clearInterval(iv); res(a.length > " + count + " ? { word: l.word, tone: l.tone, ms: Math.round(l.t1 - l.t0) } : null); } }, 15); })");
+// Answers case i of a run and returns what the splash showed. On the last case it waits for the wipe to the result screen.
+async function answerCase(script, i, last) {
+  check('case ' + (i + 1) + ' is on screen with its input ready', await waitCase(i), '');
+  const st = script[i];
+  await setField(st.kind, st.text);
+  const c = await splashesNow();
+  const n = await tlen();
+  await click('#pzSubmit');
+  if (shotDir && !splashShots[st.want]) { splashShots[st.want] = 1; await sleep(230); const shot = await cdp('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(shotDir, 'splash-' + st.want + '.png'), Buffer.from(shot.data, 'base64')); }
+  const sp = await waitSplash(c);
+  if (last) await waitTl(n);
+  return sp;
+}
+async function playRun(script, label, shots) {
+  const seen = [];
+  for (let i = 0; i < script.length; i++) {
+    if (shots) await state(label + '-case-' + (i + 1));
+    const sp = await answerCase(script, i, i === script.length - 1);
+    seen.push(sp);
+    check(label + ' case ' + (i + 1) + ': splash says ' + (script[i].want === 'hit' ? 'CRACKED' : 'BUSTED'), !!sp && sp.word === (script[i].want === 'hit' ? 'CRACKED' : 'BUSTED') && sp.tone === script[i].want, JSON.stringify(sp));
+    check(label + ' case ' + (i + 1) + ': splash is short (700 ms plus 60 ms of frame slack)', !!sp && sp.ms <= 760, JSON.stringify(sp) + ' (SANITY under load)');
+  }
+  await sleep(450);
+  return seen;
 }
 
 // ---- layout audit (runs in the page after every settled screen state) ----
@@ -310,71 +363,89 @@ try {
     check('failed data load shows the error screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")).startsWith('Could not load'), first);
     await state('err-load');
   } else if (CASES) {
-    // The two real cases, end to end, through real input: today is day 1 (READ); day 0 (WRITE) is played from the archive.
+    // The ten real cases through real input: today is day 1 (READ, WRITE, READ, WRITE, READ); day 0 is played from the archive.
     const val = (id) => ev(`document.getElementById('${id}').value`);
     const txt = (id) => ev(`document.getElementById('${id}').textContent`);
     const engineReqs = () => ev("performance.getEntriesByType('resource').filter((e) => /\\/(vendor|worker)\\//.test(e.name)).length");
-    const typeInto = async (id, text) => { await ev(`(() => { const e = document.getElementById('${id}'); e.focus(); e.value = ''; })()`); await cdp('Input.insertText', { text }); };
-    const mod = async (k, m) => { await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code: k, windowsVirtualKeyCode: k === 'Enter' ? 13 : k === 'Tab' ? 9 : 0, modifiers: m }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: k === 'Enter' ? 13 : k === 'Tab' ? 9 : 0, modifiers: m }); };
+    const mod = async (k, m) => { await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code: k, windowsVirtualKeyCode: k === 'Enter' ? 13 : k === 'Tab' ? 9 : k === 'Escape' ? 27 : 0, modifiers: m }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: k === 'Enter' ? 13 : k === 'Tab' ? 9 : k === 'Escape' ? 27 : 0, modifiers: m }); };
     check('app boots (data-ready)', ready === '1', ready);
     await sleep(700);
-    await ev("document.getElementById('menuPlay').focus()");
+    const ringOff = await ev("(() => { const e = document.activeElement; const cs = getComputedStyle(e); return e.id === 'menuPlay' && cs.outlineStyle === 'none' && !/6px/.test(cs.boxShadow); })()");
+    check('home on load: Play has focus but NO focus ring for a mouse user', ringOff, await ev("(() => { const cs = getComputedStyle(document.activeElement); return document.activeElement.id + ' outline ' + cs.outlineStyle + ' shadow ' + cs.boxShadow; })()"));
     await state('home');
-    let n = await tlen(); await key('Enter'); await waitTl(n); await state('dash-read');
-    check('dash shows the real READ case', (await txt('ctxQ')).includes('pro row'), await txt('ctxQ'));
-    n = await tlen(); await click('[data-go="call"]'); await waitTl(n); await state('puzzle-read');
-    check('READ: the query and both tables are shown, no editor', (await ev("!document.getElementById('pzQueryBox').hidden && document.querySelectorAll('#pzTables table').length === 2 && document.getElementById('pzWrite').hidden")), '');
-    check('READ: the answer box has focus', (await ev('document.activeElement && document.activeElement.id')) === 'pzAnswer', '');
-    check('engine not requested for a READ puzzle', (await engineReqs()) === 0, String(await engineReqs()));
-    await typeInto('pzAnswer', 'abc'); await click('#pzRun'); await sleep(150);
-    check('READ: text is an input error and uses no attempt', (await txt('pzStatus')).includes('number') && (await txt('pzAttempt')) === 'Attempt 1 of 5', await txt('pzStatus') + ' / ' + await txt('pzAttempt'));
-    await typeInto('pzAnswer', '2'); await click('#pzRun'); await sleep(150);
-    check('READ: a wrong number uses one attempt, no row counts or answers leaked', (await txt('pzAttempt')) === 'Attempt 2 of 5' && !/\b4\b/.test(await txt('pzStatus')), await txt('pzStatus'));
-    await click('#pzHintBtn'); await sleep(100);
-    check('READ: the hint shows with its cost', (await txt('pzHint')).includes('10 points'), await txt('pzHint'));
-    await state('puzzle-read-played');
-    await typeInto('pzAnswer', '4'); await key('Enter'); await sleep(250);
-    check('READ: the right answer finishes the case and offers the result', await ev("!document.getElementById('pzDoneRow').hidden && document.getElementById('pzRun').disabled"), await txt('pzStatus'));
-    n = await tlen(); await click('#pzDone'); await waitTl(n); await sleep(500); await state('reveal-read');
-    check('READ result: attempt 2 with the hint scores 70', (await txt('scoreNum')) === '70', await txt('scoreNum'));
-    check('READ result: the idea and the shown query come back as text', (await txt('revIdea')).includes('LEFT JOIN') && (await txt('revRef')).includes('FROM users'), '');
-    n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-read');
-    check('share line names ROW HEIST SQL and shows tiles for both attempts', await ev("/^ROW HEIST SQL #8  2\\/5\\n□■\\n/.test(document.getElementById('shareTxt').textContent)"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    check('engine not requested on home', (await engineReqs()) === 0, String(await engineReqs()));
+    await key('ArrowDown'); await sleep(120);
+    check('after the first key press the focus ring shows (keyboard focus is visible)', await ev("(() => { const cs = getComputedStyle(document.activeElement); return document.activeElement.id !== 'menuPlay' && cs.outlineStyle !== 'none'; })()"), await ev("getComputedStyle(document.activeElement).outlineStyle"));
+    await key('ArrowUp'); await sleep(120);
+    let n = await tlen(); await key('Enter'); await waitTl(n); await state('dash-day1');
+    check('dash lists the five cases, easy to hard, and says nothing about the answers', await ev("document.querySelectorAll('#ctxDl dt').length === 6 && /Case 1/.test(document.getElementById('ctxDl').textContent) && /level 5/.test(document.getElementById('ctxDl').textContent)"), await txt('ctxDl'));
+    n = await tlen(); await click('[data-go="call"]'); await waitTl(n);
+    check('case 1 (READ): the query and the tables are shown, the answer box has focus, there is no Run button', await ev("!document.getElementById('pzQueryBox').hidden && document.querySelectorAll('#pzTables table').length === 1 && document.activeElement.id === 'pzAnswer' && document.getElementById('pzRun').hidden"), '');
+    check('engine still not requested for a READ case', (await engineReqs()) === 0, String(await engineReqs()));
+    await setField('read', 'abc'); await click('#pzSubmit'); await sleep(200);
+    check('READ: text is an input error, the answer is not used up and no splash appears', (await txt('pzStatus')).includes('number') && (await splashesNow()) === 0 && (await txt('recap')).includes('Case 1 of 5'), await txt('pzStatus'));
+    // case 1 right, case 2 (WRITE): errors and runs are free, then one submit
+    let sp = await answerCase(DAY1, 0, false);
+    check('case 1 right: CRACKED', sp && sp.word === 'CRACKED', JSON.stringify(sp));
+    check('case 1 splash is short (SANITY under load)', sp && sp.ms <= 760, JSON.stringify(sp));
+    check('case 2 (WRITE): Run and Submit are there, the editor has focus, no hint button anywhere', await ev("!document.getElementById('pzRun').hidden && document.activeElement.id === 'pzEditor' && !document.getElementById('pzHintBtn')"), '');
+    await state('case-2-write');
+    await setField('write', 'SELEC 1'); await click('#pzSubmit'); await sleep(500);
+    check('WRITE: a syntax error on Submit shows the message and does NOT use the Submit', (await txt('pzStatus')).includes('syntax error') && (await txt('pzStatus')).includes('submit is not used') && (await txt('recap')).includes('Case 2 of 5') && (await splashesNow()) === 1, await txt('pzStatus'));
+    await setField('write', 'SELECT 1 AS "<img src=x onerror=alert(1)>"'); await mod('Enter', process.platform === 'darwin' ? 4 : 2);
+    await ev('new Promise((r) => { const t0 = Date.now(); const i = setInterval(() => { if (document.querySelector("#pzResult table") || Date.now() - t0 > 8000) { clearInterval(i); r(); } }, 50); })'); await sleep(200);
+    check('WRITE: Cmd or Ctrl + Enter runs the query and shows the result without judging it (no splash, same case)', (await ev("!!document.querySelector('#pzResult table')")) && (await splashesNow()) === 1 && (await txt('recap')).includes('Case 2 of 5') && (await txt('pzStatus')).includes('Submit when you are ready'), await txt('pzStatus'));
+    check('WRITE: markup in a column name stays plain text (no element created)', await ev("document.querySelectorAll('#pzResult img, #pzStatus img').length === 0 && document.querySelector('#pzResult th').textContent === '<img src=x onerror=alert(1)>'"), '');
+    check('the engine was requested only now, by the first run', (await engineReqs()) > 0, String(await engineReqs()));
+    await state('case-2-write-result');
+    await ev("document.getElementById('pzEditor').focus(); document.getElementById('pzEditor').value = 'a'; document.getElementById('pzEditor').setSelectionRange(1, 1)"); await mod('Tab', 0);
+    check('WRITE: Tab indents (two spaces) and keeps focus in the box', (await val('pzEditor')) === 'a  ' && (await ev('document.activeElement.id')) === 'pzEditor', JSON.stringify(await val('pzEditor')));
+    await mod('Escape', 0); await mod('Tab', 0);
+    check('WRITE: Esc then Tab leaves the editor (the keyboard is never trapped)', (await ev('document.activeElement && document.activeElement.id')) !== 'pzEditor', await ev('document.activeElement && document.activeElement.id'));
+    sp = await answerCase(DAY1, 1, false);
+    check('case 2 submitted with the right query: CRACKED', sp && sp.word === 'CRACKED', JSON.stringify(sp));
+    // reload in the middle of the run: the run resumes at case 3, the answered cases are not given back
+    await harvest();
+    await cdp('Page.reload');
+    { const t1 = Date.now(); while (Date.now() - t1 < 8000 && !(await ev("document.getElementById('app') && document.getElementById('app').dataset.ready === '1'"))) await sleep(25); }
+    await sleep(600);
+    check('after a reload mid-run, Home offers to continue', (await txt('playNo')) === 'continue', await txt('playNo'));
+    n = await tlen(); await key('Enter'); await waitTl(n);
+    check('dash says how many cases are done', (await txt('dashActions')).includes('2 of 5 done'), await txt('dashActions'));
+    n = await tlen(); await click('[data-go="call"]'); await waitTl(n);
+    check('the run resumes at case 3', await waitCase(2), await txt('recap'));
+    check('progress pips show two cracked cases', await ev("[...document.querySelectorAll('#pips li')].map((l) => l.className).join() === 'hit,hit,cur,,'"), await ev("[...document.querySelectorAll('#pips li')].map((l) => l.className).join()"));
+    // case 3 wrong (the tempting answer), 4 right, 5 right
+    sp = await answerCase(DAY1, 2, false);
+    check('case 3 answered with the tempting wrong number: BUSTED', sp && sp.word === 'BUSTED' && sp.tone === 'miss', JSON.stringify(sp));
+    await state('case-4-write');
+    sp = await answerCase(DAY1, 3, false);
+    check('case 4 right', sp && sp.word === 'CRACKED', JSON.stringify(sp));
+    await state('case-5-read');
+    sp = await answerCase(DAY1, 4, true);
+    check('case 5 right', sp && sp.word === 'CRACKED', JSON.stringify(sp));
+    await sleep(500);
+    check('the calling card shows 4 of 5 and one row per case with right or wrong', (await txt('scoreNum')) === '4' && (await ev("[...document.querySelectorAll('#revList .rv-st')].map((e) => e.textContent).join()")) === 'Cracked,Cracked,Busted,Cracked,Cracked', await ev("[...document.querySelectorAll('#revList .rv-st')].map((e) => e.textContent).join()"));
+    await state('reveal-day1');
+    n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-day1');
+    check('share line is spoiler-free: ROW HEIST SQL, 4/5 and five tiles', await ev("/^ROW HEIST SQL #8  4\\/5\\n■■□■■\\n/.test(document.getElementById('shareTxt').textContent)"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    // day 0 from the archive
     n = await tlen(); await click('[data-go="arch"]'); await waitTl(n); await state('archive-cases');
     await click('[data-day="0"]'); await sleep(200);
     n = await tlen(); await click('[data-play]'); await waitTl(n);
-    n = await tlen(); await click('[data-go="call"]'); await waitTl(n); await state('puzzle-write');
-    check('WRITE: the editor and the table are shown, no query box', await ev("!document.getElementById('pzWrite').hidden && document.getElementById('pzQueryBox').hidden && document.querySelectorAll('#pzTables table').length === 1"), '');
-    check('WRITE: the editor has focus and no engine request yet', (await ev('document.activeElement && document.activeElement.id')) === 'pzEditor' && (await engineReqs()) === 0, String(await engineReqs()));
-    await typeInto('pzEditor', ''); await click('#pzRun'); await sleep(300);
-    check('WRITE: an empty query is an input error and uses no attempt', (await txt('pzStatus')).includes('Write a query') && (await txt('pzAttempt')) === 'Attempt 1 of 5', await txt('pzStatus'));
-    await typeInto('pzEditor', 'SELECT 1 AS "<img src=x onerror=alert(1)>"'); await mod('Enter', process.platform === 'darwin' ? 4 : 2);
-    await ev('new Promise((r) => { const t0 = Date.now(); const i = setInterval(() => { if (document.querySelector("#pzResult table") || Date.now() - t0 > 8000) { clearInterval(i); r(); } }, 50); })');
-    await sleep(200);
-    check('WRITE: Cmd or Ctrl + Enter runs the query; the engine was requested only now', (await engineReqs()) > 0 && (await ev("!!document.querySelector('#pzResult table')")), String(await engineReqs()));
-    check('WRITE: markup in a column name stays plain text (no element created)', await ev("document.querySelectorAll('#pzResult img, #pzVerdict img, #pzStatus img').length === 0 && document.querySelector('#pzResult th').textContent === '<img src=x onerror=alert(1)>'"), await ev("document.querySelector('#pzResult th') && document.querySelector('#pzResult th').textContent"));
-    check('WRITE: the verdict has no row counts and says columns differ; one attempt used', (await txt('pzVerdict')).includes('number of columns is different') && !/\d/.test(await txt('pzVerdict')) && (await txt('pzAttempt')) === 'Attempt 2 of 5', await txt('pzVerdict') + ' / ' + await txt('pzAttempt'));
-    await state('puzzle-write-result');
-    await typeInto('pzEditor', 'SELEC 1'); await click('#pzRun'); await sleep(400);
-    check('WRITE: a syntax error is shown as text and uses no attempt', (await txt('pzStatus')).includes('syntax error') && (await txt('pzStatus')).includes('does not use an attempt') && (await txt('pzAttempt')) === 'Attempt 2 of 5', await txt('pzStatus'));
-    await ev("document.getElementById('pzEditor').focus()"); await ev("document.getElementById('pzEditor').value = 'a'; document.getElementById('pzEditor').setSelectionRange(1, 1)"); await mod('Tab', 0);
-    check('WRITE: Tab indents (two spaces) and keeps focus in the box', (await val('pzEditor')) === 'a  ' && (await ev('document.activeElement.id')) === 'pzEditor', JSON.stringify(await val('pzEditor')));
-    await ev("document.getElementById('pzEditor').focus()"); await mod('Escape', 0); await mod('Tab', 0);
-    check('WRITE: Esc then Tab leaves the editor (the keyboard is never trapped)', (await ev('document.activeElement && document.activeElement.id')) !== 'pzEditor', await ev('document.activeElement && document.activeElement.id'));
-    await typeInto('pzEditor', "SELECT plan, COUNT(*) AS n\n  FROM subscriptions WHERE status = 'active' GROUP BY plan;");
-    await click('#pzRun'); await ev('new Promise((r) => { const t0 = Date.now(); const i = setInterval(() => { if (!document.getElementById("pzDoneRow").hidden || Date.now() - t0 > 8000) { clearInterval(i); r(); } }, 50); })');
-    check('WRITE: a correct query (with a trailing semicolon) finishes the case and focus moves to the result button', await ev("!document.getElementById('pzDoneRow').hidden && document.activeElement.id === 'pzDone'"), await txt('pzStatus') + ' / ' + await ev('document.activeElement.id'));
-    await state('puzzle-write-solved');
-    n = await tlen(); await click('#pzDone'); await waitTl(n); await sleep(500); await state('reveal-write');
-    check('WRITE result: attempt 2 scores 80 and the model answer is shown', (await txt('scoreNum')) === '80' && (await txt('revRef')).includes('GROUP BY plan'), await txt('scoreNum'));
-    n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-write');
-    check('share line for the WRITE case', await ev("/^ROW HEIST SQL #7  2\\/5\\n▣■\\n/.test(document.getElementById('shareTxt').textContent)") || await ev("/^ROW HEIST SQL #7  2\\/5\\n□■\\n/.test(document.getElementById('shareTxt').textContent)"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
-    check('both plays are stored under rowheist.v1 langs.sql', await ev("(() => { const o = JSON.parse(localStorage.getItem('rowheist.v1')); const d = o.langs.sql.days; return !!d[0] && !!d[1] && d[0].score === 80 && d[1].score === 70 && d[1].hint === true; })()"), '');
+    check('archive play shows the streak banner', await ev("[...document.querySelectorAll('[data-banner]')].some((b) => !b.hidden && b.offsetParent !== null)"), '');
+    n = await tlen(); await click('[data-go="call"]'); await waitTl(n);
+    await playRun(DAY0, 'day 0', true);
+    check('day 0 calling card shows 4 of 5', (await txt('scoreNum')) === '4', await txt('scoreNum'));
+    await state('reveal-day0');
+    check('both days are stored under rowheist.v1 langs.sql with five results and no open run left', await ev("(() => { const o = JSON.parse(localStorage.getItem('rowheist.v1')); const d = o.langs.sql.days; return !!d[0] && !!d[1] && d[1].score === 4 && d[0].score === 4 && d[1].results.join() === 'hit,hit,miss,hit,hit' && d[0].results.join() === 'hit,hit,hit,miss,hit' && o.langs.sql.open === undefined; })()"), '');
     n = await tlen(); await click('[data-go="home"]'); await waitTl(n);
+    check('home after the run shows the day score', (await txt('playNo')) === 'played 4/5', await txt('playNo'));
   } else {
     // mode: the player's explicit choice is set through the in-game toggle (U4); with --prm the OS default is Calm
     const cur = await ev("document.getElementById('app').dataset.motion");
     check('Play today has default focus', (await ev('document.activeElement && document.activeElement.id')) === 'menuPlay', '');
+    check('home on load: no focus ring for a mouse user', await ev("(() => { const cs = getComputedStyle(document.activeElement); return cs.outlineStyle === 'none' && !/6px/.test(cs.boxShadow); })()"), '');
     if (PRM) check('reduced motion: Calm is the default', cur === 'calm', cur);
     if (!PRM && cur !== MODE) { const n = await tlen(); await click('#motionBtn'); await sleep(100); check('toggle switches mode at once', (await ev("document.getElementById('app').dataset.motion")) === MODE, ''); void n; }
     await ev("document.getElementById('menuPlay').focus()");
@@ -385,13 +456,9 @@ try {
     n = await tlen(); await click('[data-go="call"]'); r = await waitTl(n); await state('puzzle');
     // today is a placeholder case on most dates; on the launch day (day 0) it is the real WRITE case, which is finished with the right query
     const realToday = await ev("document.getElementById('pzPlaceholder').hidden");
-    check('puzzle screen: placeholder block for a placeholder case, real puzzle block for a real one', await ev("document.getElementById('pzPlaceholder').hidden !== document.getElementById('pz').hidden"), String(realToday));
-    if (realToday) {
-      await ev("(() => { const e = document.getElementById('pzEditor'); e.focus(); e.value = ''; })()"); await cdp('Input.insertText', { text: "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status = 'active' GROUP BY plan" });
-      await click('#pzRun'); await ev('new Promise((r) => { const t0 = Date.now(); const i = setInterval(() => { if (!document.getElementById("pzDoneRow").hidden || Date.now() - t0 > 8000) { clearInterval(i); r(); } }, 50); })');
-      n = await tlen(); await click('#pzDone');
-    } else { n = await tlen(); await click('#lockCall'); }
-    if (MODE === 'full' && !BLOCK_MOTION && !STUB) {
+    check('case screen: placeholder block for a placeholder day, the real case block for a real one', await ev("document.getElementById('pzPlaceholder').hidden !== document.getElementById('pz').hidden"), String(realToday));
+    if (realToday) { await playRun(DAY0, 'launch day', false); n = await tlen() - 1; } else { n = await tlen(); await click('#lockCall'); }
+    if (!realToday && MODE === 'full' && !BLOCK_MOTION && !STUB) {
       await sleep(70); const c = await center('.bar #motionBtn'); const t1 = Date.now(); await mouse(c.x, c.y); r = await waitTl(n); const tSkip = Date.now() - t1;
       check('input during the reveal skips it to the end state', r.skipped === true || r.used === 'instant', JSON.stringify({ skipped: r.skipped, used: r.used }));
       check('skip settles within 300 ms of the input', tSkip < 450, tSkip + ' ms incl. 150 ms wait');
@@ -405,7 +472,7 @@ try {
     n = await tlen(); await click('[data-go="share"]'); r = await waitTl(n); await state('share');
     await click('#shareBtn'); await sleep(300);
     check('copy gives feedback', (await ev("!!document.querySelector('.copied')")), '');
-    check('share text under 100 characters and names ROW HEIST SQL', await ev("(() => { const t = document.getElementById('shareTxt').textContent; return t.length < 100 && t.startsWith('ROW HEIST SQL #'); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    check('share text under 100 characters, names ROW HEIST SQL and ends in n/5 with five tiles', await ev("(() => { const t = document.getElementById('shareTxt').textContent; return t.length < 100 && /^ROW HEIST SQL #\\d+  \\d\\/5\\n[■□]{5}\\n/.test(t); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
     // share -> archive -> play an earlier day -> dash (archive banner)
     n = await tlen(); await click('[data-go="arch"]'); r = await waitTl(n); await state('archive');
     const tiles = await ev("[...document.querySelectorAll('[data-day]')].map((b) => b.dataset.day + ':' + b.className.includes('un')).join()");
@@ -453,6 +520,7 @@ try {
 } catch (e) { fatal = e; }
 
 // ---- results ----
+const splashMs = (await ev('window.__splashes.map((s) => (s.t1 === null ? -1 : Math.round(s.t1 - s.t0)))').catch(() => [])) || [];
 await harvest();
 const rows = allRows, cspv = allCsp;
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
@@ -463,7 +531,7 @@ check('no CSP violations', cspv.length === 0, cspv.slice(0, 4).join(' || '));
 check('no request to a foreign origin', foreign.length === 0, foreign.slice(0, 4).join(' '));
 if (fatal) check('run completed', false, String(fatal.message || fatal));
 const failed = checks.filter((c) => !c.ok);
-const summary = { tag: TAG, size: `${W}x${H}`, mode: MODE, flags: { prm: PRM, blockMotion: BLOCK_MOTION, stub: STUB, blockFonts: BLOCK_FONTS, blockStorage: BLOCK_STORAGE, throttle: THROTTLE, hangMotion: HANG_MOTION, breakBoot: BREAK_BOOT }, layout: LAYOUT, states: reached.length, transitions: rows.length, checks: checks.length, failed: failed.length, expectedBlockedErrors: expected.length };
+const summary = { splashMs, tag: TAG, size: `${W}x${H}`, mode: MODE, flags: { prm: PRM, blockMotion: BLOCK_MOTION, stub: STUB, blockFonts: BLOCK_FONTS, blockStorage: BLOCK_STORAGE, throttle: THROTTLE, hangMotion: HANG_MOTION, breakBoot: BREAK_BOOT }, layout: LAYOUT, states: reached.length, transitions: rows.length, checks: checks.length, failed: failed.length, expectedBlockedErrors: expected.length };
 console.log(JSON.stringify(summary));
 rows.forEach((r) => console.log(`  ${r.edge.padEnd(14)} ${r.used.padEnd(8)} ${String(r.ms).padStart(4)} ms (budget ${r.budget}) in->settled ${r.inputToSettled} ms flashes ${r.flashes} frame med/worst ${r.medFrame}/${r.worstFrame}${r.skipped ? ' SKIPPED' : ''}${r.fallback ? ' fallback:' + r.fallback : ''}`));
 failed.forEach((c) => console.log('  FAIL: ' + c.name + ' :: ' + c.detail));

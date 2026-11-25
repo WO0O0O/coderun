@@ -6,7 +6,7 @@ export const MOTION = {
   easeBack: 'cubic-bezier(0.34,1.56,0.64,1)',
   wipeCover: 180, wipeUncover: 160, child: 140, stagger: 25,
   lockPop: 120, flash: 136,
-  markPop: 200, markDelay: 100,
+  markPop: 160, markDelay: 0,
   splashIn: 160, splashHold: 360, splashOut: 160, // result splash: slam in, hold, out (680 ms in all)
   entranceExit: 140, entranceTitle: 220, entranceScene: 300, entranceCascade: 150,
   zoomOut: 150, zoomIn: 220,
@@ -105,8 +105,9 @@ export function createMotion(doc = document) {
       await Promise.all([
         run(slab, [{ transform: 'translateX(-14%) scale(1.9)', opacity: 0 }, { transform: 'translateX(0) scale(1)', opacity: 1 }], { duration: MOTION.splashIn, easing: MOTION.easeBack, fill: 'both' })
           .then(() => hold(MOTION.splashHold))
-          .then(() => run(slab, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(8%) scale(.96)', opacity: 0 }], { duration: MOTION.splashOut, fill: 'both' })),
-        run(burst, [{ transform: 'scale(.25) rotate(-12deg)', opacity: 1 }, { transform: 'scale(1.35) rotate(0deg)', opacity: 0 }], { duration: total, easing: MOTION.easeOut, fill: 'both' }),
+          .then(() => Promise.all([run(slab, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(8%) scale(.96)', opacity: 0 }], { duration: MOTION.splashOut, fill: 'both' }), run(el, [{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.splashOut, easing: 'linear', fill: 'both' })])),
+        run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.splashIn, easing: 'linear', fill: 'backwards' }),
+        run(burst, [{ transform: 'scale(.25) rotate(-12deg)', opacity: 1 }, { transform: 'scale(1) rotate(0deg)', opacity: 0.9, offset: 0.45 }, { transform: 'scale(1.3) rotate(0deg)', opacity: 0 }], { duration: total, easing: MOTION.easeOut, fill: 'both' }),
         ...frags.map(([d, f], i) => run(d, [{ transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 }, { transform: 'translate(' + f[0] * R + 'px,' + f[1] * R * 0.6 + 'px) rotate(' + (i % 2 ? 140 : -140) + 'deg) scale(.4)', opacity: 0 }], { duration: 380, delay: 40 + i * 6, fill: 'both' })),
       ]);
     } finally {

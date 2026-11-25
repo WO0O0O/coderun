@@ -288,9 +288,14 @@ $('#menu').addEventListener('keydown', (e) => {
 });
 doc.addEventListener('visibilitychange', () => { if (doc.hidden) $('#app').setAttribute('data-hidden', ''); else $('#app').removeAttribute('data-hidden'); });
 
+// The top bar's real height (it grows when its buttons wrap), so a screen can be exactly one viewport tall with no page scroll.
+function fitBar() { const b = $('.bar'); if (b) $('#app').style.setProperty('--bar-h', b.offsetHeight + 'px'); }
+window.addEventListener('resize', fitBar);
+
 // ---------- boot ----------
 async function boot() {
   const tBoot = performance.now();
+  fitBar();
   buildStatic(doc);
   setEcho(doc, 'Play');
   fillSettings(doc, { mode: S.mode, persistent: store.persistent });
