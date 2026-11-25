@@ -42,7 +42,7 @@ export function ransom(el, text, rot) {
 
 // Home scene: receding flat bars (placeholder subject from the copy; replaced by table rows in the UI step), from a fixed seed so it never changes.
 export function buildScene(el) {
-  const VX = 1120, VY = 200;
+  const VX = 1120, VY = 60;
   let o = '', seed = 11;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   for (let x = -1400; x <= 3200; x += 260) o += '<line class="gl" x1="' + VX + '" y1="' + VY + '" x2="' + x + '" y2="900"/>';
@@ -52,8 +52,7 @@ export function buildScene(el) {
     for (let i = -7; i <= 14; i++) {
       const x0 = i * 200, x = VX + (x0 - VX) * s;
       if (x < -250 || x > 1750) continue;
-      if (k < 4 && x < 780) continue;
-      const h = (110 + rnd() * 560) * s, sk = h * 0.2, t = ((k + i) % 6 + 6) % 6;
+      const h = (k < 2 ? 110 + rnd() * 560 : 800 + rnd() * 500) * s, sk = h * 0.2, t = ((k + i) % 6 + 6) % 6;
       const c = (k === 0 && t > 1) ? 'h' : ['k', 'h', 'k', 'w', 'k', 'h'][t], cap = c === 'h' ? 'w' : 'h';
       o += '<polygon class="b-' + c + '" stroke-width="' + sw + '" points="' + x.toFixed(0) + ',' + gy.toFixed(0) + ' ' + (x + w).toFixed(0) + ',' + gy.toFixed(0) + ' ' + (x + w + sk).toFixed(0) + ',' + (gy - h).toFixed(0) + ' ' + (x + sk).toFixed(0) + ',' + (gy - h).toFixed(0) + '"/>';
       const cw = w * 0.3, ch = w * 0.18;

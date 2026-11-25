@@ -17,6 +17,9 @@ function validEntry(e) {
   if (!isInt(e.puzzle) || e.puzzle < 0 || e.puzzle > 1000) return null;
   return { results: e.results.slice(), score: e.score, runs: e.runs, puzzle: e.puzzle, arch: e.arch === true, ts: Number.isFinite(e.ts) ? e.ts : 0 };
 }
+// The format before the 5-case run (attempts, tries, solved, hint; no results list). Only pre-launch dev browsers hold it, so such a day is
+// dropped without a notice. Narrow on purpose: any other bad record is still reported as corrupt.
+const isLegacyDay = (e) => okObj(e) && !('results' in e) && isInt(e.attempts) && Array.isArray(e.tries);
 // A run in progress: the day and the results so far (fewer than RUN_SIZE).
 function validOpen(o) {
   if (!o || typeof o !== 'object' || !isInt(o.day) || o.day < -1000 || o.day > 1000) return null;
@@ -47,7 +50,7 @@ export function parseState(raw, lang = LANG) {
     for (const k of Object.keys(lv.days).slice(0, MAX_DAYS)) {
       const n = Number(k);
       const e = isInt(n) && String(n) === k ? validEntry(lv.days[k]) : null;
-      if (e) days[n] = e; else dropped = true;
+      if (e) days[n] = e; else if (!isLegacyDay(lv.days[k])) dropped = true;
     }
     s.langs[lang] = { days };
     if (lv.open !== undefined) { const op = validOpen(lv.open); if (op) s.langs[lang].open = op; else dropped = true; }
