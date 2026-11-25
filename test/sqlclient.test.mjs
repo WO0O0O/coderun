@@ -175,3 +175,28 @@ test('the worker file: one importScripts at a fixed vendor path, query_only afte
   assert.match(w, /const ROW_CAP = 500;/);
   assert.ok(!/fetch\(|XMLHttpRequest|eval\(|new Function/.test(w));
 });
+
+test('guard: a reply flagged restart is delivered, then the worker is terminated and the next run starts a fresh one', async () => {
+  let n = 0;
+  const f = fakeFactory((w, m) => {
+    if (m.cmd === 'init') w.reply({ id: m.id, ok: true });
+    else w.reply({ id: m.id, ok: true, columns: ['n'], rows: [[++n]], truncated: false, restart: n === 1 });
+  });
+  const c = createSqlClient({ WorkerCtor: f.W });
+  const r1 = await c.run(T, 'SELECT 1');
+  assert.equal(r1.ok, true);
+  assert.deepEqual(r1.result.rows, [[1]]);
+  assert.equal(f.all[0].terminated, true, 'the tainted worker is replaced');
+  const r2 = await c.run(T, 'SELECT 1');
+  assert.equal(r2.ok, true);
+  assert.equal(f.all.length, 2, 'fresh worker');
+  assert.equal(f.all[1].terminated, false);
+});
+
+test('guard: a restart flag on an error reply still delivers the error and terminates', async () => {
+  const f = fakeFactory((w, m) => (m.cmd === 'init' ? w.reply({ id: m.id, ok: true }) : w.reply({ id: m.id, ok: false, kind: 'sql', message: 'Run one statement at a time.', restart: true })));
+  const c = createSqlClient({ WorkerCtor: f.W });
+  const r = await c.run(T, 'SELECT 1');
+  assert.deepEqual(r, { ok: false, kind: 'sql', message: 'Run one statement at a time.' });
+  assert.equal(f.all[0].terminated, true);
+});

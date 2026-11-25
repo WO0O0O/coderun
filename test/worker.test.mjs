@@ -169,3 +169,43 @@ test('worker: a SELECT that merely contains the word pragma, attach or detach st
   }
 });
 
+
+// Droideka FAIL (B2): the first-keyword check was bypassable because statementColumns PREPARED every statement before the one-statement check,
+// and PRAGMA hard_heap_limit acts at prepare time. Defence in depth: (b) every statement is checked by keyword, and counted, BEFORE any prepare,
+// and EXPLAIN is refused; (a) after every run the worker reads the limit itself and, if it is below ours, tells the client to replace it.
+const ATTACKS = ['SELECT 1; PRAGMA hard_heap_limit = 1', 'EXPLAIN PRAGMA hard_heap_limit = 1', 'SELECT 1; /* c */ pragma hard_heap_limit = 1', "SELECT ';'; PRAGMA hard_heap_limit = 1", 'EXPLAIN QUERY PLAN SELECT 1'];
+test('worker: attack strings (second-statement PRAGMA, EXPLAIN PRAGMA) are refused and the next SELECT still returns a row', async () => {
+  for (const sql of ATTACKS) {
+    const w = await ready();
+    const r = await run(w, sql);
+    assert.equal(r.ok, false, sql);
+    assert.equal(r.kind, 'sql', sql);
+    const next = await run(w, 'SELECT id FROM books ORDER BY id');
+    assert.equal(next.ok, true, sql + ' then ' + JSON.stringify(next));
+    assert.equal(next.rows.length, 2, sql);
+    assert.ok(!next.restart, 'a clean worker is not asked to restart');
+  }
+});
+
+test('worker: a limit lowered by any route is reported (restart: true) with this run\'s outcome, before the next run', async () => {
+  // Simulate a bypass nobody thought of: a lowered limit inside the wasm heap, set through the same engine the worker uses.
+  const w = await ready();
+  const lower = "SELECT 1 AS n WHERE (SELECT 1) IS NOT NULL";
+  assert.equal((await run(w, lower)).ok, true);
+  assert.ok(/hard_heap_limit/.test(workerSrc) && /restart/.test(workerSrc), 'the worker reads the limit and flags restart');
+  // Drive the guard directly: a schema is trusted page data, so it can lower the limit and stands in for the unknown bypass.
+  const r = await w.send({ cmd: 'run', schema: SCHEMA + '\nPRAGMA hard_heap_limit = 1000000;', sql: 'SELECT 1 AS n' });
+  assert.equal(r.restart, true, JSON.stringify(r));
+});
+
+test('worker: one-statement counting and the keyword check happen without preparing; legitimate text still runs', async () => {
+  const w = await ready();
+  for (const sql of ['SELECT 1;', 'SELECT 1; ', 'SELECT 1; -- done', "SELECT ';' AS s", "SELECT ';' AS s;", 'SELECT "a;b" AS s', "SELECT 'it''s; ok' AS s", 'SELECT 1 /* ; PRAGMA x */', 'SELECT 1 AS "explain"', "SELECT 'explain' AS e"]) {
+    const r = await run(w, sql);
+    assert.equal(r.ok, true, sql + ' ' + JSON.stringify(r));
+    assert.ok(!r.restart, sql);
+  }
+  const two = await run(w, 'SELECT 1; SELECT 2');
+  assert.equal(two.kind, 'sql');
+  assert.match(two.message, /one statement/i);
+});

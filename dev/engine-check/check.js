@@ -73,6 +73,13 @@ try {
     await run(name, sql, 'refused as an ordinary error (kind sql)', isErr('sql'));
     await run(name + ': next run works', 'SELECT 1', 'ok', (x) => x.ok && x.result.rows[0][0] === 1);
   }
+  // Droideka FAIL (B2): a PRAGMA behind a first statement, or behind EXPLAIN, used to lower the limit at prepare time. Both are refused, and the next run returns a row.
+  for (const [name, sql] of [['SELECT 1; PRAGMA hard_heap_limit=1', 'SELECT 1; PRAGMA hard_heap_limit = 1'], ['EXPLAIN PRAGMA hard_heap_limit=1', 'EXPLAIN PRAGMA hard_heap_limit = 1']]) {
+    await run(name, sql, 'refused as an ordinary error (kind sql)', isErr('sql'));
+    await run(name + ': next SELECT returns a row', 'SELECT 1', 'ok', (x) => x.ok && x.result.rows[0][0] === 1);
+  }
+  await run('trailing semicolon still runs', 'SELECT 1;', 'ok', (x) => x.ok && x.result.rows[0][0] === 1);
+  await run('semicolon inside a string still runs', "SELECT ';' AS s", 'ok', (x) => x.ok && x.result.rows[0][0] === ';');
   await run("SELECT 'pragma' still runs", "SELECT 'pragma' AS p", 'ok', (x) => x.ok && x.result.rows[0][0] === 'pragma');
   await run('1 MB blob still runs', 'SELECT length(zeroblob(1000000))', 'ok, 1000000', (x) => x.ok && x.result.rows[0][0] === 1000000);
 } catch (e) { REC('harness', 'no exception', String(e && e.message ? e.message : e), false, 0); }
