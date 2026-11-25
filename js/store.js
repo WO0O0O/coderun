@@ -1,25 +1,27 @@
 // Guest progress in localStorage: key rowheist.v1, validated field by field on load, a bad record is dropped, never repaired.
-// Shape: { v: 1, langs: { sql: { days: { [dayNumber]: play } } }, seenStrip, prefs }. A second language gets its own entry under langs.
+// Shape: { v: 1, langs: { sql: { days: { [dayNumber]: day entry }, open?: { day, results } } }, seenStrip, prefs }. A second language gets its own entry under langs.
 // Every storage call is in try/catch. If storage is blocked or full the game keeps working from memory and says so.
-import { MAX_ATTEMPTS, attemptScore } from '../engine/score.mjs';
+import { RUN_SIZE, RESULTS, dayScore } from '../engine/score.mjs';
 
 export const KEY = 'rowheist.v1';
 const LANG = 'sql';
 const MAX_DAYS = 400;
-const TRIES = ['miss', 'near', 'hit'];
 const isInt = Number.isInteger;
 
+// A played day: RUN_SIZE results (hit or miss), the score (checked against the results), the number of free runs, the day number, archive flag, time.
 function validEntry(e) {
   if (!e || typeof e !== 'object') return null;
-  if (typeof e.solved !== 'boolean' || typeof e.hint !== 'boolean') return null;
-  if (!isInt(e.attempts) || e.attempts < 1 || e.attempts > MAX_ATTEMPTS) return null;
-  if (!Array.isArray(e.tries) || e.tries.length < 1 || e.tries.length > MAX_ATTEMPTS || !e.tries.every((t) => TRIES.includes(t))) return null;
-  if (e.tries.length !== e.attempts) return null;
-  if (!e.solved && e.attempts !== MAX_ATTEMPTS) return null; // a day is lost only after the last attempt
-  if (!isInt(e.score) || e.score !== attemptScore(e.attempts, e.solved, e.hint)) return null;
-  if (!isInt(e.runs) || e.runs < e.attempts || e.runs > 500) return null;
+  if (!Array.isArray(e.results) || e.results.length !== RUN_SIZE || !e.results.every((r) => RESULTS.includes(r))) return null;
+  if (!isInt(e.score) || e.score !== dayScore(e.results)) return null;
+  if (!isInt(e.runs) || e.runs < 0 || e.runs > 1000) return null;
   if (!isInt(e.puzzle) || e.puzzle < 0 || e.puzzle > 1000) return null;
-  return { solved: e.solved, attempts: e.attempts, score: e.score, hint: e.hint, tries: e.tries.slice(), runs: e.runs, puzzle: e.puzzle, arch: e.arch === true, ts: Number.isFinite(e.ts) ? e.ts : 0 };
+  return { results: e.results.slice(), score: e.score, runs: e.runs, puzzle: e.puzzle, arch: e.arch === true, ts: Number.isFinite(e.ts) ? e.ts : 0 };
+}
+// A run in progress: the day and the results so far (fewer than RUN_SIZE).
+function validOpen(o) {
+  if (!o || typeof o !== 'object' || !isInt(o.day) || o.day < -1000 || o.day > 1000) return null;
+  if (!Array.isArray(o.results) || o.results.length >= RUN_SIZE || !o.results.every((r) => RESULTS.includes(r))) return null;
+  return { day: o.day, results: o.results.slice() };
 }
 
 const LANG_KEY = /^[a-z]{2,8}$/;
@@ -48,6 +50,7 @@ export function parseState(raw, lang = LANG) {
       if (e) days[n] = e; else dropped = true;
     }
     s.langs[lang] = { days };
+    if (lv.open !== undefined) { const op = validOpen(lv.open); if (op) s.langs[lang].open = op; else dropped = true; }
   }
   s.seenStrip = o.seenStrip === true;
   const p = okObj(o.prefs) ? o.prefs : {};
@@ -89,6 +92,15 @@ export function createStore(getStorage = () => globalThis.localStorage, lang = L
       const e = validEntry(entry);
       if (!e) return false;
       state.langs[lang].days[n] = e;
+      const op = state.langs[lang].open;
+      if (op && op.day === n) delete state.langs[lang].open;
+      return save();
+    },
+    open: () => (state.langs[lang].open ? { day: state.langs[lang].open.day, results: state.langs[lang].open.results.slice() } : null),
+    setOpen(day, results) {
+      const o = validOpen({ day, results });
+      if (!o) return false;
+      state.langs[lang].open = o;
       return save();
     },
     setPref(k, v) {

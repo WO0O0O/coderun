@@ -65,7 +65,7 @@ test('every WRITE case: reference and alternatives give the stored expected resu
     assert.notEqual(compareResults(c.expected, engine1(c.tables, 'SELECT * FROM ' + c.tables[0].name), opts).verdict, 'hit', c.id + ' SELECT *');
     n++;
   }
-  assert.equal(n, 6, 'six WRITE cases in all');
+  assert.equal(n, 5, 'five WRITE cases in all');
 });
 
 test('every READ case: the shown query gives the stored result on both engines, the answer follows the stated rule, and the trap answer differs', () => {
@@ -78,7 +78,7 @@ test('every READ case: the shown query gives the stored result on both engines, 
     assert.notEqual(c.trap, c.answer, c.id + ' the tempting wrong answer is not the answer');
     n++;
   }
-  assert.equal(n, 4, 'four READ cases in all');
+  assert.equal(n, 5, 'five READ cases in all');
 });
 
 test('the shipped file equals the source: ids, questions, tables, expected results and answers', () => {

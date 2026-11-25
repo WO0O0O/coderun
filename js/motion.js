@@ -6,19 +6,20 @@ export const MOTION = {
   easeBack: 'cubic-bezier(0.34,1.56,0.64,1)',
   wipeCover: 180, wipeUncover: 160, child: 140, stagger: 25,
   lockPop: 120, flash: 136,
-  shardIn: 140, shardOut: 140, markPop: 200, markDelay: 100, countUp: 300, countDelay: 260,
+  markPop: 200, markDelay: 100,
+  splashIn: 160, splashHold: 360, splashOut: 160, // result splash: slam in, hold, out (680 ms in all)
   entranceExit: 140, entranceTitle: 220, entranceScene: 300, entranceCascade: 150,
   zoomOut: 150, zoomIn: 220,
   calmOut: 120, calmIn: 160,
   hangGuard: 500, // an animation whose finished promise has not settled this long after its end is abandoned
 };
 // Budgets in ms from the committing input to settled.
-export const BUDGET = { entrance: 600, cascade: 450, lock: 450, shatter: 800, wipe: 450, zoom: 450, fade: 450 };
+export const BUDGET = { entrance: 600, cascade: 450, lock: 450, wipe: 450, zoom: 450, fade: 450 };
 
 export function createMotion(doc = document) {
   const $ = (s, r) => (r || doc).querySelector(s);
   const $$ = (s, r) => Array.prototype.slice.call((r || doc).querySelectorAll(s));
-  const stage = $('#stage'), ov = $('#ov'), wipe = $('#wipe'), shards = $('#shards'), flash = $('#flash'), app = $('#app');
+  const stage = $('#stage'), ov = $('#ov'), wipe = $('#wipe'), flash = $('#flash'), app = $('#app');
   const phone = () => (typeof matchMedia === 'function' ? matchMedia('(max-width: 700px)').matches : false);
   let mode = 'full';
   let skipped = false;
@@ -62,46 +63,56 @@ export function createMotion(doc = document) {
   const cover = (ang, ms) => { wipe.hidden = false; return run(wipe, [{ transform: 'translateX(-130%) skewX(-' + ang + 'deg)' }, { transform: 'translateX(0) skewX(-' + ang + 'deg)' }], { duration: ms, fill: 'both' }); };
   const uncover = (ang, ms) => run(wipe, [{ transform: 'translateX(0) skewX(-' + ang + 'deg)' }, { transform: 'translateX(130%) skewX(-' + ang + 'deg)' }], { duration: ms, fill: 'both' });
 
-  // Shatter: 8 flat shards (own boxes, static clip-path), moved with transform only.
-  const PG = [];
-  (function buildShards() {
-    const xs = [0, 38, 82, 122, 160], ys = [[0, 45, 90], [0, 38, 90], [0, 52, 90], [0, 41, 90], [0, 47, 90]], cls = ['k', 'w', 'h', 'k', 'h', 'k', 'w', 'h'];
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
-      const p = [[xs[c], ys[c][r]], [xs[c + 1], ys[c + 1][r]], [xs[c + 1], ys[c + 1][r + 1]], [xs[c], ys[c][r + 1]]];
-      const x0 = xs[c], x1 = xs[c + 1], y0 = Math.min(p[0][1], p[1][1]), y1 = Math.max(p[2][1], p[3][1]);
-      const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-      const poly = p.map((q) => ((q[0] - x0) / w * 100).toFixed(2) + '% ' + ((q[1] - y0) / h * 100).toFixed(2) + '%').join(',');
-      PG.push({ cls: cls[r * 4 + c], ox: (cx - 80) / 160, oy: (cy - 45) / 90, box: { left: x0 / 160 * 100 + '%', top: y0 / 90 * 100 + '%', width: w / 160 * 100 + '%', height: h / 90 * 100 + '%', clipPath: 'polygon(' + poly + ')' } });
-    }
-    if (shards) {
-      shards.textContent = '';
-      PG.forEach((s) => { const d = doc.createElement('div'); d.className = 'shard sh-' + s.cls; Object.assign(d.style, s.box); shards.appendChild(d); });
-    }
-  })();
-  const shardsIn = (ms) => { shards.hidden = false; const W = stage.clientWidth, H = stage.clientHeight; return Promise.all($$('.shard', shards).map((el, i) => run(el, [{ transform: 'translate(' + PG[i].ox * W * 2.4 + 'px,' + PG[i].oy * H * 2.4 + 'px)' }, { transform: 'translate(0,0)' }], { duration: ms, fill: 'both' }))); };
-  const shardsOut = (ms) => { const W = stage.clientWidth, H = stage.clientHeight; return Promise.all($$('.shard', shards).map((el, i) => run(el, [{ transform: 'translate(0,0)' }, { transform: 'translate(' + -PG[i].ox * W * 2.4 + 'px,' + -PG[i].oy * H * 2.4 + 'px)' }], { duration: ms, fill: 'both' }))); };
-
   const scoreEl = () => $('#scoreNum');
   const showFinal = () => { const e = scoreEl(); if (e && e.dataset.final !== undefined) e.textContent = e.dataset.final; };
-  function countUp(final, dur, delay) {
-    const el = scoreEl();
-    if (!el) return Promise.resolve();
-    if (skipped || mode === 'calm' || !dur || !final || !ov) { showFinal(); return Promise.resolve(); }
-    const d = doc.createElement('i');
-    ov.appendChild(d);
-    let a;
-    try { a = d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur, delay: delay || 0, easing: MOTION.easeOut, fill: 'both' }); } catch (e) { showFinal(); return Promise.resolve(); }
-    if (!a || !a.finished) { showFinal(); return Promise.resolve(); }
-    running.push(a); stats.n++;
-    el.textContent = '0';
-    const tick = () => {
-      if (a.playState === 'finished' || a.playState === 'idle') { showFinal(); return; }
-      const p = a.effect.getComputedTiming().progress;
-      el.textContent = Math.round(final * (p || 0));
-      requestAnimationFrame(tick);
-    };
-    tick();
-    return a.finished.then(() => showFinal(), () => showFinal());
+  // Result splash after each answer: a slanted slab slams in with a burst and flying fragments, holds, leaves. Own wording, own shapes.
+  // Full: transform and opacity only, 680 ms. Calm (and reduced motion): the slab is simply shown with a short fade, nothing moves.
+  let burstBuilt = false;
+  function buildBurst(el) {
+    if (burstBuilt || !el) return;
+    burstBuilt = true;
+    let b = '';
+    const n = 16;
+    for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n - Math.PI / 2, r = i % 2 ? 24 + (i * 7 % 5) : 46 + (i * 11 % 6); b += (i ? ' ' : '') + (r * Math.cos(a)).toFixed(1) + ',' + (r * Math.sin(a)).toFixed(1); }
+    el.innerHTML = '<polygon class="bu" points="' + b + '"/>';
+  }
+  const FRAG = [[-1, -.5, 1], [1, -.6, 0], [-.7, .8, 1], [.9, .7, 0], [0, -1, 1], [-1.1, .1, 0], [1.1, .15, 1], [.3, 1, 0], [-.4, -.95, 0], [.6, -.9, 1]];
+  async function splash(tone, word) {
+    const el = $('#splash');
+    if (!el) return;
+    skipped = false;
+    const slab = $('#spSlab'), burst = $('#spBurst'), w = $('#spWord');
+    el.dataset.tone = tone;
+    w.textContent = word;
+    el.hidden = false;
+    const hold = (ms) => run(slab, [{ opacity: 1 }, { opacity: 1 }], { duration: ms, fill: 'both' });
+    try {
+      if (mode === 'calm' || !hasAnimate()) {
+        await run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.calmIn, easing: 'linear', fill: 'both' });
+        await hold(MOTION.splashHold + MOTION.splashIn - MOTION.calmIn);
+        await run(el, [{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.calmOut, easing: 'linear', fill: 'both' });
+        return;
+      }
+      buildBurst(burst);
+      const frags = FRAG.map((f, i) => {
+        const d = doc.createElement('i');
+        d.className = 'sp-frag ' + (f[2] ? 'a' : 'b') + ' f' + (i % 3);
+        el.appendChild(d);
+        return [d, f];
+      });
+      const R = Math.max(220, Math.min(stage.clientWidth, 1200) * 0.3);
+      const total = MOTION.splashIn + MOTION.splashHold;
+      await Promise.all([
+        run(slab, [{ transform: 'translateX(-14%) scale(1.9)', opacity: 0 }, { transform: 'translateX(0) scale(1)', opacity: 1 }], { duration: MOTION.splashIn, easing: MOTION.easeBack, fill: 'both' })
+          .then(() => hold(MOTION.splashHold))
+          .then(() => run(slab, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(8%) scale(.96)', opacity: 0 }], { duration: MOTION.splashOut, fill: 'both' })),
+        run(burst, [{ transform: 'scale(.25) rotate(-12deg)', opacity: 1 }, { transform: 'scale(1.35) rotate(0deg)', opacity: 0 }], { duration: total, easing: MOTION.easeOut, fill: 'both' }),
+        ...frags.map(([d, f], i) => run(d, [{ transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 }, { transform: 'translate(' + f[0] * R + 'px,' + f[1] * R * 0.6 + 'px) rotate(' + (i % 2 ? 140 : -140) + 'deg) scale(.4)', opacity: 0 }], { duration: 380, delay: 40 + i * 6, fill: 'both' })),
+      ]);
+    } finally {
+      $$('.sp-frag', el).forEach((d) => d.remove());
+      el.hidden = true;
+    }
   }
 
   const T = {
@@ -124,23 +135,11 @@ export function createMotion(doc = document) {
       c.swap();
       await Promise.all([uncover(ang, MOTION.wipeUncover), kids(st, 4, 0, MOTION.child)]);
     },
-    async shatter(sf, st, c) {
-      // the result screen is laid out and painted behind the shards (almost invisible) so the second half only moves layers
-      if (sf !== st) { st.classList.add('pre'); st.hidden = false; }
-      const final = Number(c.score) || 0;
-      if (phone()) await cover(st.dataset.shear, MOTION.wipeCover); else await shardsIn(MOTION.shardIn);
-      st.classList.remove('pre'); c.swap();
-      const se = scoreEl(); if (se) se.textContent = '0';
-      await Promise.all([phone() ? uncover(st.dataset.shear, MOTION.wipeUncover) : shardsOut(MOTION.shardOut),
-        run($('#mkYou'), [{ scale: '0', opacity: 0 }, { scale: '1.15', opacity: 1, offset: 0.7 }, { scale: '1', opacity: 1 }], { duration: MOTION.markPop, delay: MOTION.markDelay }),
-        run($('#mkBest'), [{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: 200 }),
-        countUp(final, MOTION.countUp, MOTION.countDelay),
-        kids(st, 7, 140, 140)]);
-    },
     async wipe(sf, st, c) {
       const ang = st.dataset.shear;
       await cover(ang, MOTION.wipeCover); c.swap();
-      await Promise.all([uncover(ang, MOTION.wipeUncover), kids(st, 4, 0, MOTION.child)]);
+      const mk = st.id === 's-reveal' && mode !== 'calm' ? [run($('#mkYou'), [{ scale: '0', opacity: 0 }, { scale: '1.15', opacity: 1, offset: 0.7 }, { scale: '1', opacity: 1 }], { duration: MOTION.markPop, delay: MOTION.markDelay })] : [];
+      await Promise.all([uncover(ang, MOTION.wipeUncover), kids(st, 4, 0, MOTION.child), ...mk]);
     },
     async zoom(sf, st, c) {
       st.hidden = false;
@@ -160,7 +159,6 @@ export function createMotion(doc = document) {
     running = [];
     wcs.forEach((e) => { e.style.willChange = ''; }); wcs.clear();
     if (wipe) wipe.hidden = true;
-    if (shards) shards.hidden = true;
     if (flash) flash.hidden = true;
     $$('.pre').forEach((e) => e.classList.remove('pre'));
     if (ov) $$('i', ov).forEach((i) => i.remove());
@@ -181,6 +179,6 @@ export function createMotion(doc = document) {
     },
     skip,
     cleanup: resetLayers,
-    pop, slideIn,
+    pop, slideIn, splash,
   };
 }

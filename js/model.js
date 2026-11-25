@@ -1,6 +1,6 @@
 // Pure game model: day numbers, puzzle choice, result view model, streak. No DOM, no storage, runs in Node and the browser.
 // The scorer is engine/score.mjs itself (the page runs the same file the tests run).
-import { attemptScore } from '../engine/score.mjs';
+import { RUN_SIZE } from '../engine/score.mjs';
 import { schemaSql } from '../engine/schema.mjs';
 
 // LAUNCH_DAY: day 0 of the puzzle calendar, as YYYY-MM-DD in the player's local calendar. THE ONLY PLACE the launch date is written.
@@ -51,21 +51,30 @@ export function calendarState(n, today, entry) {
 }
 
 // Field-by-field check of a puzzle record before the page uses it. A bad record is dropped, never repaired.
-// Common fields for every record; a record flagged placeholder stops there. A real record also needs its tables, check and reveal.
+// Case record: one question of a run. A day record holds RUN_SIZE of them, easy to hard.
 const isStr = (x) => typeof x === 'string' && x.length > 0;
 const isResult = (r) => !!r && Array.isArray(r.columns) && r.columns.length > 0 && Array.isArray(r.rows) && r.rows.every((row) => Array.isArray(row) && row.length === r.columns.length);
-export function validPuzzle(p) {
+export function validCase(c) {
   try {
-    const common = !!p && Number.isInteger(p.day) && isStr(p.id) && isStr(p.lang) && (p.kind === 'write' || p.kind === 'read') &&
-      Number.isInteger(p.level) && p.level >= 1 && p.level <= 7 && typeof p.title === 'string' && isStr(p.question);
-    if (!common) return false;
-    if (p.placeholder === true) return true;
-    schemaSql(p.tables); // throws on a bad table, column, type or row
-    if (!p.tables.length || !p.check || !p.reveal || !isStr(p.reveal.idea) || !isStr(p.hint)) return false;
-    if (p.kind === 'write') {
-      return p.check.kind === 'resultset' && isResult(p.check.expected) && isStr(p.reference) && Array.isArray(p.check.needAlias || []);
-    }
-    return isStr(p.query) && p.check.kind === 'answer' && p.check.type === 'number' && typeof p.check.answer === 'number' && Number.isFinite(p.check.answer) && isResult(p.check.result);
+    if (!c || !isStr(c.id) || (c.kind !== 'write' && c.kind !== 'read') || !Number.isInteger(c.level) || c.level < 1 || c.level > 7 || !isStr(c.title) || !isStr(c.question)) return false;
+    schemaSql(c.tables); // throws on a bad table, column, type or row
+    if (!c.tables.length || !c.check || !c.reveal || !isStr(c.reveal.idea)) return false;
+    if (c.kind === 'write') return c.check.kind === 'resultset' && isResult(c.check.expected) && isStr(c.reference) && Array.isArray(c.check.needAlias || []);
+    return isStr(c.query) && c.check.kind === 'answer' && c.check.type === 'number' && typeof c.check.answer === 'number' && Number.isFinite(c.check.answer) && isResult(c.check.result);
+  } catch (e) {
+    return false;
+  }
+}
+
+// Day record. A placeholder day has no cases. A real day has exactly RUN_SIZE valid cases with levels that never fall and end higher than they start.
+export function validDay(d) {
+  try {
+    if (!d || !Number.isInteger(d.day) || !isStr(d.id) || !isStr(d.lang)) return false;
+    if (d.placeholder === true) return !('cases' in d);
+    if (d.placeholder !== undefined) return false;
+    if (!Array.isArray(d.cases) || d.cases.length !== RUN_SIZE || !d.cases.every(validCase)) return false;
+    const lv = d.cases.map((c) => c.level);
+    return lv.every((x, i) => i === 0 || x >= lv[i - 1]) && lv[RUN_SIZE - 1] > lv[0];
   } catch (e) {
     return false;
   }
@@ -78,15 +87,15 @@ export const langName = (lang) => (LANGS[lang] ? LANGS[lang].name : String(lang)
 
 export const nowMs = () => (typeof globalThis.__rowheistNow === 'number' ? globalThis.__rowheistNow : Date.now());
 
-// Everything the result screen shows, from the player's stored play. Scores come from the engine.
-export function buildResult(play) {
-  return { score: attemptScore(play.attempts, play.solved, play.hint), attempts: play.attempts, solved: play.solved, hint: play.hint, tries: play.tries.slice() };
+// Everything the result screen shows, from the player's stored day entry.
+export function buildResult(entry) {
+  return { score: entry.score, total: RUN_SIZE, results: entry.results.slice() };
 }
 
 // Streak from the stored days: consecutive day numbers played on their own day, not archive plays.
 // Current streak counts back from today if today is played, else from yesterday (a streak is alive until midnight).
 export function streakInfo(days, today) {
-  const own = (n) => days[n] && !days[n].arch && days[n].solved !== false; // a day that was played but not solved does not extend the streak
+  const own = (n) => days[n] && !days[n].arch; // a day counts when its run was played, whatever the score
   let cur = 0;
   let n = own(today) ? today : today - 1;
   while (own(n)) { cur++; n--; }

@@ -1,7 +1,7 @@
 // Router: one function swaps screens. Every (from, to) pair has a transition kind (every route into every screen animates).
 // The motion layer is optional: if it is missing, disabled, throws or hangs, the router swaps instantly and the game goes on.
 export const SCREENS = ['home', 'dash', 'call', 'reveal', 'share', 'arch', 'how', 'set', 'err'];
-export const KINDS = ['entrance', 'cascade', 'lock', 'shatter', 'wipe', 'zoom', 'fade'];
+export const KINDS = ['entrance', 'cascade', 'lock', 'wipe', 'zoom', 'fade'];
 
 // Transition kind for an edge. Total on SCREENS x SCREENS (tested).
 export function kindFor(from, to) {
@@ -9,7 +9,6 @@ export function kindFor(from, to) {
   if (to === 'home') return from === to ? 'entrance' : 'wipe'; // first load (from === to) is the entrance; coming back home is an ordinary 450 ms edge
   if (to === 'dash') return from === 'home' || from === 'arch' ? 'zoom' : 'wipe';
   if (to === 'call') return from === 'dash' ? 'cascade' : 'wipe';
-  if (to === 'reveal') return 'shatter';
   return 'wipe';
 }
 

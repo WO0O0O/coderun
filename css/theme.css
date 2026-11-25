@@ -29,6 +29,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 button:disabled{cursor:not-allowed;opacity:.45}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--black);box-shadow:0 0 0 6px var(--white);z-index:30}
+/* no ring for a focus the page set on load; the first key press removes .noring and the ring shows (keyboard focus stays visible) */
+.noring:focus-visible{outline:none;box-shadow:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .disp{font-family:var(--f-disp);text-transform:uppercase;letter-spacing:.02em;line-height:1;font-weight:400}
 .mono{font-family:var(--f-mono)}

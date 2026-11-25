@@ -1,668 +1,1596 @@
 [
  {
   "v": 1,
-  "id": "sql-0001",
+  "id": "run-0001",
   "lang": "sql",
-  "kind": "write",
   "day": -6,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 1",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0002",
+  "id": "run-0002",
   "lang": "sql",
-  "kind": "read",
   "day": -5,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 2",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0003",
+  "id": "run-0003",
   "lang": "sql",
-  "kind": "write",
   "day": -4,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 3",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0004",
+  "id": "run-0004",
   "lang": "sql",
-  "kind": "read",
   "day": -3,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 4",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0005",
+  "id": "run-0005",
   "lang": "sql",
-  "kind": "write",
   "day": -2,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 5",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0006",
+  "id": "run-0006",
   "lang": "sql",
-  "kind": "read",
   "day": -1,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 6",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0007",
+  "id": "run-0007",
   "lang": "sql",
-  "kind": "write",
   "day": 0,
-  "level": 2,
-  "concepts": [
-   "where",
-   "group-by",
-   "count"
-  ],
-  "title": "The vault count",
-  "question": "How many active subscriptions does each plan have? Show the plan and the count, with the count named n.",
-  "tables": [
+  "cases": [
    {
-    "name": "subscriptions",
-    "columns": [
+    "v": 1,
+    "id": "sql-0007-1",
+    "kind": "write",
+    "level": 1,
+    "concepts": [
+     "select",
+     "where"
+    ],
+    "title": "The inside crew",
+    "question": "Which customers are on the team plan? Show the customer name only.",
+    "tables": [
      {
-      "name": "id",
-      "type": "INTEGER"
-     },
-     {
-      "name": "customer",
-      "type": "TEXT"
-     },
-     {
-      "name": "plan",
-      "type": "TEXT"
-     },
-     {
-      "name": "status",
-      "type": "TEXT"
-     },
-     {
-      "name": "mrr",
-      "type": "INTEGER"
+      "name": "subscriptions",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "customer",
+        "type": "TEXT"
+       },
+       {
+        "name": "plan",
+        "type": "TEXT"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       },
+       {
+        "name": "mrr",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "acme",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        2,
+        "bluth",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        3,
+        "cyber",
+        "free",
+        "active",
+        0
+       ],
+       [
+        4,
+        "dunder",
+        "pro",
+        "churned",
+        49
+       ],
+       [
+        5,
+        "evil",
+        "team",
+        "active",
+        99
+       ],
+       [
+        6,
+        "fizz",
+        "free",
+        "churned",
+        0
+       ],
+       [
+        7,
+        "globex",
+        "team",
+        "active",
+        99
+       ],
+       [
+        8,
+        "hooli",
+        "free",
+        "active",
+        0
+       ],
+       [
+        9,
+        "initech",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        10,
+        "umbrella",
+        "team",
+        "churned",
+        99
+       ]
+      ]
      }
     ],
-    "rows": [
-     [
-      1,
-      "acme",
-      "pro",
-      "active",
-      49
-     ],
-     [
-      2,
-      "bluth",
-      "pro",
-      "active",
-      49
-     ],
-     [
-      3,
-      "cyber",
-      "free",
-      "active",
-      0
-     ],
-     [
-      4,
-      "dunder",
-      "pro",
-      "churned",
-      49
-     ],
-     [
-      5,
-      "evil",
-      "team",
-      "active",
-      99
-     ],
-     [
-      6,
-      "fizz",
-      "free",
-      "churned",
-      0
-     ],
-     [
-      7,
-      "globex",
-      "team",
-      "active",
-      99
-     ],
-     [
-      8,
-      "hooli",
-      "free",
-      "active",
-      0
-     ],
-     [
-      9,
-      "initech",
-      "pro",
-      "active",
-      49
-     ],
-     [
-      10,
-      "umbrella",
-      "team",
-      "churned",
-      99
-     ]
-    ]
-   }
-  ],
-  "check": {
-   "kind": "resultset",
-   "ordered": false,
-   "needAlias": [
-    "n"
-   ],
-   "allowEmpty": false,
-   "expected": {
-    "columns": [
-     "plan",
-     "n"
-    ],
-    "rows": [
-     [
-      "free",
-      2
-     ],
-     [
-      "pro",
-      3
-     ],
-     [
-      "team",
-      2
-     ]
-    ]
-   }
-  },
-  "reference": "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status = 'active' GROUP BY plan",
-  "reveal": {
-   "idea": "WHERE removes the rows you do not want before GROUP BY makes the groups, so COUNT(*) only counts what is left.",
-   "whyNot": [
-    {
-     "query": "SELECT plan, COUNT(*) AS n FROM subscriptions GROUP BY plan",
-     "why": "It counts churned subscriptions too."
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "customer"
+      ],
+      "rows": [
+       [
+        "evil"
+       ],
+       [
+        "globex"
+       ],
+       [
+        "umbrella"
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT customer FROM subscriptions WHERE plan = 'team'",
+    "reveal": {
+     "idea": "WHERE keeps only the rows that match. Without it you get every customer; with an extra condition you lose rows the question wants."
     }
-   ],
-   "dialectNote": ""
-  },
-  "hint": "Filter first, then group."
- },
- {
-  "v": 1,
-  "id": "sql-0008",
-  "lang": "sql",
-  "kind": "read",
-  "day": 1,
-  "level": 3,
-  "concepts": [
-   "left-join",
-   "fan-out",
-   "count"
-  ],
-  "title": "The double count",
-  "question": "What number does the pro row show in column n?",
-  "query": "SELECT u.plan, COUNT(*) AS n\nFROM users u\nLEFT JOIN invoices i ON i.user_id = u.id\nGROUP BY u.plan",
-  "tables": [
-   {
-    "name": "users",
-    "columns": [
-     {
-      "name": "id",
-      "type": "INTEGER"
-     },
-     {
-      "name": "name",
-      "type": "TEXT"
-     },
-     {
-      "name": "plan",
-      "type": "TEXT"
-     }
-    ],
-    "rows": [
-     [
-      1,
-      "ada",
-      "pro"
-     ],
-     [
-      2,
-      "ben",
-      "pro"
-     ],
-     [
-      3,
-      "cy",
-      "free"
-     ],
-     [
-      4,
-      "dee",
-      "free"
-     ]
-    ]
    },
    {
-    "name": "invoices",
-    "columns": [
+    "v": 1,
+    "id": "sql-0007-2",
+    "kind": "read",
+    "level": 2,
+    "concepts": [
+     "where",
+     "count"
+    ],
+    "title": "The paying count",
+    "question": "What number does this query return in column n?",
+    "tables": [
      {
-      "name": "id",
-      "type": "INTEGER"
-     },
-     {
-      "name": "user_id",
-      "type": "INTEGER"
-     },
-     {
-      "name": "amount",
-      "type": "INTEGER"
+      "name": "subscriptions",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "customer",
+        "type": "TEXT"
+       },
+       {
+        "name": "plan",
+        "type": "TEXT"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       },
+       {
+        "name": "mrr",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "acme",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        2,
+        "bluth",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        3,
+        "cyber",
+        "free",
+        "active",
+        0
+       ],
+       [
+        4,
+        "dunder",
+        "pro",
+        "churned",
+        49
+       ],
+       [
+        5,
+        "evil",
+        "team",
+        "active",
+        99
+       ],
+       [
+        6,
+        "fizz",
+        "free",
+        "churned",
+        0
+       ],
+       [
+        7,
+        "globex",
+        "team",
+        "active",
+        99
+       ],
+       [
+        8,
+        "hooli",
+        "free",
+        "active",
+        0
+       ],
+       [
+        9,
+        "initech",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        10,
+        "umbrella",
+        "team",
+        "churned",
+        99
+       ]
+      ]
      }
     ],
-    "rows": [
-     [
-      1,
-      1,
-      49
-     ],
-     [
-      2,
-      1,
-      49
-     ],
-     [
-      3,
-      1,
-      49
-     ],
-     [
-      4,
-      2,
-      49
-     ],
-     [
-      5,
-      3,
-      0
-     ]
-    ]
-   }
-  ],
-  "check": {
-   "kind": "answer",
-   "type": "number",
-   "answer": 4,
-   "result": {
-    "columns": [
-     "plan",
-     "n"
+    "query": "SELECT COUNT(*) AS n\nFROM subscriptions\nWHERE status = 'active' AND mrr > 0",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 5,
+     "result": {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        5
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "Both conditions must hold. Seven subscriptions are active, but two of them are free (mrr 0), so only five count."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0007-3",
+    "kind": "write",
+    "level": 3,
+    "concepts": [
+     "where",
+     "group-by",
+     "count"
     ],
-    "rows": [
-     [
-      "free",
-      2
+    "title": "The vault count",
+    "question": "How many active subscriptions does each plan have? Show the plan and the count, with the count named n.",
+    "tables": [
+     {
+      "name": "subscriptions",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "customer",
+        "type": "TEXT"
+       },
+       {
+        "name": "plan",
+        "type": "TEXT"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       },
+       {
+        "name": "mrr",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "acme",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        2,
+        "bluth",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        3,
+        "cyber",
+        "free",
+        "active",
+        0
+       ],
+       [
+        4,
+        "dunder",
+        "pro",
+        "churned",
+        49
+       ],
+       [
+        5,
+        "evil",
+        "team",
+        "active",
+        99
+       ],
+       [
+        6,
+        "fizz",
+        "free",
+        "churned",
+        0
+       ],
+       [
+        7,
+        "globex",
+        "team",
+        "active",
+        99
+       ],
+       [
+        8,
+        "hooli",
+        "free",
+        "active",
+        0
+       ],
+       [
+        9,
+        "initech",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        10,
+        "umbrella",
+        "team",
+        "churned",
+        99
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "n"
      ],
-     [
-      "pro",
-      4
-     ]
-    ]
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "plan",
+       "n"
+      ],
+      "rows": [
+       [
+        "free",
+        2
+       ],
+       [
+        "pro",
+        3
+       ],
+       [
+        "team",
+        2
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status = 'active' GROUP BY plan",
+    "reveal": {
+     "idea": "WHERE removes the rows you do not want before GROUP BY makes the groups, so COUNT(*) only counts what is left."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0007-4",
+    "kind": "read",
+    "level": 4,
+    "concepts": [
+     "left-join",
+     "fan-out",
+     "count"
+    ],
+    "title": "The double count",
+    "question": "What number does the pro row show in column n?",
+    "tables": [
+     {
+      "name": "users",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       },
+       {
+        "name": "plan",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada",
+        "pro"
+       ],
+       [
+        2,
+        "ben",
+        "pro"
+       ],
+       [
+        3,
+        "cy",
+        "free"
+       ],
+       [
+        4,
+        "dee",
+        "free"
+       ]
+      ]
+     },
+     {
+      "name": "invoices",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "user_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "amount",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        49
+       ],
+       [
+        2,
+        1,
+        49
+       ],
+       [
+        3,
+        1,
+        49
+       ],
+       [
+        4,
+        2,
+        49
+       ],
+       [
+        5,
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT u.plan, COUNT(*) AS n\nFROM users u\nLEFT JOIN invoices i ON i.user_id = u.id\nGROUP BY u.plan",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 4,
+     "result": {
+      "columns": [
+       "plan",
+       "n"
+      ],
+      "rows": [
+       [
+        "free",
+        2
+       ],
+       [
+        "pro",
+        4
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "A LEFT JOIN repeats a user once for every invoice, so COUNT(*) counts invoice rows (and one row for a user with none), not users."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0007-5",
+    "kind": "write",
+    "level": 5,
+    "concepts": [
+     "window",
+     "running-total"
+    ],
+    "title": "The running tab",
+    "question": "For the active customers, show customer, mrr and the running total of mrr in id order. Name the running total running.",
+    "tables": [
+     {
+      "name": "subscriptions",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "customer",
+        "type": "TEXT"
+       },
+       {
+        "name": "plan",
+        "type": "TEXT"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       },
+       {
+        "name": "mrr",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "acme",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        2,
+        "bluth",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        3,
+        "cyber",
+        "free",
+        "active",
+        0
+       ],
+       [
+        4,
+        "dunder",
+        "pro",
+        "churned",
+        49
+       ],
+       [
+        5,
+        "evil",
+        "team",
+        "active",
+        99
+       ],
+       [
+        6,
+        "fizz",
+        "free",
+        "churned",
+        0
+       ],
+       [
+        7,
+        "globex",
+        "team",
+        "active",
+        99
+       ],
+       [
+        8,
+        "hooli",
+        "free",
+        "active",
+        0
+       ],
+       [
+        9,
+        "initech",
+        "pro",
+        "active",
+        49
+       ],
+       [
+        10,
+        "umbrella",
+        "team",
+        "churned",
+        99
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "running"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "customer",
+       "mrr",
+       "running"
+      ],
+      "rows": [
+       [
+        "acme",
+        49,
+        49
+       ],
+       [
+        "bluth",
+        49,
+        98
+       ],
+       [
+        "cyber",
+        0,
+        98
+       ],
+       [
+        "evil",
+        99,
+        197
+       ],
+       [
+        "globex",
+        99,
+        296
+       ],
+       [
+        "hooli",
+        0,
+        296
+       ],
+       [
+        "initech",
+        49,
+        345
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT customer, mrr, SUM(mrr) OVER (ORDER BY id) AS running FROM subscriptions WHERE status = 'active'",
+    "reveal": {
+     "idea": "A window function keeps every row and adds a number computed over an ordered frame. ORDER BY inside OVER makes the sum a running total; WHERE decides which rows are in the window at all."
+    }
    }
-  },
-  "reveal": {
-   "idea": "A LEFT JOIN repeats a user once for every invoice, so COUNT(*) counts invoice rows (and one row for a user with none), not users.",
-   "whyNot": []
-  },
-  "hint": "Count the rows after the join, not the users."
+  ]
  },
  {
   "v": 1,
-  "id": "sql-0009",
+  "id": "run-0008",
   "lang": "sql",
-  "kind": "write",
+  "day": 1,
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0008-1",
+    "kind": "read",
+    "level": 1,
+    "concepts": [
+     "where",
+     "order-by"
+    ],
+    "title": "The head count",
+    "question": "How many rows does this query return?",
+    "tables": [
+     {
+      "name": "customers",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       },
+       {
+        "name": "country",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada",
+        "UK"
+       ],
+       [
+        2,
+        "ben",
+        "US"
+       ],
+       [
+        3,
+        "cy",
+        "US"
+       ],
+       [
+        4,
+        "dee",
+        "DE"
+       ],
+       [
+        5,
+        "eli",
+        "UK"
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT name\nFROM customers\nWHERE country = 'US'\nORDER BY name",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 2,
+     "result": {
+      "columns": [
+       "name"
+      ],
+      "rows": [
+       [
+        "ben"
+       ],
+       [
+        "cy"
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "WHERE filters the rows first; ORDER BY only sorts what is left. Two customers are in the US."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0008-2",
+    "kind": "write",
+    "level": 2,
+    "concepts": [
+     "where",
+     "group-by",
+     "sum"
+    ],
+    "title": "The takings",
+    "question": "What is the total of paid orders for each customer? Show customer_id and the total named revenue.",
+    "tables": [
+     {
+      "name": "orders",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "customer_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "total",
+        "type": "INTEGER"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        30,
+        "paid"
+       ],
+       [
+        2,
+        1,
+        20,
+        "paid"
+       ],
+       [
+        3,
+        2,
+        50,
+        "refunded"
+       ],
+       [
+        4,
+        3,
+        10,
+        "paid"
+       ],
+       [
+        5,
+        3,
+        15,
+        "paid"
+       ],
+       [
+        6,
+        3,
+        25,
+        "paid"
+       ],
+       [
+        7,
+        5,
+        40,
+        "paid"
+       ],
+       [
+        8,
+        null,
+        5,
+        "draft"
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "revenue"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "customer_id",
+       "revenue"
+      ],
+      "rows": [
+       [
+        1,
+        50
+       ],
+       [
+        3,
+        50
+       ],
+       [
+        5,
+        40
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT customer_id, SUM(total) AS revenue FROM orders WHERE status = 'paid' GROUP BY customer_id",
+    "reveal": {
+     "idea": "Filter to the status you mean, then group. \"Not refunded\" is not the same as \"paid\": a draft order has neither."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0008-3",
+    "kind": "read",
+    "level": 3,
+    "concepts": [
+     "not-in",
+     "null"
+    ],
+    "title": "The empty vault",
+    "question": "What number does this query return?",
+    "tables": [
+     {
+      "name": "customers",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       },
+       {
+        "name": "country",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada",
+        "UK"
+       ],
+       [
+        2,
+        "ben",
+        "US"
+       ],
+       [
+        3,
+        "cy",
+        "US"
+       ],
+       [
+        4,
+        "dee",
+        "DE"
+       ],
+       [
+        5,
+        "eli",
+        "UK"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "customer_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "total",
+        "type": "INTEGER"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        30,
+        "paid"
+       ],
+       [
+        2,
+        1,
+        20,
+        "paid"
+       ],
+       [
+        3,
+        2,
+        50,
+        "refunded"
+       ],
+       [
+        4,
+        3,
+        10,
+        "paid"
+       ],
+       [
+        5,
+        3,
+        15,
+        "paid"
+       ],
+       [
+        6,
+        3,
+        25,
+        "paid"
+       ],
+       [
+        7,
+        5,
+        40,
+        "paid"
+       ],
+       [
+        8,
+        null,
+        5,
+        "draft"
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT COUNT(*) AS n\nFROM customers\nWHERE id NOT IN (SELECT customer_id FROM orders)",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 0,
+     "result": {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        0
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "One order has a NULL customer_id. id NOT IN (..., NULL) is never true, so no customer passes. Use NOT EXISTS or filter the NULLs out."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0008-4",
+    "kind": "write",
+    "level": 4,
+    "concepts": [
+     "anti-join",
+     "not-exists"
+    ],
+    "title": "The no-shows",
+    "question": "Which customers have no paid order? Show the customer name only.",
+    "tables": [
+     {
+      "name": "customers",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       },
+       {
+        "name": "country",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada",
+        "UK"
+       ],
+       [
+        2,
+        "ben",
+        "US"
+       ],
+       [
+        3,
+        "cy",
+        "US"
+       ],
+       [
+        4,
+        "dee",
+        "DE"
+       ],
+       [
+        5,
+        "eli",
+        "UK"
+       ]
+      ]
+     },
+     {
+      "name": "orders",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "customer_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "total",
+        "type": "INTEGER"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        30,
+        "paid"
+       ],
+       [
+        2,
+        1,
+        20,
+        "paid"
+       ],
+       [
+        3,
+        2,
+        50,
+        "refunded"
+       ],
+       [
+        4,
+        3,
+        10,
+        "paid"
+       ],
+       [
+        5,
+        3,
+        15,
+        "paid"
+       ],
+       [
+        6,
+        3,
+        25,
+        "paid"
+       ],
+       [
+        7,
+        5,
+        40,
+        "paid"
+       ],
+       [
+        8,
+        null,
+        5,
+        "draft"
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "name"
+      ],
+      "rows": [
+       [
+        "ben"
+       ],
+       [
+        "dee"
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT c.name FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.status = 'paid')",
+    "reveal": {
+     "idea": "An anti-join keeps the rows with no match. Put the \"paid\" test inside the match (the subquery or the ON clause), not in the outer WHERE, or ben (refunded only) is lost."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0008-5",
+    "kind": "read",
+    "level": 5,
+    "concepts": [
+     "window",
+     "partition",
+     "running-total"
+    ],
+    "title": "The running vault",
+    "question": "What is the largest value in the running column?",
+    "tables": [
+     {
+      "name": "orders",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "customer_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "total",
+        "type": "INTEGER"
+       },
+       {
+        "name": "status",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        30,
+        "paid"
+       ],
+       [
+        2,
+        1,
+        20,
+        "paid"
+       ],
+       [
+        3,
+        2,
+        50,
+        "refunded"
+       ],
+       [
+        4,
+        3,
+        10,
+        "paid"
+       ],
+       [
+        5,
+        3,
+        15,
+        "paid"
+       ],
+       [
+        6,
+        3,
+        25,
+        "paid"
+       ],
+       [
+        7,
+        5,
+        40,
+        "paid"
+       ],
+       [
+        8,
+        null,
+        5,
+        "draft"
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT customer_id, total,\n       SUM(total) OVER (PARTITION BY customer_id ORDER BY id) AS running\nFROM orders\nWHERE status = 'paid'\nORDER BY customer_id, id",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 50,
+     "result": {
+      "columns": [
+       "customer_id",
+       "total",
+       "running"
+      ],
+      "rows": [
+       [
+        1,
+        30,
+        30
+       ],
+       [
+        1,
+        20,
+        50
+       ],
+       [
+        3,
+        10,
+        10
+       ],
+       [
+        3,
+        15,
+        25
+       ],
+       [
+        3,
+        25,
+        50
+       ],
+       [
+        5,
+        40,
+        40
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "PARTITION BY restarts the running total for each customer. The last row printed (40) is not the biggest: customers 1 and 3 both reach 50."
+    }
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "run-0009",
+  "lang": "sql",
   "day": 2,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 9",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0010",
+  "id": "run-0010",
   "lang": "sql",
-  "kind": "read",
   "day": 3,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 10",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0011",
+  "id": "run-0011",
   "lang": "sql",
-  "kind": "write",
   "day": 4,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 11",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0012",
+  "id": "run-0012",
   "lang": "sql",
-  "kind": "read",
   "day": 5,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 12",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0013",
+  "id": "run-0013",
   "lang": "sql",
-  "kind": "write",
   "day": 6,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 13",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0014",
+  "id": "run-0014",
   "lang": "sql",
-  "kind": "read",
   "day": 7,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 14",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0015",
+  "id": "run-0015",
   "lang": "sql",
-  "kind": "write",
   "day": 8,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 15",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0016",
+  "id": "run-0016",
   "lang": "sql",
-  "kind": "read",
   "day": 9,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 16",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0017",
+  "id": "run-0017",
   "lang": "sql",
-  "kind": "write",
   "day": 10,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 17",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0018",
+  "id": "run-0018",
   "lang": "sql",
-  "kind": "read",
   "day": 11,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 18",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0019",
+  "id": "run-0019",
   "lang": "sql",
-  "kind": "write",
   "day": 12,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 19",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0020",
+  "id": "run-0020",
   "lang": "sql",
-  "kind": "read",
   "day": 13,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 20",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0021",
+  "id": "run-0021",
   "lang": "sql",
-  "kind": "write",
   "day": 14,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 21",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0022",
+  "id": "run-0022",
   "lang": "sql",
-  "kind": "read",
   "day": 15,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 22",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0023",
+  "id": "run-0023",
   "lang": "sql",
-  "kind": "write",
   "day": 16,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 23",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0024",
+  "id": "run-0024",
   "lang": "sql",
-  "kind": "read",
   "day": 17,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 24",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0025",
+  "id": "run-0025",
   "lang": "sql",
-  "kind": "write",
   "day": 18,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 25",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0026",
+  "id": "run-0026",
   "lang": "sql",
-  "kind": "read",
   "day": 19,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 26",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0027",
+  "id": "run-0027",
   "lang": "sql",
-  "kind": "write",
   "day": 20,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 27",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0028",
+  "id": "run-0028",
   "lang": "sql",
-  "kind": "read",
   "day": 21,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 28",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0029",
+  "id": "run-0029",
   "lang": "sql",
-  "kind": "write",
   "day": 22,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 29",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0030",
+  "id": "run-0030",
   "lang": "sql",
-  "kind": "read",
   "day": 23,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 30",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0031",
+  "id": "run-0031",
   "lang": "sql",
-  "kind": "write",
   "day": 24,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 31",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0032",
+  "id": "run-0032",
   "lang": "sql",
-  "kind": "read",
   "day": 25,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 32",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0033",
+  "id": "run-0033",
   "lang": "sql",
-  "kind": "write",
   "day": 26,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 33",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0034",
+  "id": "run-0034",
   "lang": "sql",
-  "kind": "read",
   "day": 27,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 34",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0035",
+  "id": "run-0035",
   "lang": "sql",
-  "kind": "write",
   "day": 28,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 35",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0036",
+  "id": "run-0036",
   "lang": "sql",
-  "kind": "read",
   "day": 29,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 36",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  },
  {
   "v": 1,
-  "id": "sql-0037",
+  "id": "run-0037",
   "lang": "sql",
-  "kind": "write",
   "day": 30,
-  "level": 1,
-  "placeholder": true,
-  "title": "Placeholder puzzle 37",
-  "question": "Placeholder question. The real puzzle format arrives with the engine step."
+  "placeholder": true
  }
 ]

@@ -1,6 +1,7 @@
 // Screen renderers. Markup is built from strings with every value escaped; no inline style attributes (the CSP forbids them):
 // a value that CSS needs (a width, a position) travels as data-css="prop:value;prop:value" and applyCss() sets it through the CSSOM.
 import { dateOfDay, langName, puzzleNumber, archiveDays, calendarDays, calendarState } from './model.js';
+import { RUN_SIZE } from '../engine/score.mjs';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const ico = (id, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#' + id + '"/></svg>';
@@ -41,7 +42,7 @@ export function ransom(el, text, rot) {
 
 // Home scene: receding flat bars (placeholder subject from the copy; replaced by table rows in the UI step), from a fixed seed so it never changes.
 export function buildScene(el) {
-  const VX = 1120, VY = 330;
+  const VX = 1120, VY = 200;
   let o = '', seed = 11;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   for (let x = -1400; x <= 3200; x += 260) o += '<line class="gl" x1="' + VX + '" y1="' + VY + '" x2="' + x + '" y2="900"/>';
@@ -52,7 +53,7 @@ export function buildScene(el) {
       const x0 = i * 200, x = VX + (x0 - VX) * s;
       if (x < -250 || x > 1750) continue;
       if (k < 4 && x < 780) continue;
-      const h = (90 + rnd() * 440) * s, sk = h * 0.2, t = ((k + i) % 6 + 6) % 6;
+      const h = (110 + rnd() * 560) * s, sk = h * 0.2, t = ((k + i) % 6 + 6) % 6;
       const c = (k === 0 && t > 1) ? 'h' : ['k', 'h', 'k', 'w', 'k', 'h'][t], cap = c === 'h' ? 'w' : 'h';
       o += '<polygon class="b-' + c + '" stroke-width="' + sw + '" points="' + x.toFixed(0) + ',' + gy.toFixed(0) + ' ' + (x + w).toFixed(0) + ',' + gy.toFixed(0) + ' ' + (x + w + sk).toFixed(0) + ',' + (gy - h).toFixed(0) + ' ' + (x + sk).toFixed(0) + ',' + (gy - h).toFixed(0) + '"/>';
       const cw = w * 0.3, ch = w * 0.18;
@@ -88,8 +89,8 @@ export function setEcho(doc, text) {
 
 export function fillHome(doc, v) {
   const out = v.today > v.last; // past the last published day: no puzzle today, the archive still works
-  $(doc, '#homeSub').textContent = out ? 'Steal the right rows. One case a day.' : 'One case a day. Case #' + puzzleNumber(v.today);
-  $(doc, '#playNo').textContent = v.played ? (v.played.solved ? 'played ' + v.played.score : 'played, not solved') : out ? 'none today' : '#' + puzzleNumber(v.today);
+  $(doc, '#homeSub').textContent = out ? 'Steal the right rows. One case a day.' : 'One case a day. Run #' + puzzleNumber(v.today);
+  $(doc, '#playNo').textContent = v.played ? 'played ' + v.played.score + '/' + RUN_SIZE : v.started ? 'continue' : out ? 'none today' : '#' + puzzleNumber(v.today);
   const note = $(doc, '#homeNote');
   const msg = v.notice === 'corrupt' ? 'Saved progress on this device could not be read and was reset.' : !v.persistent ? 'Progress is not being saved on this device (storage is blocked). You can still play.' : '';
   note.textContent = msg;
@@ -98,25 +99,47 @@ export function fillHome(doc, v) {
 
 function banners(doc, arch) { $$(doc, '[data-banner]').forEach((b) => { b.hidden = !arch; }); }
 
-// Today's puzzle card (placeholder content until the puzzle formats are built).
+// Today's run card: the five cases, easy to hard (kind and level only: nothing about the answers).
 export function fillDash(doc, v) {
-  const { pz, dayN, entry } = v;
+  const { day, dayN, entry } = v;
   banners(doc, v.arch);
   $(doc, '#dashNo').textContent = '#' + puzzleNumber(dayN);
   $(doc, '#dashDay').textContent = v.arch ? 'Archive' : 'Today';
   $(doc, '#dashDate').textContent = fmtDate(dayN);
   $(doc, '#dashStreak').textContent = v.streak;
-  $(doc, '#ctxQ').textContent = pz.title + ': ' + pz.question;
-  const row = (k, val) => '<div><dt>' + esc(k) + '</dt><dd class="num">' + esc(val) + '</dd></div>';
-  $(doc, '#ctxDl').innerHTML = row('Format', pz.kind === 'write' ? 'Write the query' : 'Read the query') + row('Level', pz.level + ' of 7') + row('Language', langName(pz.lang));
+  const real = day.placeholder !== true;
+  $(doc, '#ctxQ').textContent = real ? 'Five cases, easy to hard. Each one is right or wrong.' : 'Placeholder day: this run has no cases yet.';
+  const dl = $(doc, '#ctxDl');
+  dl.textContent = '';
+  (real ? day.cases : []).forEach((c, i) => {
+    const row = doc.createElement('div');
+    const dt = doc.createElement('dt'), dd = doc.createElement('dd');
+    dt.textContent = 'Case ' + (i + 1);
+    dd.className = 'num';
+    dd.textContent = (c.kind === 'write' ? 'Write the query' : 'Read the query') + ', level ' + c.level;
+    row.appendChild(dt); row.appendChild(dd); dl.appendChild(row);
+  });
+  const lang = doc.createElement('div');
+  const lt = doc.createElement('dt'), ld = doc.createElement('dd');
+  lt.textContent = 'Language'; ld.className = 'num'; ld.textContent = langName(day.lang);
+  lang.appendChild(lt); lang.appendChild(ld); dl.appendChild(lang);
   const act = $(doc, '#dashActions');
   if (entry) {
-    act.innerHTML = '<div class="slab h played-band" role="status"><span class="big disp num">' + entry.score + '</span><span><b>' + (v.arch ? 'Played: ' : 'Today: played, score ') + entry.score + '/100</b><br>Your result is saved on this device.</span></div>' +
-      '<button class="slab h btn" data-view="' + dayN + '"><span class="sk">See your result<span class="ar" aria-hidden="true">&rarr;</span></span></button>' +
-      '<button class="slab k btn" data-go="arch"><span class="sk">Play an earlier puzzle</span></button>';
+    act.innerHTML = '<div class="slab h played-band" role="status"><span class="big disp num">' + Number(entry.score) + '</span><span><b>' + (v.arch ? 'Played: ' : 'Today: played, ') + Number(entry.score) + ' of ' + RUN_SIZE + ' cracked</b><br>Your result is saved on this device.</span></div>' +
+      '<button class="slab h btn" data-view="' + Number(dayN) + '"><span class="sk">See your result<span class="ar" aria-hidden="true">&rarr;</span></span></button>' +
+      '<button class="slab k btn" data-go="arch"><span class="sk">Play an earlier day</span></button>';
   } else {
-    act.innerHTML = '<button class="slab h btn" data-go="call"><span class="sk">Open the case<span class="ar" aria-hidden="true">&rarr;</span></span></button><p class="hint">Placeholder puzzle: the real puzzles arrive with the engine.</p>';
+    const label = v.done > 0 ? 'Continue the run (' + Number(v.done) + ' of ' + RUN_SIZE + ' done)' : 'Start the run';
+    act.innerHTML = '<button class="slab h btn" data-go="call"><span class="sk">' + label + '<span class="ar" aria-hidden="true">&rarr;</span></span></button><p class="hint">' + (real ? 'Write a query or read one. Submit once per case.' : 'Placeholder day: the real cases arrive later.') + '</p>';
   }
+}
+
+// An icon (fixed markup) followed by text set with textContent.
+function iconLine(doc, el, icon, text) {
+  el.innerHTML = ico(icon);
+  const sp = doc.createElement('span');
+  sp.textContent = text;
+  el.appendChild(sp);
 }
 
 // Result grid. Every cell is set with textContent, never as markup, so a column name or a value that looks like HTML stays plain text.
@@ -147,78 +170,88 @@ export function renderGrid(doc, host, columns, rows, { caption = '', max = 20 } 
   if (note.textContent) host.appendChild(note);
 }
 
-// The puzzle screen (id s-call is kept from the copy so the transitions and layout rules stay in place).
+// The case screen (id s-call is kept from the copy so the transitions and layout rules stay in place): case v.idx of the run.
 export function fillCall(doc, v) {
-  const { pz } = v;
+  const { day, idx } = v;
   banners(doc, v.arch);
+  const placeholder = day.placeholder === true;
+  const cs = placeholder ? null : day.cases[idx];
   const rc = $(doc, '#recap');
   rc.textContent = '';
-  [['Puzzle ', '#' + puzzleNumber(v.dayN)], ['Level ', String(pz.level)], ['', pz.kind === 'write' ? 'Write' : 'Read']].forEach(([a, b]) => { const sp = doc.createElement('span'); sp.appendChild(doc.createTextNode(a)); const bb = doc.createElement('b'); bb.textContent = b; sp.appendChild(bb); rc.appendChild(sp); });
-  const ph = pz.placeholder === true;
-  $(doc, '#pz').hidden = ph;
-  $(doc, '#pzPlaceholder').hidden = !ph;
-  if (ph) return;
-  $(doc, '#pzTitle').textContent = pz.title;
-  $(doc, '#puzzleQ').textContent = pz.question;
+  const bits = placeholder ? [['Run ', '#' + puzzleNumber(v.dayN)]] : [['Case ', (idx + 1) + ' of ' + RUN_SIZE], ['Level ', String(cs.level)], ['', cs.kind === 'write' ? 'Write' : 'Read']];
+  bits.forEach(([a, b]) => { const sp = doc.createElement('span'); sp.appendChild(doc.createTextNode(a)); const bb = doc.createElement('b'); bb.textContent = b; sp.appendChild(bb); rc.appendChild(sp); });
+  const pips = $(doc, '#pips');
+  pips.textContent = '';
+  for (let i = 0; i < RUN_SIZE; i++) { const li = doc.createElement('li'); li.className = v.results[i] || (i === idx && !placeholder ? 'cur' : ''); li.setAttribute('aria-label', 'Case ' + (i + 1) + ': ' + (v.results[i] === 'hit' ? 'cracked' : v.results[i] === 'miss' ? 'busted' : i === idx ? 'now' : 'to come')); pips.appendChild(li); }
+  $(doc, '#pz').hidden = placeholder;
+  $(doc, '#pzPlaceholder').hidden = !placeholder;
+  if (placeholder) return;
+  $(doc, '#pzTitle').textContent = cs.title;
+  $(doc, '#puzzleQ').textContent = cs.question;
   const host = $(doc, '#pzTables');
   host.textContent = '';
-  pz.tables.forEach((t) => {
+  cs.tables.forEach((t) => {
     const box = doc.createElement('div'); box.className = 'pz-tbl';
     const n = doc.createElement('div'); n.className = 'pz-tn'; n.textContent = t.name; box.appendChild(n);
     const g = doc.createElement('div'); box.appendChild(g);
     renderGrid(doc, g, t.columns.map((c) => c.name), t.rows, { caption: 'Table ' + t.name, max: 30 });
     host.appendChild(box);
   });
-  const write = pz.kind === 'write';
+  const write = cs.kind === 'write';
   $(doc, '#pzWrite').hidden = !write;
   $(doc, '#pzRead').hidden = write;
   $(doc, '#pzQueryBox').hidden = write;
-  if (!write) $(doc, '#pzQuery').textContent = pz.query;
-  $(doc, '#pzRunT').textContent = write ? 'Run' : 'Check';
+  if (!write) $(doc, '#pzQuery').textContent = cs.query;
+  $(doc, '#pzRun').hidden = !write;
+  $(doc, '#pzSubmitT').textContent = write ? 'Submit' : 'Answer';
+  $(doc, '#pzNote').textContent = write ? 'Run as often as you like. Submit once.' : 'One answer.';
   $(doc, '#pzEditor').value = '';
   $(doc, '#pzAnswer').value = '';
-  $(doc, '#pzHint').hidden = true;
   $(doc, '#pzStatus').textContent = '';
   $(doc, '#pzStatus').className = 'pz-status';
-  $(doc, '#pzVerdict').textContent = '';
   $(doc, '#pzResult').textContent = '';
-  $(doc, '#pzAttempt').textContent = 'Attempt 1 of 5';
-  $(doc, '#pzDoneRow').hidden = true;
-  ['#pzRun', '#pzHintBtn', '#pzEditor', '#pzAnswer'].forEach((q) => { $(doc, q).disabled = false; });
+  ['#pzRun', '#pzSubmit', '#pzEditor', '#pzAnswer'].forEach((q) => { $(doc, q).disabled = false; });
 }
 
+// The calling card: day score on the axis and one row per case (right or wrong, the idea, the model answer). Text only, never markup.
 export function fillReveal(doc, v) {
-  const { res } = v;
+  const { res, day } = v;
   banners(doc, v.arch);
+  const pct = res.score / res.total * 100;
   const y = $(doc, '#mkYou');
   // the marker slab is about 230 px wide on desktop and 210 px on a phone: near the ends it hangs from its edge instead of its centre
   const narrow = typeof matchMedia === 'function' && matchMedia('(max-width:700px)').matches;
   const edge = narrow ? 32 : 12;
-  y.className = 'mk mkyou ' + (res.score < edge ? 'a-l' : res.score > 100 - edge ? 'a-r' : '');
-  y.style.setProperty('--p', res.score);
+  y.className = 'mk mkyou ' + (pct < edge ? 'a-l' : pct > 100 - edge ? 'a-r' : '');
+  y.style.setProperty('--p', pct);
   const b = $(doc, '#mkBest');
   b.style.setProperty('--p', 100);
   b.className = 'mk mkbest a-r';
+  $(doc, '#axMax').textContent = String(res.total);
   const sn = $(doc, '#scoreNum');
   sn.textContent = res.score;
   sn.dataset.final = String(res.score);
-  $(doc, '#mkYouLb').textContent = 'Your score';
-  $(doc, '#endYou').innerHTML = ico('i-flag') + '<span>' + (res.solved ? 'Solved in ' + res.attempts : 'Not solved') + '</span>';
-  $(doc, '#endBest').innerHTML = ico('i-seal') + '<span>Best: 1 attempt</span>';
-  const pz = v.pz;
-  if (pz.placeholder === true) {
-    $(doc, '#revIdea').textContent = 'Placeholder result. This case has no content yet.';
-    ['#revRefH', '#revRef', '#revResH', '#revRes'].forEach((q) => { $(doc, q).hidden = true; });
+  $(doc, '#mkYouLb').textContent = 'of ' + res.total + ' cracked';
+  iconLine(doc, $(doc, '#endYou'), 'i-flag', Number(res.score) + ' cracked');
+  iconLine(doc, $(doc, '#endBest'), 'i-seal', 'Perfect: ' + Number(res.total));
+  const list = $(doc, '#revList');
+  list.textContent = '';
+  const add = (parent, tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; e.textContent = text; parent.appendChild(e); return e; };
+  if (day.placeholder === true) {
+    const li = add(list, 'li', 'miss', '');
+    add(li, 'span', 'rv-st', 'Placeholder');
+    add(li, 'span', 'rv-t', 'This day has no cases yet.');
   } else {
-    $(doc, '#revIdea').textContent = pz.reveal.idea;
-    ['#revRefH', '#revRef', '#revResH', '#revRes'].forEach((q) => { $(doc, q).hidden = false; });
-    $(doc, '#revRefH').textContent = pz.kind === 'write' ? 'A model answer' : 'The query';
-    $(doc, '#revRef').textContent = pz.kind === 'write' ? pz.reference : pz.query;
-    $(doc, '#revResH').textContent = pz.kind === 'write' ? 'What it returns' : 'What it returns (the answer is ' + pz.check.answer + ')';
-    const r = pz.kind === 'write' ? pz.check.expected : pz.check.result;
-    renderGrid(doc, $(doc, '#revRes'), r.columns, r.rows, { caption: 'Result of the model query' });
+    day.cases.forEach((c, i) => {
+      const r = res.results[i];
+      const li = add(list, 'li', r, '');
+      add(li, 'span', 'rv-st', r === 'hit' ? 'Cracked' : 'Busted');
+      add(li, 'span', 'rv-t', 'Case ' + (i + 1) + ': ' + c.title);
+      add(li, 'span', 'rv-i', c.reveal.idea);
+      add(li, 'span', 'rv-m', c.kind === 'write' ? c.reference : c.query + '\nAnswer: ' + c.check.answer);
+    });
   }
-  $(doc, '#live').textContent = 'Result. ' + (res.solved ? 'Solved in ' + res.attempts + ' attempts. ' : 'Not solved. ') + 'Score ' + res.score + ' out of 100.';
+  $(doc, '#live').textContent = 'Result. ' + res.score + ' of ' + res.total + ' cases cracked.';
   applyCss($(doc, '#s-reveal'));
 }
 
@@ -230,7 +263,7 @@ export function fillShare(doc, v) {
   $(doc, '#stkTx').textContent = 'day streak (best ' + streak.best + ')';
   $(doc, '#burst').hidden = !(streak.current >= 2 && !v.arch);
   const run = new Set();
-  const head = days[today] && !days[today].arch && days[today].solved ? today : today - 1;
+  const head = days[today] && !days[today].arch ? today : today - 1;
   for (let k = 0; k < streak.current; k++) run.add(head - k);
   let cells = '';
   for (const n of calendarDays(today)) {
@@ -239,8 +272,8 @@ export function fillShare(doc, v) {
     cells += '<div class="slab dc' + (n === today ? ' today' : '') + (e ? '' : ' un') + '">' + (run.has(n) ? ico('i-flame') : ico('i-flag')) + '<span>#' + puzzleNumber(n) + '</span><span class="st">' + st + '</span></div>';
   }
   $(doc, '#days').innerHTML = cells;
-  $(doc, '#bandNo').textContent = (v.arch ? 'Puzzle #' : 'Today #') + puzzleNumber(dayN);
-  $(doc, '#bandTxt').textContent = 'You scored ' + res.score + '/100.';
+  $(doc, '#bandNo').textContent = (v.arch ? 'Run #' : 'Today #') + puzzleNumber(dayN);
+  $(doc, '#bandTxt').textContent = 'You cracked ' + Number(res.score) + ' of ' + Number(res.total) + '.';
   applyCss($(doc, '#s-share'));
 }
 
@@ -259,15 +292,15 @@ export function fillArch(doc, v) {
     const dom = dateOfDay(n).getDate();
     if (list.indexOf(n) < 0) { g += '<div class="mt" aria-hidden="true">' + dom + '</div>'; continue; }
     const e = days[n];
-    g += '<button class="slab day' + (e ? '' : ' un') + '" data-day="' + n + '" aria-pressed="' + (n === sel) + '" aria-label="Puzzle ' + puzzleNumber(n) + ', ' + esc(fmtDateShort(n)) + ', ' + (e ? (e.solved ? 'score ' + e.score : 'not solved') : 'not played') + '">' +
-      '<span class="dn">' + dom + (dom === 1 || n === first ? ' ' + mon(n, { month: 'short' }) : '') + '</span>' + (e ? '<span class="sc disp num">' + e.score + '</span>' + ico(e.solved ? 'i-tick' : 'i-flag', 'gl') : '<span class="un">open</span>') + '</button>';
+    g += '<button class="slab day' + (e ? '' : ' un') + '" data-day="' + n + '" aria-pressed="' + (n === sel) + '" aria-label="Run ' + puzzleNumber(n) + ', ' + esc(fmtDateShort(n)) + ', ' + (e ? Number(e.score) + ' of ' + RUN_SIZE + ' cracked' : 'not played') + '">' +
+      '<span class="dn">' + dom + (dom === 1 || n === first ? ' ' + mon(n, { month: 'short' }) : '') + '</span>' + (e ? '<span class="sc disp num">' + Number(e.score) + '/' + RUN_SIZE + '</span>' + ico(e.score === RUN_SIZE ? 'i-tick' : 'i-flag', 'gl') : '<span class="un">open</span>') + '</button>';
   }
   const e = days[sel];
   const isToday = sel === today;
   let dt;
   if (sel === null || sel === undefined) dt = '<span class="big disp">No puzzle today</span><p>The next batch is not out yet. Pick an earlier day to play it.</p>';
-  else if (e) dt = '<span class="big disp num">' + e.score + '</span><p><b>Puzzle #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '<br>' + (e.solved ? 'Solved in ' + e.attempts : 'Not solved') + '</p><button class="slab h btn small" data-view="' + sel + '"><span class="sk">See result</span></button>';
-  else dt = '<span class="big disp">' + (isToday ? 'Today' : 'Not played') + '</span><p><b>Puzzle #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '</p>' + (isToday ? '' : '<p class="banner slab h">Does not count for your streak</p>') +
+  else if (e) dt = '<span class="big disp num">' + Number(e.score) + '/' + RUN_SIZE + '</span><p><b>Run #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '<br>' + Number(e.score) + ' of ' + RUN_SIZE + ' cracked</p><button class="slab h btn small" data-view="' + sel + '"><span class="sk">See result</span></button>';
+  else dt = '<span class="big disp">' + (isToday ? 'Today' : 'Not played') + '</span><p><b>Run #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '</p>' + (isToday ? '' : '<p class="banner slab h">Does not count for your streak</p>') +
     '<button class="slab h btn small" data-play="' + sel + '"><span class="sk">' + (isToday ? 'Play today' : 'Play this day') + '</span></button>';
   g += '</div></div><div class="slab w dtl" id="dtl">' + dt + '</div>';
   $(doc, '#archA').innerHTML = g;
