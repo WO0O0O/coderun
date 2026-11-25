@@ -307,3 +307,29 @@ test('result grids and error text are written with textContent only: renderGrid,
   const run = app.slice(app.indexOf('// ---- real play'), app.indexOf('function viewResult'));
   assert.ok(run.length > 500 && !/innerHTML|insertAdjacentHTML/.test(run), 'run code');
 });
+
+test('store: stored score, attempts and tries are coerced to the engine values; markup or wrong types are dropped before any screen sees them', () => {
+  const good = play();
+  const tampered = {
+    4: good,
+    5: { ...good, score: '<img src=x onerror=alert(1)>' },
+    6: { ...good, attempts: '1<b>x</b>' },
+    7: { ...good, score: 100.5 },
+    8: { ...good, attempts: 1.5 },
+    9: { ...good, score: 1e9 },
+    10: { ...good, tries: ['<i>'] },
+    11: { ...good, solved: 'yes' },
+  };
+  const r = parseState(JSON.stringify({ v: 1, langs: { sql: { days: tampered } } }));
+  assert.deepEqual(Object.keys(r.state.langs.sql.days), ['4']);
+  assert.equal(r.corrupt, true);
+  const e = r.state.langs.sql.days[4];
+  assert.ok(Number.isInteger(e.score) && Number.isInteger(e.attempts) && e.attempts >= 1 && e.attempts <= 5 && e.score >= 0 && e.score <= 100);
+});
+
+test('editor keyboard: the Esc-then-Tab flag is cleared when the editor loses focus, and finishing a play moves focus to the result button', () => {
+  const app = readFileSync(join(here, '..', 'js', 'app.js'), 'utf8');
+  assert.match(app, /\$\('#pzEditor'\)\.addEventListener\('blur', \(\) => \{ escArmed = false; \}\)/);
+  const lock = app.slice(app.indexOf('function lockPlay'), app.indexOf('function afterVerdict'));
+  assert.match(lock, /\$\('#pzDone'\)\.focus\(/);
+});
