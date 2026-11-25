@@ -123,12 +123,13 @@ async function state(name, wantShot = true) {
   check(`${name}: text 16px or more`, m.minFont >= 16, `min ${m.minFont}px (${m.who})`);
   if (m.screen === 'call' && W > 1000) check(`${name}: no vertical page scroll on the case screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
   if (m.screen === 'dash' && W > 1000) check(`${name}: no vertical page scroll on the briefing screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
+  if (m.screen === 'dash' && W > 1000) { const hs = await ev("[...document.querySelectorAll('#ctxDl .card')].map((c) => Math.round(c.getBoundingClientRect().height))"); if (hs.length) check(`${name}: every case card stays on one row (equal heights) at ${W}x${H}`, Math.max(...hs) - Math.min(...hs) <= 2, hs.join(',')); }
   if (m.screen === 'home' || m.screen === 'dash') {
     // Round 3: every infinite animation is an ambient loop from motion.js. Calm and reduced motion: none running. Full: the loops are alive (so the Calm check is not vacuous).
     const inf = await ev("document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations === Infinity).length");
     const motionOn = !BLOCK_MOTION && !STUB && !HANG_MOTION;
     if (m.motion === 'calm') check(`${name}: Calm has no running infinite animation`, inf === 0, `${inf} running`);
-    else if (motionOn) check(`${name}: Full has its ambient loops running`, inf >= (m.screen === 'home' ? 6 : 1), `${inf} running`);
+    else if (motionOn) { const want = m.screen === 'home' ? 6 : (await ev("!!document.querySelector('#dashActions .cta')")) ? 1 : 0; check(`${name}: Full has its ambient loops running`, inf >= want, `${inf} running, ${want} expected`); }
   }
   if (m.screen === 'home') {
     // Home layout (Slice Gate S7). Title box top-left just under the header, menu bottom-left, the art fills the area under the header:

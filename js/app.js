@@ -80,6 +80,7 @@ function focusTo(to) {
   let target = to === 'home' ? $('#menuPlay') : els[to];
   if (to === 'call' && S.view && S.view.day && S.view.day.placeholder !== true) target = caseInput();
   try { target.focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
+  try { if (S.motion && S.motion.ambient) S.motion.ambient(to); } catch (e) { /* the loops are a nicety */ }
 }
 
 const router = createRouter({
@@ -240,6 +241,7 @@ doc.addEventListener('click', (e) => {
   if (t.dataset.play) { if (!puzzleFor(S.puzzles, Number(t.dataset.play))) return; openDay(Number(t.dataset.play)); nav('dash', { kind: 'zoom', btn: t }); return; }
   if (t.dataset.go) {
     const to = t.dataset.go;
+    if (S.motion && t.classList.contains('mi')) S.motion.shake(t);
     if (to === 'dash') {
       if (!S.puzzles.length) { fillErr(doc, 'load'); nav('err'); return; } // boot failed or no data: say so, never an empty dashboard
       if (S.today < 0) { fillErr(doc, 'soon'); nav('err'); return; }
@@ -272,6 +274,7 @@ doc.addEventListener('keydown', showRing, true);
 let echoKey = 'Play';
 function menuCur(b) {
   $$('.mi').forEach((x) => x.classList.toggle('cur', x === b));
+  if (S.motion && S.motion.focusItem) S.motion.focusItem(b);
   if (b.dataset.echo === echoKey) return;
   echoKey = b.dataset.echo;
   const span = setEcho(doc, echoKey);
@@ -285,7 +288,10 @@ $('#menu').addEventListener('keydown', (e) => {
   e.preventDefault();
   m[(i + (e.key === 'ArrowDown' ? 1 : m.length - 1)) % m.length].focus();
 });
-doc.addEventListener('visibilitychange', () => { if (doc.hidden) $('#app').setAttribute('data-hidden', ''); else $('#app').removeAttribute('data-hidden'); });
+doc.addEventListener('visibilitychange', () => {
+  if (doc.hidden) $('#app').setAttribute('data-hidden', ''); else $('#app').removeAttribute('data-hidden');
+  if (S.motion && S.motion.hidden) S.motion.hidden(doc.hidden);
+});
 
 // The top bar's real height (it grows when its buttons wrap), so a screen can be exactly one viewport tall with no page scroll.
 function fitBar() { const b = $('.bar'); if (b) $('#app').style.setProperty('--bar-h', b.offsetHeight + 'px'); }
@@ -319,7 +325,7 @@ async function boot() {
   await router.go(first);
   if (first === 'home') { const p = $('#menuPlay'); if (p) p.focus({ preventScroll: true }); }
   $('#app').dataset.ready = '1';
-  if (!S.motion) loading.then((m) => { if (m && !S.motion) { S.motion = m; m.setMode(S.mode); router.setMotion(m); } }).catch(() => {});
+  if (!S.motion) loading.then((m) => { if (m && !S.motion) { S.motion = m; m.setMode(S.mode); router.setMotion(m); m.ambient($('#app').dataset.screen); } }).catch(() => {});
 }
 boot().catch(() => {
   // last resort: show the home screen with no motion and an error line rather than a blank page or a stuck loading shell

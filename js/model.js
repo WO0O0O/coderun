@@ -85,6 +85,28 @@ const LANGS = { sql: { label: 'SQL', name: 'SQL' }, py: { label: 'PY', name: 'Py
 export const langLabel = (lang) => (LANGS[lang] ? LANGS[lang].label : String(lang).toUpperCase());
 export const langName = (lang) => (LANGS[lang] ? LANGS[lang].name : String(lang).toUpperCase());
 
+// Briefing screen. Distinct tables across the day's cases (0 for a placeholder day).
+export function tablesIn(day) {
+  if (!day || !Array.isArray(day.cases)) return 0;
+  return new Set(day.cases.flatMap((c) => (c.tables || []).map((t) => t.name))).size;
+}
+// One short flavour line for the targets panel: the day's own line when its record carries a sane one, else a generic line that rotates by day.
+// Language-neutral, no answers.
+const FLAVOUR = [
+  'The vault opens at midnight. Take only the rows you need.',
+  'Quiet building, loud data. Five jobs, no witnesses.',
+  'Nobody counts the rows until they are gone.',
+  'Read the room, then read the table. Then move.',
+  'The crew is in. The tables are left unlocked.',
+  'A clean job leaves no stray rows behind.',
+  'Tonight the ledger talks. Make it say what you need.',
+  'Five doors. One of them is a trap.',
+];
+export function flavourFor(day, dayN) {
+  if (day && isStr(day.flavour) && day.flavour.length >= 20 && day.flavour.length <= 90) return day.flavour;
+  return FLAVOUR[((Math.trunc(dayN) % FLAVOUR.length) + FLAVOUR.length) % FLAVOUR.length];
+}
+
 export const nowMs = () => (typeof globalThis.__rowheistNow === 'number' ? globalThis.__rowheistNow : Date.now());
 
 // Everything the result screen shows, from the player's stored day entry.

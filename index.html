@@ -42,34 +42,43 @@
 
   <!-- HOME -->
   <section class="scr home" id="s-home" data-shear="14" tabindex="-1" aria-labelledby="h-home" hidden>
-    <svg class="scene" id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <div class="scene" id="scene" aria-hidden="true"></div>
     <h2 id="h-home" class="sr">ROW HEIST, main menu</h2>
-    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">ROW HEIST</div><div class="sub" id="homeSub">Steal the right rows. One case a day.</div></div></div>
+    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">ROW HEIST</div><div class="sub" id="homeSub">Steal the right rows. Five cases a day.</div></div></div>
     <div class="echo disp" id="echo" aria-hidden="true" data-st></div>
     <nav class="menu" aria-label="Main menu" id="menu">
-      <button class="slab mi cur" id="menuPlay" data-go="dash" data-echo="Play" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-rocket"/></svg><span class="nm disp">Play today</span><span class="no num" id="playNo"></span></button>
-      <button class="slab mi" data-go="arch" data-echo="Archive" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-cal"/></svg><span class="nm disp">Archive</span></button>
-      <button class="slab mi" data-go="how" data-echo="How to play" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-book"/></svg><span class="nm disp">How to play</span></button>
-      <button class="slab mi" data-go="set" data-echo="Settings" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-gear"/></svg><span class="nm disp">Settings</span></button>
+      <button class="slab mi cur" id="menuPlay" data-go="dash" data-echo="Play" data-st><span class="gl" aria-hidden="true"><i></i></span><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-rocket"/></svg><span class="nm disp">Play today</span><span class="no num" id="playNo"></span></button>
+      <button class="slab mi" data-go="arch" data-echo="Archive" data-st><span class="gl" aria-hidden="true"><i></i></span><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-cal"/></svg><span class="nm disp">Archive</span></button>
+      <button class="slab mi" data-go="how" data-echo="How to play" data-st><span class="gl" aria-hidden="true"><i></i></span><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-book"/></svg><span class="nm disp">How to play</span></button>
+      <button class="slab mi" data-go="set" data-echo="Settings" data-st><span class="gl" aria-hidden="true"><i></i></span><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-gear"/></svg><span class="nm disp">Settings</span></button>
     </nav>
     <p class="note-line" id="homeNote" role="status" hidden></p>
   </section>
 
   <!-- DASHBOARD -->
-  <section class="scr" id="s-dash" data-shear="6" tabindex="-1" aria-labelledby="h-dash" hidden>
+  <section class="scr dash" id="s-dash" data-shear="6" tabindex="-1" aria-labelledby="h-dash" hidden>
     <div class="hd">
       <div class="slab k lay t ttl" data-st><h2 id="h-dash" class="disp" data-r="ROW HEIST"><span class="b hue-txt" id="dashNo"></span></h2></div>
       <div class="side">
         <div class="slab h banner" data-banner data-st hidden>Archive puzzle: does not count for your streak</div>
-        <div class="slab h pill breathe" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-flag"/></svg><span class="big num" id="dashDay"></span><span id="dashDate"></span></div>
-        <div class="slab k pill" data-st><svg class="ico hue" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-flame"/></svg><span class="big num" id="dashStreak">0</span><span>day streak</span></div>
       </div>
     </div>
     <div class="dash-body">
-      <div class="slab k ctx" data-st>
+      <div class="dos">
         <p class="q" id="ctxQ"></p>
-        <dl id="ctxDl"></dl>
+        <dl class="cases" id="ctxDl"></dl>
       </div>
+      <aside class="slab w tgt" aria-labelledby="tgtH">
+        <svg class="ico tg-seal" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-seal"/></svg><h3 class="tg-h disp" id="tgtH">Target file</h3>
+        <p class="tg-day"><span class="big disp num" id="dashDay"></span><span id="dashDate"></span></p>
+        <dl class="tg-grid">
+          <div><dt>Run</dt><dd class="disp num" id="tgtRun"></dd></div>
+          <div><dt>Language</dt><dd class="disp" id="tgtLang"></dd></div>
+          <div><dt>Tables in the data</dt><dd class="disp num" id="tgtTables"></dd></div>
+          <div><dt>Day streak</dt><dd class="disp num"><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-flame"/></svg><span id="dashStreak">0</span></dd></div>
+        </dl>
+        <p class="tg-fl" id="tgtFlavour"></p>
+      </aside>
     </div>
     <div class="actions" id="dashActions" data-st></div>
   </section>

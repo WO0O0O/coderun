@@ -17,7 +17,7 @@ test('home entrance plan: skyline, title slam and menu stagger all end inside th
   assert.ok(Array.isArray(ENTRANCE_PLAN) && ENTRANCE_PLAN.length >= 5, 'the plan names every moving part');
   for (const part of ['sky', 'far', 'mid', 'near', 'title', 'menu', 'echo']) assert.ok(ENTRANCE_PLAN.some((p) => p.name === part), part);
   for (const p of ENTRANCE_PLAN) assert.ok(p.delay >= 0 && p.dur > 0, p.name);
-  const end = Math.max(...ENTRANCE_PLAN.map((p) => p.delay + p.dur));
+  const end = Math.max(...ENTRANCE_PLAN.map((p) => p.delay + (p.step || 0) * 3 + p.dur)); // the menu has four items: three steps
   assert.ok(end <= BUDGET.entrance - 80, 'entrance plan ends at ' + end + ' ms; budget ' + BUDGET.entrance);
   assert.ok(end >= 300, 'a real sequence, not a blink: ' + end);
   const menu = ENTRANCE_PLAN.find((p) => p.name === 'menu'), title = ENTRANCE_PLAN.find((p) => p.name === 'title');
@@ -252,7 +252,7 @@ test('briefing: engine and puzzle data reach the page through textContent only (
 test('briefing: laptop layout rules are in the style sheet (two columns, no page scroll set up by a fixed height, phone stacks)', () => {
   const css = read('css/screens.css');
   assert.match(css, /\.dash-body\{[^}]*grid-template-columns:minmax\(0,7fr\) minmax\(0,5fr\)/, 'cases left, targets right');
-  assert.match(css, /\.cta\{[^}]*font-size:\s*(4\d|5\d)px/, 'a big call to action');
+  assert.match(css, /\.cta\{[^}]*font-size:clamp\(\d+px,[^,]+,(4\d|5\d)px\)/, "a big call to action (up to 40 to 59 px)");
   assert.match(css, /@media \(max-width:1000px\)\{[^}]*\.dash-body/, 'stacks below 1000 px (already in the shared rule)');
 });
 

@@ -1,6 +1,6 @@
 // Screen renderers. Markup is built from strings with every value escaped; no inline style attributes (the CSP forbids them):
 // a value that CSS needs (a width, a position) travels as data-css="prop:value;prop:value" and applyCss() sets it through the CSSOM.
-import { dateOfDay, langName, puzzleNumber, archiveDays, calendarDays, calendarState } from './model.js';
+import { dateOfDay, langName, puzzleNumber, archiveDays, calendarDays, calendarState, tablesIn, flavourFor } from './model.js';
 import { RUN_SIZE } from '../engine/score.mjs';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,26 +40,60 @@ export function ransom(el, text, rot) {
   if (keep) el.appendChild(keep);
 }
 
-// Home scene: receding flat bars (placeholder subject from the copy; replaced by table rows in the UI step), from a fixed seed so it never changes.
+// Home scene (Slice Gate round 3): a night skyline in perspective, from a fixed seed so it never changes. Own subject: rows of slanted towers receding
+// to a vanishing point on a street grid, a moon cut into table rows, searchlights and a halftone haze (the last two are plain elements the motion
+// module moves). The scene is a stack of layers, each its own svg element, so the motion module can move a layer on the GPU. The view box is the
+// 1600 x 900 view plus 64 units of spare width each side (the layers are 108 percent wide and drift sideways).
+// Depth rows d0 (far, small, dark) to d5 (near, bigger, outlined). Sizes are in view units: a tower is at most 110 wide and 540 tall.
 export function buildScene(el) {
-  const VX = 1120, VY = 60;
-  let o = '', seed = 11;
+  const VX = 1060, VY = 470, VB = 'viewBox="-64 0 1728 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"';
+  let seed = 11;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let x = -1400; x <= 3200; x += 260) o += '<line class="gl" x1="' + VX + '" y1="' + VY + '" x2="' + x + '" y2="900"/>';
-  o += '<line class="hz" x1="0" y1="' + VY + '" x2="1600" y2="' + VY + '"/>';
-  for (let k = 9; k >= 0; k--) {
-    const s = 1 / (1 + 0.4 * k), gy = VY + (880 - VY) * s, w = 120 * s, sw = Math.max(1.2, 3.5 * s).toFixed(1);
-    for (let i = -7; i <= 14; i++) {
-      const x0 = i * 200, x = VX + (x0 - VX) * s;
-      if (x < -250 || x > 1750) continue;
-      const h = (k < 2 ? 110 + rnd() * 560 : 800 + rnd() * 500) * s, sk = h * 0.2, t = ((k + i) % 6 + 6) % 6;
-      const c = (k === 0 && t > 1) ? 'h' : ['k', 'h', 'k', 'w', 'k', 'h'][t], cap = c === 'h' ? 'w' : 'h';
-      o += '<polygon class="b-' + c + '" stroke-width="' + sw + '" points="' + x.toFixed(0) + ',' + gy.toFixed(0) + ' ' + (x + w).toFixed(0) + ',' + gy.toFixed(0) + ' ' + (x + w + sk).toFixed(0) + ',' + (gy - h).toFixed(0) + ' ' + (x + sk).toFixed(0) + ',' + (gy - h).toFixed(0) + '"/>';
-      const cw = w * 0.3, ch = w * 0.18;
-      o += '<polygon class="b-' + cap + '" stroke-width="' + sw + '" points="' + (x + sk).toFixed(0) + ',' + (gy - h).toFixed(0) + ' ' + (x + w + sk).toFixed(0) + ',' + (gy - h).toFixed(0) + ' ' + (x + w + sk + cw).toFixed(0) + ',' + (gy - h - ch).toFixed(0) + ' ' + (x + sk + cw).toFixed(0) + ',' + (gy - h - ch).toFixed(0) + '"/>';
-    }
+  const lyr = (name, cls, body) => '<svg class="lyr ' + cls + '" data-lyr="' + name + '" ' + VB + '>' + body + '</svg>';
+  // sky: gradient, a haze band on the horizon, and the moon (a disc cut by thin bars, so it reads as table rows)
+  let sky = '<defs><linearGradient id="rhSky" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".55"/><stop class="s2" offset="1"/></linearGradient>' +
+    '<linearGradient id="rhGlow" x1="0" y1="0" x2="0" y2="1"><stop class="g0" offset="0"/><stop class="g1" offset=".6"/><stop class="g0" offset="1"/></linearGradient>' +
+    '<clipPath id="rhMoon"><circle cx="1250" cy="200" r="84"/></clipPath></defs>' +
+    '<rect class="sky" x="-64" y="0" width="1728" height="900"/><rect class="glow" x="-64" y="' + (VY - 150) + '" width="1728" height="190"/>' +
+    '<circle class="halo" cx="1250" cy="200" r="104"/><circle class="moon" cx="1250" cy="200" r="84"/><g clip-path="url(#rhMoon)">';
+  for (let k = 0; k < 6; k++) sky += '<rect class="mbar" x="1150" y="' + (214 + k * 16) + '" width="200" height="' + (3 + k * 1.4).toFixed(1) + '"/>';
+  sky += '</g>';
+  // halftone haze above the horizon: rows of dots that grow toward the horizon
+  let ht = '';
+  for (let r = 0; r < 9; r++) {
+    const y = VY - 24 - r * 33, rad = 7.2 - r * 0.78;
+    let d = '';
+    for (let x = -64 + (r % 2 ? 17 : 0); x <= 1664; x += 34) d += 'M' + (x - rad).toFixed(1) + ',' + y + 'a' + rad.toFixed(1) + ',' + rad.toFixed(1) + ' 0 1,0 ' + (rad * 2).toFixed(1) + ',0a' + rad.toFixed(1) + ',' + rad.toFixed(1) + ' 0 1,0 -' + (rad * 2).toFixed(1) + ',0z';
+    ht += '<path class="dot" d="' + d + '"/>';
   }
-  el.innerHTML = o;
+  // ground: a plane under the horizon with street lines running to the vanishing point and a few cross streets
+  let g = '<polygon class="gnd" points="-64,' + VY + ' 1664,' + VY + ' 1664,900 -64,900"/>';
+  for (let x = -1400; x <= 3400; x += 240) g += '<line class="gl" x1="' + VX + '" y1="' + VY + '" x2="' + x + '" y2="900"/>';
+  for (const s of [0.12, 0.2, 0.3, 0.45, 0.65, 0.9]) { const y = (VY + (900 - VY) * s).toFixed(0); g += '<line class="gx" x1="-64" y1="' + y + '" x2="1664" y2="' + y + '"/>'; }
+  g += '<line class="hz" x1="-64" y1="' + VY + '" x2="1664" y2="' + VY + '"/>';
+  // towers: six depth rows, far to near, grouped into three layers (far, mid, near)
+  const ROWS = [[0.10, 55, 175], [0.15, 80, 235], [0.22, 110, 290], [0.32, 140, 340], [0.46, 160, 360], [0.66, 190, 380]];
+  // a few stars (their own seed, so the towers do not move)
+  let sd = 5;
+  const r2 = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  for (let i = 0; i < 46; i++) { const cx = -40 + r2() * 1680, cy = 12 + r2() * 250, rr = 1 + r2() * 1.4; if (Math.hypot(cx - 1250, cy - 200) > 125) sky += '<circle class="star" cx="' + cx.toFixed(0) + '" cy="' + cy.toFixed(0) + '" r="' + rr.toFixed(1) + '"/>'; }
+  const lay = { far: '', mid: '', near: '' };
+  ROWS.forEach(([s, hmin, hmax], k) => {
+    const gy = VY + (900 - VY) * s, step = 140 * s * 1.2;
+    let body = '';
+    for (let x = -120; x < 1700; x += step) {
+      if (rnd() < 0.22) continue;
+      const w = 140 * s * (0.8 + 0.3 * rnd()), h = hmin + (hmax - hmin) * Math.pow(rnd(), 1.4), sk = h * 0.14, c = Math.floor(rnd() * 3);
+      const f = (n) => n.toFixed(0);
+      body += '<polygon class="t d' + k + ' c' + c + '" points="' + f(x) + ',' + f(gy) + ' ' + f(x + w) + ',' + f(gy) + ' ' + f(x + w + sk) + ',' + f(gy - h) + ' ' + f(x + sk) + ',' + f(gy - h) + '"/>';
+      const cw = w * 0.3, ch = w * 0.18;
+      body += '<polygon class="cp d' + k + ' c' + c + '" points="' + f(x + sk) + ',' + f(gy - h) + ' ' + f(x + w + sk) + ',' + f(gy - h) + ' ' + f(x + w + sk + cw) + ',' + f(gy - h - ch) + ' ' + f(x + sk + cw) + ',' + f(gy - h - ch) + '"/>';
+      if (k >= 2 && k <= 3 && rnd() < 0.55) body += '<line class="wn" x1="' + f(x + w * 0.5) + '" y1="' + f(gy - 8) + '" x2="' + f(x + w * 0.5 + sk * (h - 16) / h) + '" y2="' + f(gy - h + 8) + '" stroke-width="' + (w * 0.3).toFixed(1) + '"/>';
+    }
+    lay[k < 2 ? 'far' : k < 4 ? 'mid' : 'near'] += body;
+  });
+  el.innerHTML = lyr('sky', 'sky-l', sky) + lyr('ht', 'ht', ht) + '<div class="beam b1" data-beam></div><div class="beam b2" data-beam></div>' + lyr('gnd', 'gnd-l', g) +
+    lyr('far', 'tw', lay.far) + lyr('mid', 'tw', lay.mid) + lyr('near', 'tw', lay.near);
 }
 
 export function buildStatic(doc) {
@@ -88,7 +122,7 @@ export function setEcho(doc, text) {
 
 export function fillHome(doc, v) {
   const out = v.today > v.last; // past the last published day: no puzzle today, the archive still works
-  $(doc, '#homeSub').textContent = out ? 'Steal the right rows. One case a day.' : 'One case a day. Run #' + puzzleNumber(v.today);
+  $(doc, '#homeSub').textContent = out ? 'Steal the right rows. Five cases a day.' : 'Five cases a day. Run #' + puzzleNumber(v.today);
   $(doc, '#playNo').textContent = v.played ? 'played ' + v.played.score + '/' + RUN_SIZE : v.started ? 'continue' : out ? 'none today' : '#' + puzzleNumber(v.today);
   const note = $(doc, '#homeNote');
   const msg = v.notice === 'corrupt' ? 'Saved progress on this device could not be read and was reset.' : !v.persistent ? 'Progress is not being saved on this device (storage is blocked). You can still play.' : '';
@@ -98,30 +132,56 @@ export function fillHome(doc, v) {
 
 function banners(doc, arch) { $$(doc, '[data-banner]').forEach((b) => { b.hidden = !arch; }); }
 
-// Today's run card: the five cases, easy to hard (kind and level only: nothing about the answers).
+// The briefing (the screen after Play today): a heist dossier. Left, the five cases of the run as case-file cards (kind and level only: nothing about the
+// answers); right, the targets panel (run, date, language, tables, streak, a flavour line); below, the call to action. Every value from data goes in with textContent.
+const STAMP = { hit: 'Cracked', miss: 'Busted', cur: 'Next', '': 'Classified' };
+function caseCard(doc, c, i, state) {
+  const card = doc.createElement('div');
+  card.className = 'slab card k ' + state + (state === 'cur' ? ' lay' : '');
+  card.dataset.card = String(i);
+  card.style.setProperty('--i', String(i));
+  const dt = doc.createElement('dt'), dd = doc.createElement('dd');
+  dt.className = 'cno';
+  const w = doc.createElement('span'), n = doc.createElement('span');
+  w.className = 'cw'; w.textContent = 'Case ';
+  n.className = 'cn disp num'; n.textContent = String(i + 1);
+  dt.appendChild(w); dt.appendChild(n);
+  const badge = doc.createElement('span');
+  badge.className = 'badge ' + (c.kind === 'write' ? 'wr' : 'rd');
+  badge.textContent = c.kind === 'write' ? 'Write' : 'Read';
+  const lv = doc.createElement('span');
+  lv.className = 'lv'; lv.textContent = 'Level ' + c.level;
+  const meter = doc.createElement('span');
+  meter.className = 'meter lvl';
+  meter.setAttribute('role', 'img');
+  meter.setAttribute('aria-label', 'Level ' + c.level + ' of 5');
+  for (let k = 0; k < 5; k++) { const seg = doc.createElement('i'); seg.className = k < c.level ? 'on' : ''; meter.appendChild(seg); }
+  const stamp = doc.createElement('span');
+  stamp.className = 'stamp'; stamp.textContent = STAMP[state];
+  dd.appendChild(badge); dd.appendChild(lv); dd.appendChild(meter); dd.appendChild(stamp);
+  card.appendChild(dt); card.appendChild(dd);
+  return card;
+}
 export function fillDash(doc, v) {
   const { day, dayN, entry } = v;
   banners(doc, v.arch);
   $(doc, '#dashNo').textContent = '#' + puzzleNumber(dayN);
+  $(doc, '#tgtRun').textContent = '#' + puzzleNumber(dayN);
   $(doc, '#dashDay').textContent = v.arch ? 'Archive' : 'Today';
   $(doc, '#dashDate').textContent = fmtDate(dayN);
   $(doc, '#dashStreak').textContent = v.streak;
+  $(doc, '#tgtLang').textContent = langName(day.lang);
+  $(doc, '#tgtTables').textContent = String(tablesIn(day));
+  $(doc, '#tgtFlavour').textContent = flavourFor(day, dayN);
   const real = day.placeholder !== true;
   $(doc, '#ctxQ').textContent = real ? 'Five cases, easy to hard. Each one is right or wrong.' : 'Placeholder day: this run has no cases yet.';
   const dl = $(doc, '#ctxDl');
   dl.textContent = '';
+  const results = entry ? entry.results : (v.run && v.run.results) || [];
   (real ? day.cases : []).forEach((c, i) => {
-    const row = doc.createElement('div');
-    const dt = doc.createElement('dt'), dd = doc.createElement('dd');
-    dt.textContent = 'Case ' + (i + 1);
-    dd.className = 'num';
-    dd.textContent = (c.kind === 'write' ? 'Write the query' : 'Read the query') + ', level ' + c.level;
-    row.appendChild(dt); row.appendChild(dd); dl.appendChild(row);
+    const r = results[i];
+    dl.appendChild(caseCard(doc, c, i, r === 'hit' ? 'hit' : r === 'miss' ? 'miss' : i === results.length && !entry ? 'cur' : ''));
   });
-  const lang = doc.createElement('div');
-  const lt = doc.createElement('dt'), ld = doc.createElement('dd');
-  lt.textContent = 'Language'; ld.className = 'num'; ld.textContent = langName(day.lang);
-  lang.appendChild(lt); lang.appendChild(ld); dl.appendChild(lang);
   const act = $(doc, '#dashActions');
   if (entry) {
     act.innerHTML = '<div class="slab h played-band" role="status"><span class="big disp num">' + Number(entry.score) + '</span><span><b>' + (v.arch ? 'Played: ' : 'Today: played, ') + Number(entry.score) + ' of ' + RUN_SIZE + ' cracked</b><br>Your result is saved on this device.</span></div>' +
@@ -129,7 +189,7 @@ export function fillDash(doc, v) {
       '<button class="slab k btn" data-go="arch"><span class="sk">Play an earlier day</span></button>';
   } else {
     const label = v.done > 0 ? 'Continue the run (' + Number(v.done) + ' of ' + RUN_SIZE + ' done)' : 'Start the run';
-    act.innerHTML = '<button class="slab h btn" data-go="call"><span class="sk">' + label + '<span class="ar" aria-hidden="true">&rarr;</span></span></button><p class="hint">' + (real ? 'Write a query or read one. Submit once per case.' : 'Placeholder day: the real cases arrive later.') + '</p>';
+    act.innerHTML = '<button class="slab h btn cta" data-go="call"><i class="ping" aria-hidden="true"></i><span class="sk">' + label + '<span class="ar" aria-hidden="true">&rarr;</span></span></button><p class="hint">' + (real ? 'Write a query or read one. Submit once per case.' : 'Placeholder day: the real cases arrive later.') + '</p>';
   }
 }
 

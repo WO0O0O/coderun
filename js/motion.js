@@ -8,11 +8,23 @@ export const MOTION = {
   lockPop: 120, flash: 136,
   markPop: 160, markDelay: 0,
   splashIn: 160, splashHold: 360, splashOut: 160, // result splash: slam in, hold, out (680 ms in all)
-  entranceExit: 140, entranceTitle: 220, entranceScene: 300, entranceCascade: 150,
+  entranceExit: 140, // only when a screen is replaced; the first load has none
   zoomOut: 150, zoomIn: 220,
+  cardStep: 20, cardDur: 140, stampDelay: 50, stampDur: 90, // briefing: case cards file in, each stamp slams on its card
   calmOut: 120, calmIn: 160,
   hangGuard: 500, // an animation whose finished promise has not settled this long after its end is abandoned
 };
+// Home entrance (first load), ms from the swap. Skyline layers rise far to near, the title box slams in with a skew and an overshoot, the menu items
+// stagger in from the left (step ms apart, four items), the PLAY word slides in. Everything ends by 490 ms: 110 ms under the 600 ms home budget.
+export const ENTRANCE_PLAN = [
+  { name: 'sky', delay: 0, dur: 220 },
+  { name: 'far', delay: 40, dur: 280 },
+  { name: 'mid', delay: 90, dur: 280 },
+  { name: 'near', delay: 140, dur: 280 },
+  { name: 'title', delay: 150, dur: 260 },
+  { name: 'menu', delay: 190, dur: 180, step: 40 },
+  { name: 'echo', delay: 260, dur: 200 },
+];
 // Budgets in ms from the committing input to settled.
 export const BUDGET = { entrance: 600, cascade: 450, lock: 450, wipe: 450, zoom: 450, fade: 450 };
 
@@ -62,6 +74,78 @@ export function createMotion(doc = document) {
   }
   const cover = (ang, ms) => { wipe.hidden = false; return run(wipe, [{ transform: 'translateX(-130%) skewX(-' + ang + 'deg)' }, { transform: 'translateX(0) skewX(-' + ang + 'deg)' }], { duration: ms, fill: 'both' }); };
   const uncover = (ang, ms) => run(wipe, [{ transform: 'translateX(0) skewX(-' + ang + 'deg)' }, { transform: 'translateX(130%) skewX(-' + ang + 'deg)' }], { duration: ms, fill: 'both' });
+
+  // ---- Ambient loops (the only infinite animations in the game). Full mode only: Calm and reduced motion start none. transform, translate, scale,
+  // rotate and opacity only. They are started by app.js when a screen has settled and stopped when a transition begins or Calm is chosen.
+  let amb = [];
+  let ambScreen = null;
+  const ambientOn = () => mode !== 'calm' && hasAnimate();
+  function loop(el, kf, o) {
+    if (!el || typeof el.animate !== 'function') return null;
+    try {
+      const a = el.animate(kf, Object.assign({ iterations: Infinity, easing: 'ease-in-out' }, o));
+      amb.push(a);
+      return a;
+    } catch (e) { return null; }
+  }
+  function stopAmbient() {
+    amb.forEach((a) => { try { a.cancel(); } catch (e) { /* gone */ } });
+    amb = [];
+    $$('[data-lyr]').forEach((e) => { if (e.style) e.style.willChange = ''; });
+  }
+  // The selected menu item: a glint sweeps across it now and then, and it jitters for a moment.
+  let item = [];
+  function itemLoop(el) {
+    item.forEach((a) => { try { a.cancel(); } catch (e) { /* gone */ } });
+    amb = amb.filter((a) => item.indexOf(a) < 0);
+    item = [];
+    if (!el || !ambientOn() || ambScreen !== 'home') return;
+    const g = el.querySelector ? el.querySelector('.gl i') : null;
+    const a1 = loop(g, [{ translate: '-170% 0' }, { translate: '420% 0', offset: 0.3 }, { translate: '420% 0' }], { duration: 3600, easing: 'ease-in-out' });
+    const a2 = loop(el, [{ translate: '0 0' }, { translate: '2px -1px', offset: 0.02 }, { translate: '-2px 1px', offset: 0.04 }, { translate: '1px 0', offset: 0.06 }, { translate: '0 0', offset: 0.08 }, { translate: '0 0' }], { duration: 2600, easing: 'linear' });
+    item = [a1, a2].filter(Boolean);
+  }
+  function ambient(screen) {
+    stopAmbient();
+    item = [];
+    ambScreen = screen;
+    if (!ambientOn()) return;
+    if (screen === 'home') {
+      // parallax drift: the far layer barely moves, the near one most (the layers are 108 percent wide, so the spare 4 percent each side hides the edges)
+      [['far', 16, 40000], ['mid', 34, 32000], ['near', 58, 26000]].forEach(([n, d, ms]) => {
+        const el = $('[data-lyr="' + n + '"]');
+        if (el && el.style) el.style.willChange = 'transform';
+        loop(el, [{ translate: d / 2 + 'px 0' }, { translate: -d / 2 + 'px 0' }], { duration: ms, direction: 'alternate' });
+      });
+      // searchlights sweep from the horizon; the halftone haze breathes
+      $$('[data-beam]').forEach((el, i) => loop(el, [{ rotate: i ? '11deg' : '-10deg' }, { rotate: i ? '-12deg' : '12deg' }], { duration: 6400 + i * 2300, direction: 'alternate' }));
+      loop($('[data-lyr="ht"]'), [{ opacity: 0.4 }, { opacity: 1 }], { duration: 3200, direction: 'alternate' });
+      itemLoop($('.mi.cur'));
+    } else if (screen === 'dash') {
+      const cta = $('#dashActions .cta');
+      loop(cta, [{ scale: '1' }, { scale: '1.035' }], { duration: 900, direction: 'alternate' });
+      if (cta) loop($('.ping', cta), [{ scale: '1 1', opacity: 0.6 }, { scale: '1.08 1.32', opacity: 0 }], { duration: 1500, easing: 'ease-out' });
+    }
+  }
+  // Select: a short shake (translate only, finite).
+  function shake(el) {
+    if (!ambientOn() || !el || typeof el.animate !== 'function') return;
+    try { el.animate([{ translate: '0 0' }, { translate: '-7px 2px', offset: 0.2 }, { translate: '6px -2px', offset: 0.45 }, { translate: '-4px 1px', offset: 0.7 }, { translate: '0 0' }], { duration: 150, easing: 'ease-out' }); } catch (e) { /* a nicety */ }
+  }
+  // Dossier: on the briefing the case cards file in from the left one after another and each stamp slams on its card; the targets panel slides in.
+  function dossier(st, base) {
+    if (mode === 'calm' || !st || st.id !== 's-dash') return [];
+    const out = [];
+    $$('.card', st).forEach((card, i) => {
+      const d = base + i * MOTION.cardStep;
+      out.push(run(card, [{ transform: 'translateX(-70px) skewX(12deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: MOTION.cardDur, delay: d }));
+      const stamp = $('.stamp', card);
+      if (stamp) out.push(run(stamp, [{ scale: '1.9', opacity: 0 }, { scale: '1', opacity: 1 }], { duration: MOTION.stampDur, delay: d + MOTION.stampDelay, easing: MOTION.easeBack }));
+    });
+    const tgt = $('.tgt', st);
+    if (tgt) out.push(run(tgt, [{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: MOTION.cardDur + 60, delay: base }));
+    return out;
+  }
 
   const scoreEl = () => $('#scoreNum');
   const showFinal = () => { const e = scoreEl(); if (e && e.dataset.final !== undefined) e.textContent = e.dataset.final; };
@@ -120,10 +204,18 @@ export function createMotion(doc = document) {
     async entrance(sf, st, c) {
       if (sf !== st) await run(sf, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(40px)', opacity: 0 }], { duration: MOTION.entranceExit, fill: 'forwards' });
       c.swap();
-      const sc = $('.scene', st);
-      await Promise.all([run($('.ttl', st), [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: MOTION.entranceTitle }),
-        sc ? run(sc, [{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.entranceScene }) : 0,
-        kids(st, 8, MOTION.entranceCascade)]);
+      const P = (n) => ENTRANCE_PLAN.find((p) => p.name === n);
+      const lyr = (n) => $('[data-lyr="' + n + '"]', st);
+      const parts = [];
+      // sky, halftone, ground and searchlights fade up; the three tower layers rise, far first
+      [lyr('sky'), lyr('ht'), lyr('gnd'), ...$$('[data-beam]', st)].forEach((el) => parts.push(run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: P('sky').dur, delay: P('sky').delay, easing: 'linear' })));
+      ['far', 'mid', 'near'].forEach((n) => parts.push(run(lyr(n), [{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: P(n).dur, delay: P(n).delay })));
+      // title box: slams in skewed and too big, overshoots, settles
+      parts.push(run($('.ttl', st), [{ transform: 'translateX(-90px) skewX(18deg) scale(1.35)', opacity: 0 }, { transform: 'translateX(10px) skewX(-4deg) scale(.97)', opacity: 1, offset: 0.62 }, { transform: 'translateX(-3px) skewX(1deg) scale(1)', opacity: 1, offset: 0.82 }, { transform: 'none', opacity: 1 }], { duration: P('title').dur, delay: P('title').delay, easing: 'cubic-bezier(.2,.9,.3,1)' }));
+      // menu items stagger in from the left
+      $$('.mi', st).forEach((el, i) => parts.push(run(el, [{ transform: 'translateX(-150px) skewX(14deg)', opacity: 0 }, { transform: 'translateX(8px) skewX(-2deg)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: P('menu').dur, delay: P('menu').delay + i * P('menu').step })));
+      parts.push(run($('#echo', st), [{ transform: 'translateX(90px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: P('echo').dur, delay: P('echo').delay }));
+      await Promise.all(parts);
     },
     async cascade(sf, st, c) {
       await run(sf, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-40px)', opacity: 0 }], { duration: MOTION.entranceExit, fill: 'forwards' });
@@ -140,12 +232,12 @@ export function createMotion(doc = document) {
       const ang = st.dataset.shear;
       await cover(ang, MOTION.wipeCover); c.swap();
       const mk = st.id === 's-reveal' && mode !== 'calm' ? [run($('#mkYou'), [{ scale: '0', opacity: 0 }, { scale: '1.15', opacity: 1, offset: 0.7 }, { scale: '1', opacity: 1 }], { duration: MOTION.markPop, delay: MOTION.markDelay })] : [];
-      await Promise.all([uncover(ang, MOTION.wipeUncover), kids(st, 4, 0, MOTION.child), ...mk]);
+      await Promise.all([uncover(ang, MOTION.wipeUncover), kids(st, 4, 0, MOTION.child), ...mk, ...dossier(st, 0)]);
     },
     async zoom(sf, st, c) {
       st.hidden = false;
       await Promise.all([run(sf, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: MOTION.zoomOut, fill: 'forwards' }),
-        run(st, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOTION.zoomIn, delay: MOTION.zoomOut })]);
+        run(st, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOTION.zoomIn, delay: MOTION.zoomOut }), ...dossier(st, MOTION.zoomOut)]);
       c.swap();
     },
     async fade(sf, st, c) {
@@ -170,16 +262,26 @@ export function createMotion(doc = document) {
     TRANSITIONS: Object.keys(T),
     stats,
     get mode() { return mode; },
-    setMode(m) { mode = m === 'calm' ? 'calm' : 'full'; if (app) app.dataset.motion = mode; },
+    setMode(m) {
+      const was = mode;
+      mode = m === 'calm' ? 'calm' : 'full';
+      if (app) app.dataset.motion = mode;
+      if (mode === 'calm') { stopAmbient(); item = []; } else if (was === 'calm') ambient(app && app.dataset ? app.dataset.screen : null);
+    },
     enabled: hasAnimate,
     keyFor(kind) { return mode === 'calm' ? 'fade' : phone() && kind === 'zoom' ? 'wipe' : kind; },
     async run(kind, sf, st, ctx) {
-      resetLayers(); skipped = false; stats.n = 0;
+      stopAmbient(); item = []; resetLayers(); skipped = false; stats.n = 0;
       const key = this.keyFor(kind);
       await T[key](sf, st, ctx);
     },
     skip,
     cleanup: resetLayers,
     pop, slideIn, splash,
+    ambient, stopAmbient: () => { stopAmbient(); item = []; }, shake,
+    // the selected menu item changed (hover or focus): move its glint and jitter
+    focusItem(el) { if (ambScreen === 'home') itemLoop(el); },
+    // the tab is hidden or shown again: pause or resume the loops
+    hidden(h) { amb.concat(item).forEach((a) => { try { h ? a.pause() : a.play(); } catch (e) { /* gone */ } }); },
   };
 }
