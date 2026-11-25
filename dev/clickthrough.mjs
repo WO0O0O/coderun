@@ -122,21 +122,29 @@ async function state(name, wantShot = true) {
   check(`${name}: no horizontal scroll`, m.sw <= m.iw, `scrollWidth ${m.sw} vs ${m.iw}`);
   check(`${name}: text 16px or more`, m.minFont >= 16, `min ${m.minFont}px (${m.who})`);
   if (m.screen === 'call' && W > 1000) check(`${name}: no vertical page scroll on the case screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
+  if (m.screen === 'dash' && W > 1000) check(`${name}: no vertical page scroll on the briefing screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
+  if (m.screen === 'home' || m.screen === 'dash') {
+    // Round 3: every infinite animation is an ambient loop from motion.js. Calm and reduced motion: none running. Full: the loops are alive (so the Calm check is not vacuous).
+    const inf = await ev("document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations === Infinity).length");
+    const motionOn = !BLOCK_MOTION && !STUB && !HANG_MOTION;
+    if (m.motion === 'calm') check(`${name}: Calm has no running infinite animation`, inf === 0, `${inf} running`);
+    else if (motionOn) check(`${name}: Full has its ambient loops running`, inf >= (m.screen === 'home' ? 6 : 1), `${inf} running`);
+  }
   if (m.screen === 'home') {
     // Home layout (Slice Gate S7). Title box top-left just under the header, menu bottom-left, the art fills the area under the header:
     // the scene starts at the header edge, a structure is painted at the header edge, and a row of points just under the header hits painted polygons.
     const g = await ev(`(() => {
       const bar = document.querySelector('.bar').getBoundingClientRect().bottom, sc = document.getElementById('scene').getBoundingClientRect();
       const ttl = document.querySelector('#s-home .brand').getBoundingClientRect(), menu = document.getElementById('menu').getBoundingClientRect();
-      const tops = [...document.querySelectorAll('#scene polygon')].map((p) => p.getBoundingClientRect().top);
-      const hit = (x, y) => document.elementsFromPoint(x, y).some((e) => e.tagName.toLowerCase() === 'polygon' && e.closest('#scene'));
+      const tops = [...document.querySelectorAll('#scene polygon.t')].map((p) => p.getBoundingClientRect().top);
+      const hit = (x, y) => document.elementsFromPoint(x, y).some((e) => ['polygon', 'rect', 'circle', 'path'].includes(e.tagName.toLowerCase()) && e.closest('#scene'));
       const row = (y, a, b) => { let n = 0, h = 0; for (let x = a; x < b; x += 10) { n++; if (hit(x, y)) h++; } return +(h / n).toFixed(2); };
       return { bar, scTop: sc.top, scBottom: sc.bottom, ttlTop: ttl.top, ttlLeft: ttl.left, menuBottom: menu.bottom, menuLeft: menu.left, artTop: Math.min.apply(null, tops), full: row(bar + 6, sc.left, sc.right), left: row(bar + 6, sc.left, sc.left + sc.width / 2), docH: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) };
     })()`);
     const lap = W > 1000;
     check(`${name}: scene starts at the header edge (no empty band)`, Math.abs(g.scTop - g.bar) <= 1, `scene top ${g.scTop} header bottom ${g.bar}`);
-    check(`${name}: a structure is painted at the header edge`, g.artTop <= g.bar + 2, `highest polygon top ${Math.round(g.artTop)} header bottom ${g.bar}`);
-    check(`${name}: the row just under the header is painted (whole width, left half)`, g.full >= (lap ? 0.6 : 0.5) && g.left >= (lap ? 0.6 : 0.5), `painted share ${g.full} whole, ${g.left} left half`);
+    check(`${name}: sky shows: the highest tower top is well below the header edge (at least 12 percent of the scene)`, g.artTop >= g.bar + 0.12 * (g.scBottom - g.scTop), `highest tower top ${Math.round(g.artTop)} header bottom ${g.bar}`);
+    check(`${name}: the row just under the header is painted by the sky, never black (whole width, left half)`, g.full >= 0.95 && g.left >= 0.95, `painted share ${g.full} whole, ${g.left} left half`);
     check(`${name}: title box top is within the header + 32 px`, g.ttlTop <= g.bar + 34, `title top ${Math.round(g.ttlTop)} header bottom ${g.bar}`);
     check(`${name}: title box and menu are on the left`, g.ttlLeft < W * 0.2 && g.menuLeft < W * 0.2, `title left ${Math.round(g.ttlLeft)} menu left ${Math.round(g.menuLeft)}`);
     check(`${name}: menu bottom is near the viewport bottom`, g.menuBottom >= H - 70 && g.menuBottom <= H, `menu bottom ${Math.round(g.menuBottom)} viewport ${H}`);
@@ -159,6 +167,15 @@ async function state(name, wantShot = true) {
 // transitions, frames and CSP reports are read from the page before a reload and at the end
 const allRows = [], allCsp = [];
 const BUD = { entrance: 600, shatter: 800 };
+// Frame pacing of the ambient loop: median frame time over 2 s of idle (nothing else running). SANITY under load, like the other timing checks.
+async function pace(name) {
+  if (MODE !== 'full' || PRM || BLOCK_MOTION || STUB || HANG_MOTION) return;
+  const i0 = await ev('window.__frames.length');
+  await sleep(2000);
+  const d = await ev(`window.__frames.slice(${i0}).map((f) => f[1]).sort((a, b) => a - b)`);
+  const med = d.length ? d[Math.floor(d.length / 2)] : 999, worst = d.length ? d[d.length - 1] : 999;
+  check(`${name}: ambient loop frame pace, median frame 17.5 ms or less over 2 s at ${W}x${H} (SANITY under load)`, d.length >= 60 && med <= 17.5, `median ${med.toFixed(1)} ms, worst ${worst.toFixed(1)} ms, ${d.length} frames`);
+}
 async function harvest() {
   const tl = (await ev('window.__tl').catch(() => [])) || [];
   const frames = (await ev('window.__frames').catch(() => [])) || [];
@@ -392,13 +409,14 @@ try {
     await sleep(700);
     const ringOff = await ev("(() => { const e = document.activeElement; const cs = getComputedStyle(e); return e.id === 'menuPlay' && cs.outlineStyle === 'none' && !/6px/.test(cs.boxShadow); })()");
     check('home on load: Play has focus but NO focus ring for a mouse user', ringOff, await ev("(() => { const cs = getComputedStyle(document.activeElement); return document.activeElement.id + ' outline ' + cs.outlineStyle + ' shadow ' + cs.boxShadow; })()"));
-    await state('home');
+    await state('home'); await pace('home');
     check('engine not requested on home', (await engineReqs()) === 0, String(await engineReqs()));
     await key('ArrowDown'); await sleep(120);
     check('after the first key press the focus ring shows (keyboard focus is visible)', await ev("(() => { const cs = getComputedStyle(document.activeElement); return document.activeElement.id !== 'menuPlay' && cs.outlineStyle !== 'none'; })()"), await ev("getComputedStyle(document.activeElement).outlineStyle"));
     await key('ArrowUp'); await sleep(120);
-    let n = await tlen(); await key('Enter'); await waitTl(n); await state('dash-day1');
-    check('dash lists the five cases, easy to hard, and says nothing about the answers', await ev("document.querySelectorAll('#ctxDl dt').length === 6 && /Case 1/.test(document.getElementById('ctxDl').textContent) && /level 5/.test(document.getElementById('ctxDl').textContent)"), await txt('ctxDl'));
+    let n = await tlen(); await key('Enter'); await waitTl(n); await state('dash-day1'); await pace('briefing');
+    check('dash lists the five cases as case-file cards, easy to hard, and says nothing about the answers', await ev("document.querySelectorAll('#ctxDl .card').length === 5 && /Case 1/.test(document.getElementById('ctxDl').textContent) && /Level 5/.test(document.getElementById('ctxDl').textContent) && document.querySelectorAll('#ctxDl .card .stamp').length === 5"), await txt('ctxDl'));
+    check('dash targets panel shows language, tables, run, date and streak, and a flavour line', await ev("document.getElementById('tgtLang').textContent === 'SQL' && Number(document.getElementById('tgtTables').textContent) >= 1 && /#8/.test(document.getElementById('dashNo').textContent) && document.getElementById('dashStreak').textContent.length > 0 && document.getElementById('tgtFlavour').textContent.length > 20"), '');
     n = await tlen(); await click('[data-go="call"]'); await waitTl(n);
     check('case 1 (READ): the query and the tables are shown, the answer box has focus, there is no Run button', await ev("!document.getElementById('pzQueryBox').hidden && document.querySelectorAll('#pzTables table').length === 1 && document.activeElement.id === 'pzAnswer' && document.getElementById('pzRun').hidden"), '');
     check('engine still not requested for a READ case', (await engineReqs()) === 0, String(await engineReqs()));
@@ -481,9 +499,9 @@ try {
     if (PRM) check('reduced motion: Calm is the default', cur === 'calm', cur);
     if (!PRM && cur !== MODE) { const n = await tlen(); await click('#motionBtn'); await sleep(100); check('toggle switches mode at once', (await ev("document.getElementById('app').dataset.motion")) === MODE, ''); void n; }
     await ev("document.getElementById('menuPlay').focus()");
-    await state('home');
+    await state('home'); await pace('home');
     // home -> dash by keyboard (default focus, one Enter)
-    let n = await tlen(); await key('Enter'); let r = await waitTl(n); await state('dash');
+    let n = await tlen(); await key('Enter'); let r = await waitTl(n); await state('dash'); await pace('briefing');
     // dash -> puzzle screen (placeholder), finish it -> reveal (E2), then test skip: click during the transition, then a second click inside 300 ms must be ignored
     n = await tlen(); await click('[data-go="call"]'); r = await waitTl(n); await state('puzzle');
     // today is a placeholder case on most dates; on the launch day (day 0) it is the real WRITE case, which is finished with the right query
@@ -555,6 +573,8 @@ try {
 const splashMs = (await ev('window.__splashes.map((s) => (s.t1 === null ? -1 : Math.round(s.t1 - s.t0)))').catch(() => [])) || [];
 await harvest();
 const rows = allRows, cspv = allCsp;
+const ent = rows.find((r) => r.edge === '->home' && r.used === 'entrance');
+if (ent) check(`home entrance (skyline, title slam, menu stagger) settles within the 600 ms budget (SANITY under load)`, ent.ms <= 600, `${ent.ms} ms`);
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
 if (BLOCK_STORAGE === false && DATE >= dayIso(0)) { /* storage is exercised by the reload check above */ }
 check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run and the launch-day run are exempt, they run a query)', CASES || DATE === dayIso(0) || engineReq.length === 0, engineReq.slice(0, 3).join(' '));

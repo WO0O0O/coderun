@@ -485,12 +485,14 @@ test('home layout (Slice Gate S7): title box top-left, menu bottom-left, the sce
 });
 
 // Pure geometry of the home scene: the horizontal extent painted at a given height of the 1600 x 900 view box (union of the polygon cuts).
-function paintedAt(y, x0 = 0, x1 = 1600) {
+// cls: only polygons whose attributes match (the towers, not the ground).
+function paintedAt(y, x0 = 0, x1 = 1600, cls = null) {
   const el = { innerHTML: '' };
   buildScene(el);
   const iv = [];
-  for (const m of el.innerHTML.matchAll(/<polygon[^>]*points="([^"]+)"/g)) {
-    const pts = m[1].trim().split(/\s+/).map((p) => p.split(',').map(Number));
+  for (const m of el.innerHTML.matchAll(/<polygon([^>]*)points="([^"]+)"/g)) {
+    if (cls && !cls.test(m[1])) continue;
+    const pts = m[2].trim().split(/\s+/).map((p) => p.split(',').map(Number));
     const xs = [];
     for (let i = 0; i < pts.length; i++) {
       const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
@@ -504,14 +506,33 @@ function paintedAt(y, x0 = 0, x1 = 1600) {
   return tot / (x1 - x0);
 }
 
-test('home scene: the structures reach the top of the view, no empty sky band (left half too, where the title box sits)', () => {
-  const vy = Number(read('js/screens.js').match(/const VX = (\d+), VY = (\d+)/)[2]);
-  assert.ok(vy <= 100, 'horizon high up: ' + vy);
-  for (const y of [20, 60, 120, 200, 300]) {
-    assert.ok(paintedAt(y) >= 0.7, 'whole width painted at y ' + y + ': ' + paintedAt(y).toFixed(2));
-    assert.ok(paintedAt(y, 0, 800) >= 0.7, 'left half painted at y ' + y + ': ' + paintedAt(y, 0, 800).toFixed(2));
+test('home scene (Slice Gate round 3): a skyline with sky showing: many small towers in depth layers, vanishing point kept', () => {
+  const el = { innerHTML: '' };
+  buildScene(el);
+  const h = el.innerHTML;
+  assert.ok((h.match(/<svg class="lyr/g) || []).length >= 5, 'the scene is split into layers (sky, halftone, ground, three tower layers) so each can move alone');
+  const faces = [...h.matchAll(/<polygon class="t (d\d)[^"]*" points="([^"]+)"/g)].map((m) => ({ d: m[1], p: m[2].trim().split(/\s+/).map((q) => q.split(',').map(Number)) }));
+  assert.ok(faces.length >= 150, 'many towers, not a few slabs: ' + faces.length);
+  assert.ok(new Set(faces.map((f) => f.d)).size >= 5, 'at least 5 depth rows');
+  for (const f of faces) {
+    const w = f.p[1][0] - f.p[0][0], ht = f.p[0][1] - f.p[3][1];
+    assert.ok(w <= 110, 'tower width in view units (7% of the 1600 view): ' + w);
+    assert.ok(ht <= 540, 'tower height (60% of the 900 view): ' + ht);
   }
-  assert.ok(paintedAt(800, 0, 800) >= 0.5, 'the bottom-left, where the menu sits, has art under it');
+  const top = Math.min(...faces.map((f) => Math.min(...f.p.map((q) => q[1]))));
+  assert.ok(top >= 160, 'sky shows: no tower reaches the top fifth of the view (highest top ' + top + ')');
+  assert.match(h, /<rect class="sky"/, 'the sky is painted, never black');
+  assert.match(h, /<polygon class="gnd"/, 'the ground plane is painted');
+  const vp = read('js/screens.js').match(/const VX = (\d+), VY = (\d+)/);
+  const vx = Number(vp[1]), vy = Number(vp[2]);
+  assert.ok(vy >= 380 && vy <= 560, 'horizon in the middle of the view, not at the top: ' + vy);
+  const conv = [...h.matchAll(/<line class="gl" x1="(-?\d+)" y1="(-?\d+)"/g)].filter((m) => Number(m[1]) === vx && Number(m[2]) === vy);
+  assert.ok(conv.length >= 10, 'street lines converge on the vanishing point: ' + conv.length);
+  const only = /class="t /;
+  assert.equal(paintedAt(80, 0, 1600, only), 0, 'top of the view is sky');
+  assert.equal(paintedAt(120, 0, 800, only), 0, 'sky above the title box too');
+  assert.ok(paintedAt(vy - 40, 0, 1600, only) >= 0.4, 'a dense skyline just above the horizon: ' + paintedAt(vy - 40, 0, 1600, only).toFixed(2));
+  assert.ok(paintedAt(vy + 150, 0, 1600, null) >= 0.99, 'ground and near towers fill the lower part (the menu has art under it)');
 });
 
 test('home note: a first-time visitor (nothing saved) and a valid saved store show no notice', () => {
