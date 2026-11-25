@@ -84,6 +84,54 @@ test('motion module: Calm starts no ambient loop at all, and switching to Calm c
   });
 });
 
+test('motion module: the selected-item loop follows selection after settle (hover, focus, arrows all call focusItem), and stops in Calm and on leaving home', () => {
+  withAnimate(() => {
+    const { doc, calls, els } = fakeMotionDoc();
+    const m = createMotion(doc);
+    m.setMode('full');
+    m.focusItem(els[1]);
+    assert.equal(infinite(calls).length, 0, 'before home has settled nothing starts');
+    m.ambient('home');
+    const base = infinite(calls).length;
+    const first = infinite(calls).slice(-2);
+    m.focusItem(els[2]);
+    const moved = infinite(calls).slice(base);
+    assert.equal(moved.length, 2, 'glint and jitter restart on the new item');
+    assert.ok(first.every((c) => c.cancelled), 'the old item loops are cancelled');
+    assert.ok(moved.every((c) => !c.cancelled));
+    m.setMode('calm');
+    m.focusItem(els[3]);
+    assert.equal(infinite(calls).length, base + 2, 'Calm: a selection change starts nothing');
+    assert.ok(moved.every((c) => c.cancelled), 'Calm cancels the item loops');
+    m.setMode('full');
+    const n = infinite(calls).length;
+    m.stopAmbient();
+    m.focusItem(els[1]);
+    assert.equal(infinite(calls).length, n, 'after the loops are stopped for a transition, a hover starts nothing');
+    m.ambient('dash');
+    const d = infinite(calls).length;
+    m.focusItem(els[1]);
+    assert.equal(infinite(calls).length, d, 'on another screen a selection change starts nothing');
+  });
+  const app = read('js/app.js');
+  assert.match(app, /addEventListener\('mouseenter', \(\) => menuCur\(b\)\)/, 'hover selects');
+  assert.match(app, /addEventListener\('focus', \(\) => menuCur\(b\)\)/, 'focus (and so arrow keys) selects');
+  assert.match(app, /S\.motion\.focusItem\(b\)/, 'selection calls the motion module');
+});
+
+test('motion module: a hover during a transition out of home starts no loop', () => {
+  withAnimate(() => {
+    const { doc, calls, els } = fakeMotionDoc();
+    const m = createMotion(doc);
+    m.setMode('full');
+    m.ambient('home');
+    const n = infinite(calls).length;
+    m.run('fade', els[0], els[1], {}).catch(() => {}); // loops stop synchronously; the fake DOM cannot finish the fade
+    m.focusItem(els[2]);
+    assert.equal(infinite(calls).length, n, 'no new loop while leaving home');
+  });
+});
+
 test('motion module: a transition stops the loops, shake is a short finite animation, Calm shake does nothing, and a missing Element.animate is harmless', () => {
   withAnimate(() => {
     const { doc, calls, els } = fakeMotionDoc();
@@ -252,7 +300,10 @@ test('briefing: engine and puzzle data reach the page through textContent only (
 test('briefing: laptop layout rules are in the style sheet (two columns, no page scroll set up by a fixed height, phone stacks)', () => {
   const css = read('css/screens.css');
   assert.match(css, /\.dash-body\{[^}]*grid-template-columns:minmax\(0,7fr\) minmax\(0,5fr\)/, 'cases left, targets right');
-  assert.match(css, /\.cta\{[^}]*font-size:clamp\(\d+px,[^,]+,(4\d|5\d)px\)/, "a big call to action (up to 40 to 59 px)");
+  const cta = css.match(/\.cta\{[^}]*font-size:clamp\((\d+)px,[^,]+,(\d+)px\)/);
+  assert.ok(cta, 'the call to action has a clamp() font size in px');
+  assert.ok(Number(cta[1]) >= 30, 'call to action minimum is at least 30 px: ' + cta[1]);
+  assert.ok(Number(cta[2]) >= 40 && Number(cta[2]) <= 59, 'call to action maximum is 40 to 59 px: ' + cta[2]);
   assert.match(css, /@media \(max-width:1000px\)\{[^}]*\.dash-body/, 'stacks below 1000 px (already in the shared rule)');
 });
 
