@@ -122,9 +122,9 @@ test('batches B1 to B4: pool days -2 to 7 follow the plan curve and the READ/WRI
   assert.equal(new Set(DAYS.flatMap((d) => d.cases.map((c) => c.id))).size, 10 * RUN_SIZE, 'unique case ids');
 });
 
-test('after B4 no puzzle placeholder is left: make-dist names only the LAUNCH_DAY placeholder', async () => {
+test('release: no placeholder is left anywhere, make-dist names no problem', async () => {
   const { placeholderProblems } = await import('../tools/make-dist.mjs');
-  assert.deepEqual(placeholderProblems(root), ['LAUNCH_DAY is a placeholder (js/model.js)']);
+  assert.deepEqual(placeholderProblems(root), []);
   assert.ok(pool.every((d) => d.placeholder !== true), 'no placeholder day in the pool');
 });
 

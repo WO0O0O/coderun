@@ -42,3 +42,35 @@ test('the shipped pool is addressed by day number only, so it moves with LAUNCH_
   assert.equal(dayNumberOf(at(0)), puzzleFor(pool, 0).day);
   assert.ok(!JSON.stringify(pool).includes(LAUNCH_DAY), 'no calendar date inside the data');
 });
+
+// ---------- release: the real launch date ----------
+// Daniel, 2026-11-26: launch as soon as the game is finished, so day 0 is 2026-11-26. This is the one place the date is pinned in a test.
+import { LAUNCH_DAY_IS_PLACEHOLDER, archiveDays } from '../js/model.js';
+import { fillErr, fillHome } from '../js/screens.js';
+const iso = (n) => { const t = dateOfDay(n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+
+test('release: launch day is 2026-11-26 and not a placeholder; back days are 11-24 and 11-25; the pool ends 2026-12-03', () => {
+  assert.equal(LAUNCH_DAY, '2026-11-26');
+  assert.equal(LAUNCH_DAY_IS_PLACEHOLDER, false);
+  assert.deepEqual([iso(-2), iso(-1), iso(0), iso(7), iso(8)], ['2026-11-24', '2026-11-25', '2026-11-26', '2026-12-03', '2026-12-04']);
+});
+
+test('release: a day later or any day after the pool ends, nothing breaks: day 8+ has no puzzle, a graceful screen, and the archive still lists all 10', () => {
+  const pool = JSON.parse(readFileSync(join(here, '..', 'data', 'puzzles.json'), 'utf8'));
+  for (const n of [1, 2, 7]) assert.ok(puzzleFor(pool, n), 'day ' + n + ' has a puzzle (a deploy one day late makes day 0 an archive day, not a hole)');
+  for (const n of [8, 9, 30, 400]) {
+    assert.equal(puzzleFor(pool, n), null, 'day ' + n + ': no wrapped repeat');
+    assert.equal(archiveDays(n, lastDayOf(pool)).length, 10, 'day ' + n + ': archive lists all 10');
+  }
+  const els = {};
+  const doc = { querySelector: (s) => (els[s] = els[s] || { dataset: {}, hidden: false, textContent: '' }) };
+  fillErr(doc, 'later');
+  assert.equal(els['#errTitle'].textContent, 'No puzzle today');
+  assert.match(els['#errText'].textContent, /next batch is not out yet/);
+  assert.match(els['#errText'].textContent, /archive/);
+  assert.equal(els['#errBtn'].dataset.act, 'home');
+  assert.ok(els['#errBtnT'].textContent.length > 0);
+  fillHome(doc, { today: 8, last: 7, played: null, started: false, persistent: true });
+  assert.equal(els['#playNo'].textContent, 'none today');
+  assert.ok(els['#homeSub'].textContent.length > 0);
+});

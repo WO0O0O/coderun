@@ -200,3 +200,34 @@ test('guard: a restart flag on an error reply still delivers the error and termi
   assert.deepEqual(r, { ok: false, kind: 'sql', message: 'Run one statement at a time.' });
   assert.equal(f.all[0].terminated, true);
 });
+
+test('restart: true delivers this run\'s outcome, terminates the worker, and the next run starts a fresh one (Droideka gap, B4 review)', async () => {
+  let runs = 0;
+  const f = fakeFactory((w, m) => {
+    if (m.cmd === 'init') { w.reply({ id: m.id, ok: true }); return; }
+    runs++;
+    w.reply({ id: m.id, ok: true, columns: ['n'], rows: [[runs]], truncated: false, ...(runs === 1 ? { restart: true } : {}) });
+  });
+  const c = createSqlClient({ WorkerCtor: f.W });
+  const r1 = await c.run(T, 'SELECT 1');
+  assert.deepEqual(r1, { ok: true, result: { columns: ['n'], rows: [[1]], truncated: false } }, 'the outcome of the run that reported restart is delivered');
+  assert.equal(f.all.length, 1);
+  assert.equal(f.all[0].terminated, true, 'the worker is terminated');
+  const r2 = await c.run(T, 'SELECT 2');
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  assert.deepEqual(r2.result.rows, [[2]]);
+  assert.equal(f.all.length, 2, 'the next run started a fresh worker');
+  assert.equal(f.all[1].terminated, false);
+  assert.deepEqual(f.all[1].sent.map((m) => m.cmd), ['init', 'run'], 'the fresh worker is initialised before it runs');
+  assert.equal(f.all[0].sent.filter((m) => m.cmd === 'run').length, 1, 'the old worker got no second run');
+});
+
+test('restart: true on an error reply also delivers the error and replaces the worker', async () => {
+  const f = fakeFactory((w, m) => (m.cmd === 'init' ? w.reply({ id: m.id, ok: true }) : w.reply({ id: m.id, ok: false, kind: 'sql', message: 'no such column: x', restart: true })));
+  const c = createSqlClient({ WorkerCtor: f.W });
+  const r = await c.run(T, 'SELECT x FROM t');
+  assert.deepEqual(r, { ok: false, kind: 'sql', message: 'no such column: x' });
+  assert.equal(f.all[0].terminated, true);
+  await c.run(T, 'SELECT x FROM t');
+  assert.equal(f.all.length, 2);
+});
