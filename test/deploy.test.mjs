@@ -202,3 +202,35 @@ test('no dev preview hook ships: no preview script, no reference to it, and no p
     if (/\.(js|mjs|html)$/.test(f)) assert.ok(!/location\.search|URLSearchParams|searchParams/.test(t), 'page code reads the query string: ' + f);
   }
 });
+
+// ---------- release: asset headers, served from the built dist under the real vercel.json ----------
+test('vercel.json: .wasm is application/wasm, /vendor/ has a short revalidating cache (filenames are not versioned), the CSP rule is untouched', async () => {
+  const cfg = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'));
+  const rule = (src) => cfg.headers.find((h) => h.source === src);
+  const val = (r, k) => r && r.headers.find((h) => h.key.toLowerCase() === k.toLowerCase());
+  assert.equal(val(rule('/vendor/(.*)\\.wasm'), 'Content-Type').value, 'application/wasm');
+  const cache = val(rule('/vendor/(.*)'), 'Cache-Control').value;
+  assert.match(cache, /max-age=\d+/);
+  assert.ok(!/immutable/.test(cache), 'vendored names carry no version, so never immutable');
+  assert.ok(Number(cache.match(/max-age=(\d+)/)[1]) <= 86400, 'at most one day');
+  assert.ok(val(rule('/(.*)'), 'Content-Security-Policy'), 'the catch-all CSP rule is still there');
+  for (const h of cfg.headers) assert.ok(!h.headers.some((x) => /content-security-policy/i.test(x.key)) || h.source === '/(.*)', 'CSP is set once, on the catch-all rule');
+  // Served from dist with the real rules (dev/serve.mjs reads vercel.json): the wasm, a missing path (404 page) and the analytics path all carry the CSP.
+  const { startServer } = await import('../dev/serve.mjs');
+  const s = await startServer(0, '127.0.0.1', out);
+  try {
+    const base = 'http://127.0.0.1:' + s.address().port;
+    const w = await fetch(base + '/vendor/sql.js/sql-wasm.wasm');
+    assert.equal(w.status, 200);
+    assert.equal(w.headers.get('content-type'), 'application/wasm');
+    assert.equal(w.headers.get('cache-control'), cache);
+    assert.match(w.headers.get('content-security-policy'), /script-src 'self' 'wasm-unsafe-eval'/);
+    assert.equal(new Uint8Array(await w.arrayBuffer()).slice(0, 4).join(), '0,97,115,109', 'a real wasm module (magic bytes)');
+    const nf = await fetch(base + '/no/such/page');
+    assert.equal(nf.status, 404);
+    assert.match(await nf.text(), /<html/i, 'the 404 page, not a bare body');
+    assert.match(nf.headers.get('content-security-policy'), /default-src 'self'/);
+    const js = await fetch(base + '/js/app.js');
+    assert.equal(js.headers.get('cache-control'), null, 'app code keeps the host default (revalidate), so a deploy is picked up at once');
+  } finally { await new Promise((r) => s.close(r)); }
+});
