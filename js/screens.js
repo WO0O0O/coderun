@@ -269,7 +269,9 @@ export function fillCall(doc, v) {
   $(doc, '#pzStatus').textContent = '';
   $(doc, '#pzStatus').className = 'pz-status';
   $(doc, '#pzResult').textContent = '';
-  ['#pzRun', '#pzSubmit', '#pzEditor', '#pzAnswer'].forEach((q) => { $(doc, q).disabled = false; });
+  $(doc, '#pzSkipAsk').hidden = true;
+  $(doc, '#pzSkip').hidden = false;
+  ['#pzRun', '#pzSubmit', '#pzEditor', '#pzAnswer', '#pzSkip', '#pzSkipYes', '#pzSkipNo'].forEach((q) => { $(doc, q).disabled = false; });
 }
 
 // The calling card: day score on the axis and one row per case (right or wrong, the idea, the model answer). Text only, never markup.

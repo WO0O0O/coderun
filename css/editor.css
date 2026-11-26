@@ -32,6 +32,8 @@
 .pz-ed:focus-visible,.pz-in:focus-visible{outline:3px solid var(--hue);box-shadow:none}
 .pz-row{display:flex;gap:14px 20px;flex-wrap:wrap;align-items:center;flex:none}
 .pz-att{color:var(--white);font-weight:700}
+.pz-ask{display:inline-flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.pz-ask[hidden]{display:none}
 .pz-status{color:var(--white);min-height:1.4em;flex:none}
 .pz-status.bad{font-weight:700}
 .pz-res{flex:1 1 90px;min-height:0;overflow:auto}

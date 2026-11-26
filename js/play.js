@@ -20,6 +20,9 @@ export function answerCase(run, verdict) {
   return { ...run, results: [...run.results, verdict], caseRuns: 0 };
 }
 
+// Skip: the player does not know the answer. It counts as a miss (BUSTED) and uses the case like a wrong answer; nothing new in the data.
+export const skipCase = (run) => answerCase(run, 'miss');
+
 // A finished run as the store entry. Throws if the run is not finished.
 export function entryFrom(run, puzzleNo, arch, ts) {
   if (!isDone(run)) throw new Error('run is not finished');

@@ -6,7 +6,7 @@ import { createStore } from './store.js';
 import { langLabel, buildResult, streakInfo, dayNumberOf, puzzleFor, validDay, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
 import { RUN_SIZE } from '../engine/score.mjs';
 import { createSqlClient } from './sqlclient.js';
-import { newRun, answerCase, noteRun, canRun, isDone, entryFrom, judgeSubmit, checkRead, splashFor } from './play.js';
+import { newRun, answerCase, noteRun, canRun, isDone, skipCase, entryFrom, judgeSubmit, checkRead, splashFor } from './play.js';
 import { buildStatic, renderGrid, setEcho, applyCss, fillHome, fillDash, fillCall, fillReveal, fillShare, fillArch, fillSettings, fillErr } from './screens.js';
 
 const doc = document;
@@ -121,7 +121,7 @@ const sql = createSqlClient({ onStatus: (s) => { if (S.view && s === 'loading') 
 const currentCase = () => (S.view && S.view.day && S.view.day.placeholder !== true ? S.view.day.cases[Math.min(S.view.run.results.length, RUN_SIZE - 1)] : null);
 const caseInput = () => (currentCase() && currentCase().kind === 'write' ? $('#pzEditor') : $('#pzAnswer'));
 function setStatus(text, bad) { const el = $('#pzStatus'); el.textContent = text; el.className = 'pz-status' + (bad ? ' bad' : ''); }
-function lockInputs(on) { ['#pzRun', '#pzSubmit', '#pzEditor', '#pzAnswer'].forEach((q) => { $(q).disabled = on; }); }
+function lockInputs(on) { ['#pzRun', '#pzSubmit', '#pzEditor', '#pzAnswer', '#pzSkip', '#pzSkipYes', '#pzSkipNo'].forEach((q) => { $(q).disabled = on; }); }
 // Show the case the run has reached and put the cursor in its input.
 function showCase() {
   const v = S.view;
@@ -130,27 +130,40 @@ function showCase() {
   try { if (inp) inp.focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
 }
 // Result splash after a case, then the next case or the calling card. Any key or click during the splash skips it.
-async function afterAnswer(v, verdict) {
+async function afterAnswer(v, verdict, skipped) {
   S.splashing = true;
   lockInputs(true);
   const sp = splashFor(verdict);
-  $('#live').textContent = verdict === 'hit' ? 'Right. Case cracked.' : 'Wrong. Case busted.';
+  $('#live').textContent = verdict === 'hit' ? 'Right. Case cracked.' : skipped ? 'Skipped. Case busted.' : 'Wrong. Case busted.';
   setStatus(verdict === 'hit' ? 'Cracked.' : 'Busted.', verdict !== 'hit');
   try { if (S.motion && S.motion.splash) await S.motion.splash(sp.tone, sp.word); } catch (e) { /* the splash is a nicety */ }
   S.splashing = false;
   if (S.view !== v) return;
   if (isDone(v.run)) { v.res = buildResult(v.entry); nav('reveal', { btn: $('#pzSubmit') }); } else showCase();
 }
-function commit(v, verdict) {
-  v.run = answerCase(v.run, verdict);
+function commit(v, verdict, skipped) {
+  v.run = skipped ? skipCase(v.run) : answerCase(v.run, verdict);
   if (isDone(v.run)) { v.entry = entryFrom(v.run, puzzleNumber(v.dayN), v.arch, Math.floor(nowMs() / 1000)); store.recordPlay(v.dayN, v.entry); } else store.setOpen(v.dayN, v.run.results);
-  return afterAnswer(v, verdict);
+  return afterAnswer(v, verdict, skipped);
+}
+// Skip, with an in-page confirmation (no browser dialog). The ask opens with No focused; Esc or No closes it; Yes busts the case.
+function showSkipAsk(on, focus) {
+  $('#pzSkipAsk').hidden = !on;
+  $('#pzSkip').hidden = on;
+  try { if (focus) $(on ? '#pzSkipNo' : '#pzSkip').focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
+}
+function skipNow() {
+  const v = S.view;
+  if (!v || v.entry || S.running || S.splashing || !currentCase()) return;
+  showSkipAsk(false, false);
+  return commit(v, 'miss', true);
 }
 // kind 'run': show the result only. kind 'submit': the one answer of the case.
 async function runCase(kind) {
   const v = S.view;
   const cs = currentCase();
   if (!v || v.entry || S.running || S.splashing || !cs) return;
+  showSkipAsk(false, false);
   S.running = true;
   lockInputs(true);
   try {
@@ -194,6 +207,7 @@ $('#pzEditor').addEventListener('keydown', (e) => {
   escArmed = false;
 });
 $('#pzEditor').addEventListener('blur', () => { escArmed = false; });
+$('#pzSkipAsk').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); showSkipAsk(false, true); } });
 $('#pzAnswer').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runCase('submit'); } });
 
 function viewResult(n) {
@@ -256,6 +270,9 @@ doc.addEventListener('click', (e) => {
   if (t.id === 'lockCall') { finishPlaceholder(); return; }
   if (t.id === 'pzRun') { runCase('run'); return; }
   if (t.id === 'pzSubmit') { runCase('submit'); return; }
+  if (t.id === 'pzSkip') { if (!S.running && !S.splashing && currentCase()) showSkipAsk(true, true); return; }
+  if (t.id === 'pzSkipNo') { showSkipAsk(false, true); return; }
+  if (t.id === 'pzSkipYes') { skipNow(); return; }
   if (t.dataset.day) {
     S.archSel = Number(t.dataset.day);
     fillArch(doc, { today: S.today, last: S.last, days: store.days(), sel: S.archSel });
