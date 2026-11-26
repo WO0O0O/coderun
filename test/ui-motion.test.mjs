@@ -262,7 +262,7 @@ test('briefing: five skewed case cards with kind badge, level meter and a classi
   assert.equal(doc.ids['#tgtLang'].textContent, 'SQL');
   assert.equal(doc.ids['#tgtTables'].textContent, String(tablesIn(day)));
   assert.equal(doc.ids['#dashNo'].textContent, '#4');
-  assert.match(doc.ids['#dashDate'].textContent, /25 Nov 2026/);
+  assert.match(doc.ids['#dashDate'].textContent, /27 Nov 2026/); // puzzle #4 is day 1 = LAUNCH_DAY 2026-11-26 + 1 (was 25 Nov under the earlier placeholder launch day 2026-11-24)
   assert.equal(doc.ids['#dashStreak'].textContent, '3');
   assert.equal(doc.ids['#tgtFlavour'].textContent, flavourFor(day, 1));
   assert.match(doc.ids['#dashActions'].innerHTML, /class="slab h btn cta"[^>]*data-go="call"|data-go="call"[^>]*class="slab h btn cta"/);

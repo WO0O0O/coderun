@@ -4,9 +4,9 @@ import { RUN_SIZE } from '../engine/score.mjs';
 import { schemaSql } from '../engine/schema.mjs';
 
 // LAUNCH_DAY: day 0 of the puzzle calendar, as YYYY-MM-DD in the player's local calendar. THE ONLY PLACE the launch date is written.
-// PLACEHOLDER: there is no launch date yet; the game launches when it is finished. Set the real date at the end of the build.
-export const LAUNCH_DAY = '2026-11-24';
-export const LAUNCH_DAY_IS_PLACEHOLDER = true;
+// Set 2026-11-26 (launch as soon as the game is finished): day 0 is that day, days -2 and -1 are the archive back days, the pool ends on day 7 (2026-12-03).
+export const LAUNCH_DAY = '2026-11-26';
+export const LAUNCH_DAY_IS_PLACEHOLDER = false;
 const [LY, LM, LD] = LAUNCH_DAY.split('-').map(Number);
 export const LAUNCH = { y: LY, m: LM - 1, d: LD }; // m is a JS month index (0 to 11)
 export const BACKLOG_DAYS = 2; // days -2 and -1 are published before launch so a new player has something in the archive (S9: 10 days in all, days -2 to 7, 5 cases a day)
