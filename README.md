@@ -1,29 +1,74 @@
-# ROW HEIST (repo codename: coderun)
+# ROW HEIST
 
-Steal the right rows. Five cases a day. A daily data puzzle game. It starts with SQL; Python follows once the SQL version is finished. The brand names no language: the language is a label on each case ("ROW HEIST SQL #12").
+Steal the right rows. Five cases a day. A daily SQL puzzle game that runs in the browser.
 
-Address (planned, not deployed): rowheist.wo0.dev. Remote: `git@github.com:WO0O0O/coderun.git` (private).
+Each day has five cases of rising level, a mix of two formats:
 
-## Status
+- **WRITE:** write a query. Run it as often as you like, then submit once. The result must match the expected one.
+- **READ:** read a query and type the number it returns. One answer.
 
-Shell only (step M0). The Ship or Wait game logic is removed. What runs: home, today's case card, a placeholder puzzle screen, the result and share screens, archive, how to play, settings, privacy and 404. The puzzle screen has no editor yet: one button records a placeholder solve so the other screens can be tried. The pool in `data/puzzles.json` is 37 placeholder records.
+Every case is right (CRACKED) or wrong (BUSTED). The day score is the number right out of five. A case you do not know can be skipped (after an in-page "Skip this case?" Yes or No); a skip counts as BUSTED and shows the model answer. Progress, streak and results live in the browser (`localStorage`, key `rowheist.v1`). No account, no server, no runtime dependencies.
 
-Not built yet: the SQL engine (sql.js, needs CSP `'wasm-unsafe-eval'`), the WRITE and READ puzzle formats, real content, the answer check, the crowd comparison, the icon set for the new subject. The launch date is a marked placeholder (`LAUNCH_DAY` in `js/model.js`); the game launches when it is finished.
+The SQL engine is sql.js (SQLite compiled to WebAssembly), run in a Web Worker. It loads only when the first query runs. Case data is made up.
 
-## What is kept from Ship or Wait
+The language is a label on each case ("ROW HEIST SQL #3"), not part of the brand: other languages can follow.
 
-The look and feel (theme tokens, fonts under OFL, layouts, slanted-slab style), router and screen transitions, motion rules with Calm mode, guest play in `localStorage` (key `rowheist.v1`), streak, archive, share line, the static site with `vercel.json` headers (CSP self-only), Vercel Web Analytics tag, and the dev tools in `dev/`.
+## Run it locally
 
-## Run locally
-
-Requires Node 20 or newer. No install step.
+Needs Node 20 or newer. There is no install step.
 
 ```
-node --test                                 # all tests
-node dev/serve.mjs 8080                     # static server with the vercel.json headers; http://127.0.0.1:8080/
-node dev/clickthrough.mjs --dist            # headless Chrome click-through on the built dist/ (1470x956 by default)
-node dev/layout-matrix.mjs --dist --fails   # every viewport x motion mode, plus boot-failure and date runs
-node tools/make-dist.mjs                    # build dist/ from the allowlist
+node dev/serve.mjs 8080          # static server with the vercel.json headers; open http://127.0.0.1:8080/
+```
+
+Day preview (dev server only, not shipped): add `?day=N` (N from -2 to 30) or `?date=YYYY-MM-DD` to the address, for example `http://127.0.0.1:8080/?day=3`. It sets the page's clock to that day. Preview play writes to the same `localStorage` as normal play on that origin, so clear it or use another port for a clean slate.
+
+## Tests and checks
+
+```
+node --test                                  # all unit and wiring tests
+node dev/engine-check.mjs                    # the engine and every case, checked on the real build
+node dev/clickthrough.mjs --dist --cases     # headless Chrome plays the real cases on the built dist/ (1470x956 by default)
+node dev/clickthrough.mjs --dist --history   # same, with earlier plays seeded
+node dev/clickthrough.mjs --dist --cases --w=390 --h=844   # a phone-sized window
+node dev/layout-matrix.mjs --dist --fails    # every viewport and motion mode
+```
+
+The click-through needs Google Chrome (set `CHROME` to its path if it is not in the default place) and builds its own dist. It audits layout too: no overlap, clipping or off-screen text, and no page scroll on the case screen at laptop sizes.
+
+## Build
+
+```
+node tools/make-dist.mjs [outDir]    # default: dist/
+```
+
+`dist/` is exactly what the host serves: an allowlist of files, so a new file in the repo is never published by accident. The build fails while any placeholder (launch day or puzzle) is left. It uses Node built-ins only.
+
+## Deploy (Vercel)
+
+Static site, no env vars, no secrets. `vercel.json` sets the build command (`node tools/make-dist.mjs`), the output directory (`dist`) and the security headers (CSP, cache, wasm content type).
+
+1. Push `main` to the Git remote.
+2. In Vercel, import the repo: Framework Preset **Other**, root directory the repo root, do not override build or output.
+3. Deploy, then open the `*.vercel.app` address and check the page loads, a Run returns rows, and the console shows no Content Security Policy errors.
+4. Add the domain in the project's Domains settings and a CNAME record at the DNS host. Analytics is optional (Vercel, Analytics, Enable).
+
+Step by step, with checks and rollback, in `DEPLOY.md` next to this repo's folder (kept outside the repo).
+
+## Content window
+
+The pool in `data/puzzles.json` holds 10 days (-2 to 7, five cases each). **It ends on day 7, 2026-12-03.** From 2026-12-04 Play shows "No puzzle today" and the archive still opens all 10 days. New case batches must be added before then; a push redeploys by itself. Cases are authored in `dev/cases-source.mjs` and written with `node dev/make-cases.mjs`, which checks every query on two SQLite builds before it writes anything.
+
+## Layout
+
+```
+index.html, css/, js/     the page (ES modules, no bundler)
+engine/                   scoring, share line, result comparison, schema (pure, shared with tests)
+worker/, vendor/          the SQL engine worker and sql.js (wasm build)
+data/puzzles.json         the case pool
+dev/                      dev server, click-through, layout matrix, case authoring (not shipped)
+tools/make-dist.mjs       the deploy build
+test/                     node --test files
 ```
 
 ## Secrets
