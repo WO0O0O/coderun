@@ -152,12 +152,12 @@ test('buildResult: a played day gives score, total and the results', () => {
 test('share line: under 100 characters, no query text, one tile per case, names the language and number', () => {
   const l = shareLine(8, ['hit', 'hit', 'miss', 'hit', 'hit']);
   const rows = l.split('\n');
-  assert.equal(rows[0], 'ROW HEIST SQL #8  4/5');
+  assert.equal(rows[0], 'QUIPU SQL #8  4/5');
   assert.equal(rows[1], '■■□■■');
-  assert.match(rows[2], /^https:\/\/rowheist\.wo0\.dev$/);
+  assert.match(rows[2], /^https:\/\/quipu\.wo0\.dev$/);
   assert.ok(l.length < 100);
-  assert.equal(shareLine(3, ['miss', 'miss', 'miss', 'miss', 'miss'], 'PY').split('\n')[0], 'ROW HEIST PY #3  0/5', 'the language is a label');
-  assert.equal(shareLine(3, ['hit', 'hit', 'hit', 'hit', 'hit']).split('\n')[0], 'ROW HEIST SQL #3  5/5');
+  assert.equal(shareLine(3, ['miss', 'miss', 'miss', 'miss', 'miss'], 'PY').split('\n')[0], 'QUIPU PY #3  0/5', 'the language is a label');
+  assert.equal(shareLine(3, ['hit', 'hit', 'hit', 'hit', 'hit']).split('\n')[0], 'QUIPU SQL #3  5/5');
   assert.throws(() => shareLine(3, ['hit']), /results/i);
 });
 
@@ -352,11 +352,41 @@ test('streak calendar covers the backlog and labels unplayed backlog days as ope
   assert.equal(calendarState(2, 2, { arch: false }), 'today, played');
 });
 
-test('store: the key is rowheist.v1 and the shape is v1 with langs.sql.days', () => {
-  assert.equal(KEY, 'rowheist.v1');
+test('store: the key is quipu.v1 and the shape is v1 with langs.sql.days', () => {
+  assert.equal(KEY, 'quipu.v1');
   const s = parseState(null).state;
   assert.deepEqual(Object.keys(s).sort(), ['langs', 'prefs', 'seenStrip', 'v']);
   assert.deepEqual(s.langs, { sql: { days: {} } });
+});
+
+test('store: a preview save under the old rowheist.v1 key is copied to quipu.v1 once and the old key is deleted', () => {
+  const mem = { 'rowheist.v1': JSON.stringify({ v: 1, langs: { sql: { days: { 4: play() } } }, seenStrip: true, prefs: { motion: 'calm', sound: 'on' } }) };
+  const ls = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: (k) => { delete mem[k]; } };
+  const s = createStore(() => ls);
+  assert.equal(s.played(4).score, 3, 'old save is read');
+  assert.equal(s.state.prefs.motion, 'calm');
+  assert.ok(mem['quipu.v1'], 'copied to the new key');
+  assert.equal('rowheist.v1' in mem, false, 'old key deleted after the copy');
+  assert.equal(createStore(() => ls).played(4).score, 3, 'second load reads the new key');
+});
+
+test('store: the new key wins when both keys exist, and the old key is left alone', () => {
+  const mem = { 'quipu.v1': JSON.stringify({ v: 1, langs: { sql: { days: { 5: play({ score: 3 }) } } }, seenStrip: false, prefs: { motion: 'auto', sound: 'off' } }), 'rowheist.v1': JSON.stringify({ v: 1, langs: { sql: { days: { 4: play() } } } }) };
+  const ls = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: (k) => { delete mem[k]; } };
+  const s = createStore(() => ls);
+  assert.ok(s.played(5));
+  assert.equal(s.played(4), null);
+});
+
+test('store: an old key that is corrupt is not copied and storage without removeItem still works', () => {
+  const mem = { 'rowheist.v1': '{' };
+  const ls = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } };
+  const s = createStore(() => ls);
+  assert.deepEqual(s.days(), {});
+  assert.equal('quipu.v1' in mem, false);
+  const mem2 = { 'rowheist.v1': JSON.stringify({ v: 1, langs: { sql: { days: { 4: play() } } } }) };
+  const s2 = createStore(() => ({ getItem: (k) => mem2[k] ?? null, setItem: (k, v) => { mem2[k] = v; } }));
+  assert.ok(s2.played(4));
 });
 
 test('store: corrupt localStorage loads without throwing and is reported, never repaired', () => {

@@ -15,7 +15,7 @@ const realRoot = root;
 let out, files;
 const read = (f) => readFileSync(join(out, f), 'utf8');
 const textFiles = () => files.filter((f) => ['.html', '.css', '.js', '.mjs', '.json', '.svg'].includes(extname(f)));
-before(() => { out = mkdtempSync(join(tmpdir(), 'rowheist-dist-')); files = buildDist(root, out, { allowPlaceholder: true }); });
+before(() => { out = mkdtempSync(join(tmpdir(), 'quipu-dist-')); files = buildDist(root, out, { allowPlaceholder: true }); });
 after(() => { if (out) rmSync(out, { recursive: true, force: true }); });
 
 // Fixture roots, so these tests do not depend on the real repo state (they must stay green on launch day).
@@ -32,7 +32,7 @@ function fixture(tmp, name, { placeholderFlag, puzzles }) {
 const rec = (extra = {}) => ({ id: 'sql-0001', lang: 'sql', day: 0, ...extra });
 
 test('placeholder guard: make-dist refuses placeholder content unless the dev flag is given (fixture roots)', () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'rowheist-guard-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'quipu-guard-'));
   try {
     const flagged = fixture(tmp, 'flagged', { placeholderFlag: 'true', puzzles: [rec()] });
     const phPuzzle = fixture(tmp, 'phpuzzle', { placeholderFlag: 'false', puzzles: [rec({ placeholder: true })] });
@@ -52,7 +52,7 @@ test('placeholder guard: make-dist refuses placeholder content unless the dev fl
 });
 
 test('make-dist requires a non-empty puzzles array, even with the dev flag', () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'rowheist-empty-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'quipu-empty-'));
   try {
     for (const [name, puzzles] of [['empty', []], ['object', '{}'], ['badjson', '{']]) {
       const r = fixture(tmp, name, { placeholderFlag: 'false', puzzles });
@@ -63,7 +63,7 @@ test('make-dist requires a non-empty puzzles array, even with the dev flag', () 
 });
 
 test('make-dist writes to the output path as given: an absolute path is never joined onto the working directory', () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'rowheist-path-'));
+  const tmp = mkdtempSync(join(tmpdir(), 'quipu-path-'));
   try {
     const clean = fixture(tmp, 'clean', { placeholderFlag: 'false', puzzles: [rec()] });
     const abs = join(tmp, 'abs-out');
@@ -114,7 +114,7 @@ test('no inline script or style, no event-handler attributes, no javascript: URL
 });
 
 test('third-party requests: none (no foreign host in any shipped file; the only fetch is the puzzle file)', () => {
-  const ok = new Set(['rowheist.wo0.dev', 'www.w3.org']);
+  const ok = new Set(['quipu.wo0.dev', 'www.w3.org']);
   // vendor/ is third-party code pinned by sha256 (test/vendor.test.mjs); it is exempt from the host, fetch and banned-word scans below, never from the secret scan
   for (const f of textFiles().filter((x) => !x.startsWith('vendor/'))) for (const m of read(f).matchAll(/(?:https?:)?\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
     if (/^\/\//.test(m[0]) && /^[a-z]+$/i.test(m[1])) continue;
@@ -180,7 +180,7 @@ test('headers in vercel.json: self-only CSP and the hardening set', () => {
 
 test('privacy page and 404 page: plain facts, no cookie or analytics claim that the code contradicts', () => {
   const p = read('privacy.html');
-  for (const w of ['localStorage', 'rowheist.v1', 'cookies', 'Vercel Web Analytics', 'no personal data', 'clear']) assert.ok(p.includes(w), 'privacy page lacks "' + w + '"');
+  for (const w of ['localStorage', 'quipu.v1', 'cookies', 'Vercel Web Analytics', 'no personal data', 'clear']) assert.ok(p.includes(w), 'privacy page lacks "' + w + '"');
   assert.match(read('404.html'), /href="\/?"|href="index\.html"/);
   assert.ok(read('index.html').includes('privacy.html'), 'the game links to the privacy page');
 });

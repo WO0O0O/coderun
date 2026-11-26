@@ -1,5 +1,5 @@
 // Dev-only day preview (dev/serve.mjs). The repo-root server accepts ?day=N or ?date=YYYY-MM-DD and injects a tiny same-origin script that sets
-// globalThis.__rowheistNow before the app loads. The dist server (what the host serves) must ignore it.
+// globalThis.__quipuNow before the app loads. The dist server (what the host serves) must ignore it.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -28,7 +28,7 @@ test('dev server: ?day=2 injects the preview script before the app module, and t
   assert.match(r.headers.get('content-security-policy') || '', /script-src 'self'/, 'served under the real CSP');
   const js = await r.text();
   const d = dateOfDay(2);
-  assert.ok(js.includes('__rowheistNow'));
+  assert.ok(js.includes('__quipuNow'));
   assert.ok(js.includes(`${d.getFullYear()}, ${d.getMonth()}, ${d.getDate()}`), js);
 });
 
@@ -36,7 +36,7 @@ test('dev server: ?date=YYYY-MM-DD works, and bad values inject nothing', async 
   const s = await startServer(0); servers.push(s);
   const d3 = iso(dateOfDay(3));
   const js = await (await fetch(base(s) + '/__dev-preview.js?date=' + d3)).text();
-  assert.ok(js.includes('__rowheistNow'));
+  assert.ok(js.includes('__quipuNow'));
   for (const q of ['?day=abc', '?day=9999', '?date=2026-13-45', '?date=<x>', '']) {
     const html = await (await fetch(base(s) + '/' + q)).text();
     assert.ok(!html.includes('__dev-preview'), 'no injection for ' + q);
@@ -45,7 +45,7 @@ test('dev server: ?date=YYYY-MM-DD works, and bad values inject nothing', async 
 });
 
 test('dist server: ?day is ignored, no preview script is injected or served', async () => {
-  const out = mkdtempSync(join(tmpdir(), 'rowheist-prev-'));
+  const out = mkdtempSync(join(tmpdir(), 'quipu-prev-'));
   try {
     buildDist(root, out, { allowPlaceholder: true });
     const s = await startServer(0, '127.0.0.1', out); servers.push(s);
