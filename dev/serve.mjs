@@ -15,9 +15,9 @@ const rules = (cfg.headers || []).map((h) => ({ re: new RegExp('^' + h.source.re
 const DENY = /(^|\/)(\.[^/]*|node_modules|test|dev|research|spec|mockups)(\/|$)/;
 
 // DEV-ONLY day preview. With the repo root as siteRoot, ?day=N (N from -2 to 30) or ?date=YYYY-MM-DD on the page URL injects a same-origin script
-// (the CSP forbids inline script) that sets globalThis.__rowheistNow to local noon of that day before the app module loads. Not shipped: make-dist
+// (the CSP forbids inline script) that sets globalThis.__quipuNow to local noon of that day before the app module loads. Not shipped: make-dist
 // has no such file, and a dist server (siteRoot other than the repo root) ignores the query. Play in preview writes to the same localStorage
-// (key rowheist.v1) as normal play on this origin; clear it or use another port when you want a clean slate.
+// (key quipu.v1) as normal play on this origin; clear it or use another port when you want a clean slate.
 const pad = (n) => String(n).padStart(2, '0');
 const isoOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 export function previewDate(params) {
@@ -29,7 +29,7 @@ export function previewDate(params) {
   }
   return null;
 }
-const previewScript = (iso) => { const [y, m, d] = iso.split('-').map(Number); return 'globalThis.__rowheistNow = new Date(' + y + ', ' + (m - 1) + ', ' + d + ', 12).getTime(); // dev preview only\n'; };
+const previewScript = (iso) => { const [y, m, d] = iso.split('-').map(Number); return 'globalThis.__quipuNow = new Date(' + y + ', ' + (m - 1) + ', ' + d + ', 12).getTime(); // dev preview only\n'; };
 
 // siteRoot: the folder to serve. Default is the repo root (dev use). Pass the dist/ folder (node dev/serve.mjs 8080 dist) to serve exactly what
 // the host serves: then DENY is moot because the folder holds nothing else. An unknown path gets 404 with 404.html when the folder has one
@@ -75,5 +75,5 @@ export function startServer(port = 8080, host = '127.0.0.1', siteRoot = root) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.argv[2]) || 8080;
   const s = await startServer(port, '127.0.0.1', process.argv[3] ? join(process.cwd(), process.argv[3]) : root);
-  console.log('ROW HEIST: http://127.0.0.1:' + s.address().port + '/   (Ctrl+C to stop)');
+  console.log('QUIPU: http://127.0.0.1:' + s.address().port + '/   (Ctrl+C to stop)');
 }

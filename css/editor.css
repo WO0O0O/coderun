@@ -1,4 +1,4 @@
-/* ROW HEIST: the case screen (tables, editor, result grid), the run progress pips, the result list and the result splash.
+/* QUIPU: the case screen (tables, editor, result grid), the run progress pips, the result list and the result splash.
    Laptop first: from 1000 px wide the case screen is exactly one viewport tall and never scrolls the page; the tables and the result grid scroll
    INSIDE their own boxes when they are large. Plain boxes with a straight border (not slanted slabs) so tables and code never sit in a skewed edge.
    Text is 16 px or more. */

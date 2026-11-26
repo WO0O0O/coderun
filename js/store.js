@@ -1,9 +1,10 @@
-// Guest progress in localStorage: key rowheist.v1, validated field by field on load, a bad record is dropped, never repaired.
+// Guest progress in localStorage: key quipu.v1, validated field by field on load, a bad record is dropped, never repaired.
 // Shape: { v: 1, langs: { sql: { days: { [dayNumber]: day entry }, open?: { [dayNumber]: results so far } } }, seenStrip, prefs }. A second language gets its own entry under langs.
 // Every storage call is in try/catch. If storage is blocked or full the game keeps working from memory and says so.
 import { RUN_SIZE, RESULTS, dayScore } from '../engine/score.mjs';
 
-export const KEY = 'rowheist.v1';
+export const KEY = 'quipu.v1';
+const OLD_KEY = 'rowheist.v1'; // the name before the rename; read once if KEY is absent, then deleted
 const LANG = 'sql';
 const MAX_DAYS = 400;
 const isInt = Number.isInteger;
@@ -79,6 +80,18 @@ export function parseState(raw, lang = LANG) {
   return { state: s, corrupt: dropped };
 }
 
+// One-time move of a save made under the old key: copy it to KEY, then delete the old key. A corrupt old record is left alone and not used.
+// If the copy fails the old key stays, so nothing is lost. Never throws.
+function migrateOld(ls) {
+  try {
+    const old = ls.getItem(OLD_KEY);
+    if (old === null || parseState(old).corrupt) return null;
+    ls.setItem(KEY, old);
+    try { ls.removeItem(OLD_KEY); } catch (e) { /* the copy is made; a stale old key is harmless */ }
+    return old;
+  } catch (e) { return null; }
+}
+
 export function createStore(getStorage = () => globalThis.localStorage, lang = LANG) {
   checkLang(lang);
   let ls = null;
@@ -88,7 +101,8 @@ export function createStore(getStorage = () => globalThis.localStorage, lang = L
   try {
     ls = getStorage();
     if (!ls) throw new Error('no storage');
-    const raw = ls.getItem(KEY);
+    let raw = ls.getItem(KEY);
+    if (raw === null) raw = migrateOld(ls);
     const r = parseState(raw, lang);
     state = r.state;
     if (r.corrupt) notice = 'corrupt';

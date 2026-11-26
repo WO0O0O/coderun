@@ -25,14 +25,14 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --dist: serve the built deploy set (tools/make-dist.mjs) instead of the repo root, so the run sees only what the host serves.
-const DIST_DIR = arg('dist', false) ? mkdtempSync(join(tmpdir(), 'rowheist-dist-run-')) : '';
+const DIST_DIR = arg('dist', false) ? mkdtempSync(join(tmpdir(), 'quipu-dist-run-')) : '';
 if (DIST_DIR) buildDist(join(import.meta.dirname, '..'), DIST_DIR, { allowPlaceholder: true }); // dev only: the host build refuses placeholders
 const server = arg('url', '') ? null : await startServer(0, '127.0.0.1', DIST_DIR || undefined);
 const BASE = arg('url', '') || 'http://127.0.0.1:' + server.address().port + '/';
 const origin = new URL(BASE).origin;
 
 // ---- Chrome and a minimal CDP client ----
-const profile = mkdtempSync(join(tmpdir(), 'rowheist-chrome-'));
+const profile = mkdtempSync(join(tmpdir(), 'quipu-chrome-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const wsUrl = await new Promise((res, rej) => {
   let buf = '';
@@ -87,17 +87,17 @@ if (BLOCK_MOTION || BLOCK_FONTS || BLOCK_DATA || HANG_MOTION) await cdp('Fetch.e
 const [dy, dm, dd] = DATE.split('-').map(Number);
 const probe = `
 (() => {
-  window.__rowheistNow = ${new Date(dy, dm - 1, dd, 12).getTime()};
+  window.__quipuNow = ${new Date(dy, dm - 1, dd, 12).getTime()};
   ${STUB === 'remove' ? 'Element.prototype.animate = undefined;' : ''}
   ${STUB === 'noop' ? 'Element.prototype.animate = function () { return undefined; };' : ''}
   ${BREAK_BOOT ? "const sa = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (this.id === 'motionBtn' && k === 'aria-pressed') throw new Error('injected boot failure'); return sa.call(this, k, v); };" : ''}
   ${BLOCK_STORAGE ? "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } });" : ''}
-  ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('rowheist.v1')) { const e = (puzzle, arch) => ({ results: ['hit', 'hit', 'hit', 'miss', 'miss'], score: 3, runs: 0, puzzle, arch, ts: 1 });
-    localStorage.setItem('rowheist.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-2': e(1, true), '0': e(3, false), '1': e(4, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
+  ${HISTORY && !BLOCK_STORAGE ? `try { if (!localStorage.getItem('quipu.v1')) { const e = (puzzle, arch) => ({ results: ['hit', 'hit', 'hit', 'miss', 'miss'], score: 3, runs: 0, puzzle, arch, ts: 1 });
+    localStorage.setItem('quipu.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: 'auto', sound: 'off' }, langs: { sql: { days: { '-2': e(1, true), '0': e(3, false), '1': e(4, false) } } } })); } } catch (e) { /* storage unavailable */ }` : ''}
   window.__tl = []; window.__frames = []; window.__csp = []; window.__flashes = 0; window.__lastInput = 0; window.__inputs = [];
   document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);
   ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { window.__lastInput = performance.now(); window.__inputs.push(window.__lastInput); }, true));
-  document.addEventListener('rowheist:transition', (e) => { window.__tl.push(Object.assign({}, e.detail, { t: performance.now(), input: window.__lastInput, flashes: window.__flashes })); window.__flashes = 0; });
+  document.addEventListener('quipu:transition', (e) => { window.__tl.push(Object.assign({}, e.detail, { t: performance.now(), input: window.__lastInput, flashes: window.__flashes })); window.__flashes = 0; });
   let last = 0; const loop = (t) => { if (last) window.__frames.push([t, t - last]); last = t; if (window.__frames.length < 40000) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   window.__splashes = [];
   document.addEventListener('DOMContentLoaded', () => { const sp = document.getElementById('splash'); if (sp) new MutationObserver(() => { if (!sp.hidden) window.__splashes.push({ t0: performance.now(), t1: null, word: document.getElementById('spWord').textContent, tone: sp.dataset.tone }); else if (window.__splashes.length && window.__splashes[window.__splashes.length - 1].t1 === null) window.__splashes[window.__splashes.length - 1].t1 = performance.now(); }).observe(sp, { attributes: true, attributeFilter: ['hidden'] }); });
@@ -445,7 +445,7 @@ try {
     await state('reveal-day' + DAYN);
     n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-day' + DAYN);
     const share = await txt('shareTxt');
-    check('share line is spoiler-free: ROW HEIST SQL #' + no + ', ' + hits + '/5 and five tiles', share.startsWith('ROW HEIST SQL #' + no + '  ' + hits + '/5\n') && /^[■□]{5}$/.test(share.split('\n')[1]), share.replace(/\n/g, ' | '));
+    check('share line is spoiler-free: QUIPU SQL #' + no + ', ' + hits + '/5 and five tiles', share.startsWith('QUIPU SQL #' + no + '  ' + hits + '/5\n') && /^[■□]{5}$/.test(share.split('\n')[1]), share.replace(/\n/g, ' | '));
   } else if (CASES) {
     // The ten real cases through real input: today is day 1 (READ, WRITE, READ, WRITE, READ); day 0 is played from the archive.
     const val = (id) => ev(`document.getElementById('${id}').value`);
@@ -525,7 +525,7 @@ try {
     check('the calling card shows 4 of 5 and one row per case with right or wrong', (await txt('scoreNum')) === '4' && (await ev("[...document.querySelectorAll('#revList .rv-st')].map((e) => e.textContent).join()")) === 'Cracked,Cracked,Busted,Cracked,Cracked', await ev("[...document.querySelectorAll('#revList .rv-st')].map((e) => e.textContent).join()"));
     await state('reveal-day1');
     n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-day1');
-    check('share line is spoiler-free: ROW HEIST SQL, 4/5 and five tiles', await ev("/^ROW HEIST SQL #4  4\\/5\\n■■□■■\\n/.test(document.getElementById('shareTxt').textContent)"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    check('share line is spoiler-free: QUIPU SQL, 4/5 and five tiles', await ev("/^QUIPU SQL #4  4\\/5\\n■■□■■\\n/.test(document.getElementById('shareTxt').textContent)"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
     // day 0 from the archive
     n = await tlen(); await click('[data-go="arch"]'); await waitTl(n); await state('archive-cases');
     await click('[data-day="0"]'); await sleep(200);
@@ -535,7 +535,7 @@ try {
     await playRun(DAY0, 'day 0', true);
     check('day 0 calling card shows 4 of 5', (await txt('scoreNum')) === '4', await txt('scoreNum'));
     await state('reveal-day0');
-    check('both days are stored under rowheist.v1 langs.sql with five results and no open run left', await ev("(() => { const o = JSON.parse(localStorage.getItem('rowheist.v1')); const d = o.langs.sql.days; return !!d[0] && !!d[1] && d[1].score === 4 && d[0].score === 4 && d[1].results.join() === 'hit,hit,miss,hit,hit' && d[0].results.join() === 'hit,hit,hit,miss,hit' && o.langs.sql.open === undefined; })()"), '');
+    check('both days are stored under quipu.v1 langs.sql with five results and no open run left', await ev("(() => { const o = JSON.parse(localStorage.getItem('quipu.v1')); const d = o.langs.sql.days; return !!d[0] && !!d[1] && d[1].score === 4 && d[0].score === 4 && d[1].results.join() === 'hit,hit,miss,hit,hit' && d[0].results.join() === 'hit,hit,hit,miss,hit' && o.langs.sql.open === undefined; })()"), '');
     n = await tlen(); await click('[data-go="home"]'); await waitTl(n);
     check('home after the run shows the day score', (await txt('playNo')) === 'played 4/5', await txt('playNo'));
   } else {
@@ -572,7 +572,7 @@ try {
     n = await tlen(); await click('[data-go="share"]'); r = await waitTl(n); await state('share');
     await click('#shareBtn'); await sleep(300);
     check('copy gives feedback', (await ev("!!document.querySelector('.copied')")), '');
-    check('share text under 100 characters, names ROW HEIST SQL and ends in n/5 with five tiles', await ev("(() => { const t = document.getElementById('shareTxt').textContent; return t.length < 100 && /^ROW HEIST SQL #\\d+  \\d\\/5\\n[■□]{5}\\n/.test(t); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    check('share text under 100 characters, names QUIPU SQL and ends in n/5 with five tiles', await ev("(() => { const t = document.getElementById('shareTxt').textContent; return t.length < 100 && /^QUIPU SQL #\\d+  \\d\\/5\\n[■□]{5}\\n/.test(t); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
     // share -> archive -> play an earlier day -> dash (archive banner)
     n = await tlen(); await click('[data-go="arch"]'); r = await waitTl(n); await state('archive');
     const tiles = await ev("[...document.querySelectorAll('[data-day]')].map((b) => b.dataset.day + ':' + b.className.includes('un')).join()");

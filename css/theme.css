@@ -1,4 +1,4 @@
-/* ROW HEIST: theme tokens, fonts, slab shapes, lettering. One dark theme, one hue (Ultraviolet). Plain CSS, no framework. */
+/* QUIPU: theme tokens, fonts, slab shapes, lettering. One dark theme, one hue (Ultraviolet). Plain CSS, no framework. */
 @font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/Anton-400-latin.woff2) format('woff2')}
 @font-face{font-family:'Archivo Black';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/ArchivoBlack-400-latin.woff2) format('woff2')}
 @font-face{font-family:'Bebas Neue';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/BebasNeue-400-latin.woff2) format('woff2')}

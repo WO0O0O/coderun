@@ -107,7 +107,7 @@ export function flavourFor(day, dayN) {
   return FLAVOUR[((Math.trunc(dayN) % FLAVOUR.length) + FLAVOUR.length) % FLAVOUR.length];
 }
 
-export const nowMs = () => (typeof globalThis.__rowheistNow === 'number' ? globalThis.__rowheistNow : Date.now());
+export const nowMs = () => (typeof globalThis.__quipuNow === 'number' ? globalThis.__quipuNow : Date.now());
 
 // Everything the result screen shows, from the player's stored day entry.
 export function buildResult(entry) {

@@ -3,7 +3,7 @@
 import { RUN_SIZE, dayScore } from './score.mjs';
 
 const TILE = { miss: '□', hit: '■' };
-export function shareLine(dayNo, results, lang = 'SQL', url = 'https://rowheist.wo0.dev') {
+export function shareLine(dayNo, results, lang = 'SQL', url = 'https://quipu.wo0.dev') {
   const score = dayScore(results);
-  return [`ROW HEIST ${lang} #${dayNo}  ${score}/${RUN_SIZE}`, results.map((r) => TILE[r]).join(''), url].join('\n');
+  return [`QUIPU ${lang} #${dayNo}  ${score}/${RUN_SIZE}`, results.map((r) => TILE[r]).join(''), url].join('\n');
 }

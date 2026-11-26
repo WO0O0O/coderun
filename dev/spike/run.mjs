@@ -45,7 +45,7 @@ function serve(v) {
 }
 
 async function withChrome(fn) {
-  const profile = mkdtempSync(join(tmpdir(), 'rowheist-spike-'));
+  const profile = mkdtempSync(join(tmpdir(), 'quipu-spike-'));
   const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-extensions', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const wsUrl = await new Promise((res, rej) => { let b = ''; const t = setTimeout(() => rej(new Error('chrome did not start')), 15000); chrome.stderr.on('data', (d) => { b += d; const m = b.match(/ws:\/\/[^\s]+/); if (m) { clearTimeout(t); res(m[0]); } }); });
   const ws = new WebSocket(wsUrl);

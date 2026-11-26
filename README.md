@@ -1,4 +1,4 @@
-# ROW HEIST
+# QUIPU
 
 Steal the right rows. Five cases a day. A daily SQL puzzle game that runs in the browser.
 
@@ -7,11 +7,11 @@ Each day has five cases of rising level, a mix of two formats:
 - **WRITE:** write a query. Run it as often as you like, then submit once. The result must match the expected one.
 - **READ:** read a query and type the number it returns. One answer.
 
-Every case is right (CRACKED) or wrong (BUSTED). The day score is the number right out of five. A case you do not know can be skipped (after an in-page "Skip this case?" Yes or No); a skip counts as BUSTED and shows the model answer. Progress, streak and results live in the browser (`localStorage`, key `rowheist.v1`). No account, no server, no runtime dependencies.
+Every case is right (CRACKED) or wrong (BUSTED). The day score is the number right out of five. A case you do not know can be skipped (after an in-page "Skip this case?" Yes or No); a skip counts as BUSTED and shows the model answer. Progress, streak and results live in the browser (`localStorage`, key `quipu.v1`). No account, no server, no runtime dependencies.
 
 The SQL engine is sql.js (SQLite compiled to WebAssembly), run in a Web Worker. It loads only when the first query runs. Case data is made up.
 
-The language is a label on each case ("ROW HEIST SQL #3"), not part of the brand: other languages can follow.
+The language is a label on each case ("QUIPU SQL #3"), not part of the brand: other languages can follow.
 
 ## Run it locally
 

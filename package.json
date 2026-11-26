@@ -1,9 +1,9 @@
 {
-  "name": "rowheist",
+  "name": "quipu",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "ROW HEIST: steal the right rows, five cases a day. No runtime dependencies.",
+  "description": "QUIPU: steal the right rows, five cases a day. No runtime dependencies.",
   "scripts": {
     "test": "node --test"
   },

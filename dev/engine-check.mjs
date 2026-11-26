@@ -10,7 +10,7 @@ import { startServer } from './serve.mjs';
 import { buildDist } from '../tools/make-dist.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const site = mkdtempSync(join(tmpdir(), 'rowheist-engine-site-'));
+const site = mkdtempSync(join(tmpdir(), 'quipu-engine-site-'));
 const files = buildDist(root, site, { allowPlaceholder: true }); // dev only
 copyFileSync(join(root, 'dev', 'engine-check', 'check.html'), join(site, 'engine-check.html'));
 copyFileSync(join(root, 'dev', 'engine-check', 'check.js'), join(site, 'engine-check.js'));
@@ -18,7 +18,7 @@ const srv = await startServer(0, '127.0.0.1', site);
 const url = `http://127.0.0.1:${srv.address().port}/engine-check.html`;
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const profile = mkdtempSync(join(tmpdir(), 'rowheist-engine-chrome-'));
+const profile = mkdtempSync(join(tmpdir(), 'quipu-engine-chrome-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-extensions', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const wsUrl = await new Promise((res, rej) => { let b = ''; const t = setTimeout(() => rej(new Error('chrome did not start')), 15000); chrome.stderr.on('data', (d) => { b += d; const m = b.match(/ws:\/\/[^\s]+/); if (m) { clearTimeout(t); res(m[0]); } }); });
 const ws = new WebSocket(wsUrl);

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ROW HEIST</title>
+<title>QUIPU</title>
 <meta name="description" content="Steal the right rows. Five cases a day.">
 <meta name="color-scheme" content="dark">
-<meta property="og:title" content="ROW HEIST">
+<meta property="og:title" content="QUIPU">
 <meta property="og:description" content="Steal the right rows. Five cases a day.">
-<meta property="og:url" content="https://rowheist.wo0.dev/">
+<meta property="og:url" content="https://quipu.wo0.dev/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="ROW HEIST">
+<meta name="twitter:title" content="QUIPU">
 <meta name="twitter:description" content="Steal the right rows. Five cases a day.">
 <link rel="preload" href="fonts/Anton-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/BarlowSemiCondensed-400-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,26 +25,26 @@
 <div class="wrap">
 
 <header class="bar" aria-label="Game controls">
-  <div class="brand-s disp"><svg class="ico hue" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#i-beaker"/></svg>ROW HEIST</div>
+  <div class="brand-s disp"><svg class="ico hue" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#i-beaker"/></svg>QUIPU</div>
   <div class="grp">
     <button class="seg" id="homeBtn" data-go="home" hidden>Home</button>
     <button class="seg" id="motionBtn" aria-pressed="false" aria-label="Motion mode: Full. Press to switch to Calm.">Motion: Full</button>
   </div>
 </header>
 
-<noscript><p class="stage-note">ROW HEIST needs JavaScript to run. Nothing is sent anywhere; your progress stays on this device.</p></noscript>
+<noscript><p class="stage-note">QUIPU needs JavaScript to run. Nothing is sent anywhere; your progress stays on this device.</p></noscript>
 
 <main class="stage" id="stage">
   <div class="flashlayer" id="flashlayer"><div class="flash" id="flash" hidden></div></div>
 
   <!-- LOADING SHELL: plain HTML and CSS, painted before any script runs; app.js hides it when the first screen is ready -->
-  <div class="boot" id="boot" role="status"><div class="slab k lay"><div class="nm disp">ROW HEIST</div><div class="sub">Loading today's puzzle</div></div></div>
+  <div class="boot" id="boot" role="status"><div class="slab k lay"><div class="nm disp">QUIPU</div><div class="sub">Loading today's puzzle</div></div></div>
 
   <!-- HOME -->
   <section class="scr home" id="s-home" data-shear="14" tabindex="-1" aria-labelledby="h-home" hidden>
     <div class="scene" id="scene" aria-hidden="true"></div>
-    <h2 id="h-home" class="sr">ROW HEIST, main menu</h2>
-    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">ROW HEIST</div><div class="sub" id="homeSub">Steal the right rows. Five cases a day.</div></div></div>
+    <h2 id="h-home" class="sr">QUIPU, main menu</h2>
+    <div class="slab k lay brand ttl" data-st><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-beaker"/></svg><div><div class="nm disp">QUIPU</div><div class="sub" id="homeSub">Steal the right rows. Five cases a day.</div></div></div>
     <div class="echo disp" id="echo" aria-hidden="true" data-st></div>
     <nav class="menu" aria-label="Main menu" id="menu">
       <button class="slab mi cur" id="menuPlay" data-go="dash" data-echo="Play" data-st><span class="gl" aria-hidden="true"><i></i></span><svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><use href="icons.svg#i-rocket"/></svg><span class="nm disp">Play today</span><span class="no num" id="playNo"></span></button>
@@ -58,7 +58,7 @@
   <!-- DASHBOARD -->
   <section class="scr dash" id="s-dash" data-shear="6" tabindex="-1" aria-labelledby="h-dash" hidden>
     <div class="hd">
-      <div class="slab k lay t ttl" data-st><h2 id="h-dash" class="disp" data-r="ROW HEIST"><span class="b hue-txt" id="dashNo"></span></h2></div>
+      <div class="slab k lay t ttl" data-st><h2 id="h-dash" class="disp" data-r="QUIPU"><span class="b hue-txt" id="dashNo"></span></h2></div>
       <div class="side">
         <div class="slab h banner" data-banner data-st hidden>Archive puzzle: does not count for your streak</div>
       </div>
