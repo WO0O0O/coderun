@@ -5,3 +5,18 @@ node_modules/
 *.log
 .DS_Store
 dist/
+
+# scratch, never pushed
+private/
+screenshots/
+shots/
+dev/shots/
+scratch/
+tmp/
+*.png
+*.jpg
+*.jpeg
+*.mov
+*.mp4
+*.tmp
+*.swp
