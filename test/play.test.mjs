@@ -82,3 +82,31 @@ test('splashFor: two own words, nothing else', () => {
   assert.deepEqual(splashFor('miss'), { word: 'BUSTED', tone: 'miss' });
   assert.throws(() => splashFor('near'), /verdict/i);
 });
+
+// ---- Skip (decision S14): a skipped case is a BUSTED case, nothing new in the data ----
+import * as playAll from '../js/play.js';
+import { shareLine } from '../engine/share.mjs';
+
+test('skipCase: counts as a miss (BUSTED), resets the per-case run count, keeps the run total, never mutates, ends the run like any answer', () => {
+  assert.equal(typeof playAll.skipCase, 'function', 'skipCase is exported');
+  let r = noteRun(noteRun(newRun(['hit'])));
+  const s = playAll.skipCase(r);
+  assert.deepEqual(r.results, ['hit'], 'input untouched');
+  assert.deepEqual(s.results, ['hit', 'miss']);
+  assert.equal(s.caseRuns, 0);
+  assert.equal(s.runs, 2);
+  assert.equal(splashFor(s.results[1]).word, 'BUSTED', 'the splash for a skip is the BUSTED one');
+  let q = newRun();
+  for (let i = 0; i < RUN_SIZE; i++) q = playAll.skipCase(q);
+  assert.equal(isDone(q), true);
+  assert.deepEqual(q.results, ['miss', 'miss', 'miss', 'miss', 'miss']);
+  assert.equal(playAll.skipCase(q).results.length, RUN_SIZE, 'a finished run ignores a further skip');
+  assert.equal(entryFrom(q, 8, false, 1).score, 0);
+});
+
+test('skip in the share line: no new tile type; a skipped case shows the busted tile', () => {
+  const r = playAll.skipCase(newRun(['hit', 'hit']));
+  const all = [...r.results, 'hit', 'hit'];
+  assert.equal(shareLine(9, all).split('\n')[1], '■■□■■');
+  assert.ok(all.every((x) => x === 'hit' || x === 'miss'), 'results keep only hit and miss');
+});

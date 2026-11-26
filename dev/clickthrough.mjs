@@ -197,7 +197,7 @@ const DAY0 = [
   { kind: 'write', text: "SELECT customer FROM subscriptions WHERE plan = 'team'", want: 'hit' },
   { kind: 'read', text: '5', want: 'hit' },
   { kind: 'write', text: "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status = 'active' GROUP BY plan", want: 'hit' },
-  { kind: 'read', text: '2', want: 'miss' },
+  { kind: 'read', text: '2', want: 'miss', skip: true }, // played with Skip: the BUSTED splash and a miss, like a wrong answer
   { kind: 'write', text: "SELECT customer, mrr, SUM(mrr) OVER (ORDER BY id) AS running FROM subscriptions WHERE status = 'active'", want: 'hit' },
 ];
 const DAY1 = [
@@ -215,6 +215,24 @@ const setField = async (kind, text) => {
 };
 const splashesNow = () => ev('window.__splashes.length');
 const waitSplash = (count) => ev("new Promise((res) => { const t0 = Date.now(); const iv = setInterval(() => { const a = window.__splashes; const l = a[a.length - 1]; if ((a.length > " + count + " && l.t1 !== null) || Date.now() - t0 > 8000) { clearInterval(iv); res(a.length > " + count + " ? { word: l.word, tone: l.tone, ms: Math.round(l.t1 - l.t0) } : null); } }, 15); })");
+// Skip with the in-page confirmation (S14): Skip opens "Skip this case?" with Yes and No, No has focus, Esc and No back out, Yes busts the case.
+const askShown = () => ev("(() => { const a = document.getElementById('pzSkipAsk'); return !a.hidden && a.offsetParent !== null && document.getElementById('pzSkip').hidden; })()");
+async function skipCase(i, kind) {
+  const L = 'case ' + (i + 1) + ' (' + kind.toUpperCase() + ') skip: ';
+  const sp0 = await splashesNow();
+  check(L + 'a Skip button is there, the confirmation is not', await ev("(() => { const b = document.getElementById('pzSkip'); return !b.hidden && b.offsetParent !== null && document.getElementById('pzSkipAsk').hidden; })()"), '');
+  await ev("document.getElementById('pzSkip').focus()");
+  await key('Enter'); await sleep(150); // keyboard: Enter on the focused Skip button
+  check(L + 'Enter opens "Skip this case?" in the page, No has focus, nothing is recorded yet', (await askShown()) && (await ev('document.activeElement.id')) === 'pzSkipNo' && (await splashesNow()) === sp0 && (await ev("document.getElementById('pzSkipAsk').textContent")).includes('Skip this case?') && (await ev("document.getElementById('recap').textContent")).includes('Case ' + (i + 1) + ' of 5'), await ev('document.activeElement.id'));
+  await state('skip-ask-' + kind);
+  await key('Escape'); await sleep(120);
+  check(L + 'Esc backs out: confirmation closed, focus back on Skip, same case, no splash', !(await askShown()) && (await ev('document.activeElement.id')) === 'pzSkip' && (await splashesNow()) === sp0, await ev('document.activeElement.id'));
+  await click('#pzSkip'); await sleep(120);
+  await click('#pzSkipNo'); await sleep(120);
+  check(L + 'Skip then No also backs out, the case is still open', !(await askShown()) && (await ev("document.getElementById('recap').textContent")).includes('Case ' + (i + 1) + ' of 5') && (await splashesNow()) === sp0, '');
+  await click('#pzSkip'); await sleep(120);
+  await click('#pzSkipYes');
+}
 // Answers case i of a run and returns what the splash showed. On the last case it waits for the wipe to the result screen.
 async function answerCase(script, i, last) {
   check('case ' + (i + 1) + ' is on screen with its input ready', await waitCase(i), '');
@@ -222,7 +240,8 @@ async function answerCase(script, i, last) {
   await setField(st.kind, st.text);
   const c = await splashesNow();
   const n = await tlen();
-  await click('#pzSubmit');
+  if (st.skip) await skipCase(i, st.kind);
+  else await click('#pzSubmit');
   if (shotDir && !splashShots[st.want]) { splashShots[st.want] = 1; await sleep(230); const shot = await cdp('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(shotDir, 'splash-' + st.want + '.png'), Buffer.from(shot.data, 'base64')); }
   const sp = await waitSplash(c);
   if (last) await waitTl(n);

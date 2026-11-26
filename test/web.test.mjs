@@ -589,3 +589,27 @@ test('store: the old-format exemption is narrow: a record that mixes both shapes
   for (const e of bad) assert.equal(parseState(JSON.stringify({ v: 1, langs: { sql: { days: { 0: e } } } })).corrupt, true, JSON.stringify(e));
 });
 
+
+// ---- Skip (decision S14) ----
+test('skip: a skipped case is stored as a miss in the open run and in the finished day, per day, and survives a reload (characterisation: the store needs no new type)', () => {
+  const mem = {};
+  const io = () => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } });
+  const a = createStore(io);
+  assert.equal(a.setOpen(5, ['hit', 'miss']), true); // case 2 skipped
+  assert.equal(a.setOpen(2, ['miss']), true); // another day opened, case 1 skipped there
+  const b = createStore(io); // reload
+  assert.deepEqual(b.open(5), ['hit', 'miss'], 'the skip is still there after a reload');
+  assert.deepEqual(b.open(2), ['miss'], 'switching days does not undo it');
+  assert.equal(b.recordPlay(5, play({ results: ['hit', 'miss', 'miss', 'hit', 'miss'], score: 2 })), true);
+  assert.equal(createStore(io).played(5).score, 2);
+  assert.equal(parseState(mem[KEY]).corrupt, false);
+});
+
+test('skip: the page has an in-page confirmation (Skip, then Yes or No), wired in app.js, and no browser dialog anywhere in js/', () => {
+  const html = read('index.html'), app = read('js/app.js');
+  for (const id of ['pzSkip', 'pzSkipAsk', 'pzSkipYes', 'pzSkipNo']) assert.ok(html.includes('id="' + id + '"'), id + ' in index.html');
+  assert.ok(/id="pzSkipAsk"[^>]*\bhidden\b/.test(html), 'the confirmation starts hidden');
+  assert.ok(/id="pzSkipAsk"[^>]*role="group"/.test(html), 'the confirmation is a labelled group for screen readers');
+  assert.ok(/skipCase/.test(app), 'app.js calls skipCase');
+  for (const f of ['app.js', 'screens.js', 'motion.js', 'router.js']) assert.ok(!/\b(confirm|alert|prompt)\s*\(/.test(read('js/' + f)), 'no browser dialog in ' + f);
+});
