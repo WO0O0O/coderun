@@ -143,7 +143,7 @@ export function createMotion(doc = document) {
   }
   // Freeze: pause every loop (a paused animation keeps its layer), stop the timers and the pointer. stopAmbient() cancels them later.
   function freeze() {
-    amb.concat(item).forEach((a) => { try { a.pause(); } catch (e) { /* gone */ } });
+    amb.forEach((a) => { try { a.pause(); } catch (e) { /* gone */ } });
     clearTimers();
     parStop();
   }
@@ -437,6 +437,8 @@ export function createMotion(doc = document) {
     },
     // the tab is hidden or shown again: pause or resume the loops, stop the timers while hidden and start them again when shown
     hidden(h) {
+      // Resume only when no transition is in flight (run() sets ambScreen null) and the ambient screen is the active one; otherwise the loops stay frozen for the next ambient() call.
+      if (!h && !(ambScreen && app && app.dataset && ambScreen === app.dataset.screen)) return;
       amb.concat(item).forEach((a) => { try { h ? a.pause() : a.play(); } catch (e) { /* gone */ } });
       if (h) clearTimers(); else if (ambScreen === 'home' && ambientOn()) arm();
     },

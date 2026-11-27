@@ -66,6 +66,7 @@ let warmView = null;
 const warmer = createWarm({ build: () => fillDash(doc, dashArgs(warmView)) });
 function warmDash() {
   try {
+    if ($('#app').dataset.screen !== 'home') return; // the idle callback can fire after the player has left home
     const day = S.today >= 0 && S.puzzles.length ? puzzleFor(S.puzzles, S.today) : null;
     if (!day) return;
     const entry = store.played(S.today);
