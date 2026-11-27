@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDist } from '../tools/make-dist.mjs';
-import { LESSONS, checkLessons, buildDay } from '../tools/site-content.mjs';
+import { LESSONS, checkLessons, buildDay, conceptsMentioned, CONCEPT_KEYWORDS, HOME_TITLE, HOME_DESC } from '../tools/site-content.mjs';
 import { LAUNCH_DAY } from '../js/model.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -142,7 +142,7 @@ test('static text pages exist as real HTML with real text and no script, and sha
 test('lessons: at build day 0 only lessons whose concept days are all past are published', () => {
   const pub = D.files.filter((f) => /^sql-lessons\/[^/]+\/index\.html$/.test(f)).map((f) => f.split('/')[1]).sort();
   const expect = LESSONS.filter((l) => l.day < 0).map((l) => l.slug).sort();
-  assert.ok(expect.length >= 3, 'at least three lessons are publishable on launch day');
+  assert.deepEqual(expect, ['days-between-dates-sqlite'], 'only the lesson whose every concept finished by day -1 ships at build day 0 (the others teach ideas that later days still use)');
   assert.deepEqual(pub, expect);
   assert.ok(LESSONS.some((l) => l.day >= 0), 'embargoed lessons are written ahead and held back');
   assert.ok(D.files.includes('sql-lessons/index.html'));
@@ -183,14 +183,68 @@ test('make-dist refuses to build when a lesson is dated too early (the guard run
   rmSync(join(tmpdir(), 'quipu-seo-bad'), { recursive: true, force: true });
 });
 
-test('at least three lessons carry a verbatim quotation from the vendor documentation', () => {
-  const quoted = D.files.filter((f) => /^sql-lessons\/[^/]+\/index\.html$/.test(f)).filter((f) => D.read(f).includes('<blockquote>'));
+// Quotations checked word for word against the live vendor pages on 2026-11-27 (SQLite expression syntax, date functions, window functions).
+const VERIFIED_QUOTES = [
+  'The row_number() of the first peer in each group - the rank of the current row with gaps.',
+  "The number of the current row's peer group within its partition - the rank of the current row without gaps.",
+  'The julianday() function returns the Julian day - the fractional number of days since noon in Greenwich on November 24, 4714 B.C.',
+  'All operators generally evaluate to NULL when any operand is NULL, with specific exceptions as stated below.',
+  'When the right operand is an empty set, the result of IN is false and the result of NOT IN is true, regardless of the left operand and even if the left operand is NULL.',
+];
+const ALL = build(at('2027-01-01T00:00:00Z')); // every lesson due, to check all the written lessons, not only the ones live today
+const allLessonFiles = () => ALL.files.filter((x) => /^sql-lessons\/[^/]+\/index\.html$/.test(x));
+
+test('all written lessons: at least three carry a quotation, and every quotation is on the verified list', () => {
+  assert.equal(allLessonFiles().length, LESSONS.length);
+  const quoted = allLessonFiles().filter((f) => ALL.read(f).includes('<blockquote>'));
   assert.ok(quoted.length >= 3, 'quoted lessons: ' + quoted.length);
+  for (const f of allLessonFiles()) for (const m of ALL.read(f).matchAll(/<blockquote><p>([^<]+)<\/p>/g)) { const q = m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); assert.ok(VERIFIED_QUOTES.includes(q), f + ': quotation not on the verified list: ' + q); }
+});
+
+test('the NOT IN lesson quotes the NULL rule, not the empty-set rule, as its opening evidence; days-between shows integer nights (CAST) and no 3.0 vs 3 mismatch', () => {
+  const l = LESSONS.find((x) => x.slug === 'not-in-with-null').body;
+  assert.ok(l.includes('All operators generally evaluate to NULL'));
+  const d = LESSONS.find((x) => x.slug === 'days-between-dates-sqlite').body;
+  assert.ok(d.includes('CAST(julianday(check_out) - julianday(check_in) AS INTEGER) AS nights'));
+  assert.ok(!/<td>\d+\.0<\/td>/.test(d));
+});
+
+test('lesson tagging is complete: every concept the prose names is listed in the lesson, and a lesson naming a later-day concept is dated after it', () => {
+  for (const l of LESSONS) for (const t of conceptsMentioned(l)) assert.ok(l.concepts.includes(t), l.slug + ' teaches ' + t + ' but does not list it');
+  const day = Object.fromEntries(LESSONS.map((l) => [l.slug, l.day]));
+  assert.equal(day['sql-alias-and-computed-columns'], 7, 'integer division (day 5) and COALESCE (day 7)');
+  assert.equal(day['rank-vs-dense-rank'], 7, 'ROW_NUMBER (4, 7), ties (3, 6, 7), CTE (7)');
+  assert.equal(day['not-in-with-null'], 3, 'NOT EXISTS and anti-join (day 3)');
+});
+
+test('prose guard: a keyword that reveals a concept from an unfinished day fails the build, even when the lesson does not declare the concept', () => {
+  assert.ok(Object.keys(CONCEPT_KEYWORDS).length >= 8);
+  const mk = (body, concepts = ['rank']) => [{ slug: 'p', day: -1, concepts, title: 't', summary: 's', body }];
+  for (const [kw, tag] of [['ROW_NUMBER', 'row-number'], ['COALESCE(x, 0)', 'coalesce'], ['NOT EXISTS', 'not-exists'], ['integer division', 'integer-division'], ['x / 100.0', 'integer-division'], ['CAST(x AS REAL)', 'integer-division']]) {
+    const problems = checkLessons(mk('<p>uses ' + kw + ' here</p>'), pool);
+    assert.match(problems.join(' '), new RegExp(tag), kw);
+  }
+  assert.deepEqual(checkLessons(mk('<p>plain text about ranking</p>'), pool), []);
+  assert.throws(() => buildDist(root, join(tmpdir(), 'quipu-seo-kw'), { allowPlaceholder: true, now: NOW, lessons: mk('<p>COALESCE</p>') }), /lesson/i);
+  rmSync(join(tmpdir(), 'quipu-seo-kw'), { recursive: true, force: true });
+});
+
+test('FAQ does not claim "nothing is sent to a server" (page-view analytics exist); it scopes the claim to progress data', () => {
+  const f = D.read('faq/index.html');
+  assert.ok(!/Nothing is sent to a server/.test(f));
+  assert.match(f, /anonymous page-view analytics/i);
+});
+
+test('drift: HOME_TITLE and HOME_DESC equal the values written in index.html (title, description, og and twitter)', () => {
+  const h = readFileSync(join(root, 'index.html'), 'utf8');
+  assert.equal(h.match(/<title>([^<]+)<\/title>/)[1], HOME_TITLE);
+  for (const [attr, name] of [['name', 'description'], ['property', 'og:description'], ['name', 'twitter:description']]) assert.equal(meta(h, attr, name), HOME_DESC, name);
+  for (const [attr, name] of [['property', 'og:title'], ['name', 'twitter:title']]) assert.equal(meta(h, attr, name), HOME_TITLE, name);
 });
 
 test('lesson pages are specific and written to the answer-engine findings: definition, worked example, a cited source, a play link', () => {
-  for (const f of D.files.filter((x) => /^sql-lessons\/[^/]+\/index\.html$/.test(x))) {
-    const h = D.read(f);
+  for (const f of allLessonFiles()) {
+    const h = ALL.read(f);
     assert.match(h, /<h1>/);
     assert.match(h, /<pre><code>/, f + ' has a worked example');
     assert.match(h, /<table>/, f + ' shows small tables');
