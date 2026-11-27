@@ -22,6 +22,32 @@ export function buildDay(now, launchIso) {
   return Math.floor(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()) / MS) - Math.floor(Date.UTC(y, m - 1, d) / MS);
 }
 
+// Concept tag -> what in a lesson's text reveals that concept. A backstop for the declared `concepts`: the build fails when the prose names a
+// concept whose last use in the pool is not over yet, whether or not the lesson declared it. Keywords are a judgment aid, not proof: tag the
+// lesson by what it TEACHES, and extend this map when a new case tag appears. A concept used only on past days is fair game (the archive
+// replays past days); only unplayed days can be spoiled.
+export const CONCEPT_KEYWORDS = {
+  'integer-division': /integer[- ]division|dividing two integers|\/\s*\d+\.0\b|\*\s*1\.0\s*\/|AS REAL/i,
+  coalesce: /\bcoalesce\b/i,
+  'row-number': /row_number|row number/i,
+  'not-exists': /not exists/i,
+  'anti-join': /anti-?join/i,
+  ties: /\btie[sd]?\b|tie-?break/i,
+  cte: /\bCTE\b|\bWITH\s+\w+\s+AS\b/i,
+  frame: /\bROWS BETWEEN\b|\bframe clause\b/i,
+  'running-total': /running (total|sum|tab)/i,
+  'percent-of-total': /percent of total|share of the total/i,
+  sessionization: /sessioni[sz]/i,
+  lag: /\bLAG\(/i,
+  cohort: /\bcohort/i,
+  'fan-out': /fan-?out/i,
+  'not-in': /\bNOT IN\b/i,
+  rank: /\bRANK\b/i,
+  'dense-rank': /dense_rank/i,
+  julianday: /julianday/i,
+};
+export const conceptsMentioned = (l) => Object.entries(CONCEPT_KEYWORDS).filter(([, re]) => re.test([l.title, l.summary, l.body].join('\n'))).map(([k]) => k);
+
 // Problems (strings) with a lesson list against the puzzle pool; [] when fine.
 export function checkLessons(lessons, pool) {
   const out = [], seen = new Set();
@@ -36,6 +62,10 @@ export function checkLessons(lessons, pool) {
     for (const k of l.concepts || []) {
       if (!lastUse.has(k)) out.push('lesson ' + l.slug + ': unknown concept tag ' + k);
       else if (l.day < lastUse.get(k)) out.push('lesson ' + l.slug + ': concept ' + k + ' is used on day ' + lastUse.get(k) + ' but the lesson is dated day ' + l.day);
+    }
+    for (const k of conceptsMentioned(l)) { // what the prose teaches, whatever was declared
+      if (!(l.concepts || []).includes(k)) out.push('lesson ' + l.slug + ': the text names concept ' + k + ' but the lesson does not list it');
+      if (lastUse.has(k) && l.day < lastUse.get(k)) out.push('lesson ' + l.slug + ': the text names ' + k + ', used on day ' + lastUse.get(k) + ' but the lesson is dated day ' + l.day);
     }
   }
   return out;
@@ -55,7 +85,7 @@ const SEL = 'https://www.sqlite.org/lang_select.html';
 
 export const LESSONS = [
   {
-    slug: 'rank-vs-dense-rank', day: -1, concepts: ['rank', 'dense-rank'],
+    slug: 'rank-vs-dense-rank', day: 7, concepts: ['rank', 'dense-rank', 'row-number', 'ties', 'cte'], // ROW_NUMBER is used on days 4 and 7, ties on 3, 6 and 7, CTE on 2, 4, 6 and 7
     title: 'RANK vs DENSE_RANK vs ROW_NUMBER in SQL',
     summary: 'RANK leaves gaps after a tie, DENSE_RANK does not, ROW_NUMBER never ties. A worked example on a small table, and which one to use for the Nth place.',
     body: `<p><strong>RANK</strong> and <strong>DENSE_RANK</strong> are SQL window functions that number rows in a sorted order and give tied rows the same number. They differ in what happens after a tie: RANK skips numbers, DENSE_RANK does not. <strong>ROW_NUMBER</strong> never gives two rows the same number.</p>
@@ -82,20 +112,20 @@ ${Q('The julianday() function returns the Julian day - the fractional number of 
 <h2>Worked example</h2>
 ${T('stays', ['guest', 'check_in', 'check_out'], [['ada', '2026-03-01', '2026-03-04'], ['ben', '2026-03-10', '2026-03-11'], ['cy', '2026-02-27', '2026-03-02']])}
 ${SQL(`SELECT guest,
-       julianday(check_out) - julianday(check_in) AS nights
+       CAST(julianday(check_out) - julianday(check_in) AS INTEGER) AS nights
 FROM stays;`)}
-${T('result', ['guest', 'nights'], [['ada', 3.0], ['ben', 1.0], ['cy', 3.0]])}
+${T('result', ['guest', 'nights'], [['ada', 3], ['ben', 1], ['cy', 3]])}
 <p>Cy's stay crosses the end of February (28 days in 2026), and the answer is still right, because julianday() counts real calendar days.</p>
 <h2>Three traps</h2>
 <ul>
 <li><strong>Subtracting the strings.</strong> <code>check_out - check_in</code> turns each text into the number at its start (2026), so the result is 0 for every row.</li>
-<li><strong>Times of day.</strong> The result is fractional: 3.5 for 3 days and 12 hours. Wrap it in <code>ROUND()</code> or <code>CAST(... AS INTEGER)</code> depending on whether you want the nearest day or whole days.</li>
+<li><strong>Times of day.</strong> Without the CAST the result is a decimal, such as 3.0 for these rows and 3.5 for 3 days and 12 hours. CAST to INTEGER cuts off the fraction (whole days); use <code>ROUND()</code> when you want the nearest day.</li>
 <li><strong>timediff().</strong> The SQLite documentation recommends the difference of two julianday() calls for a precise count and warns that timediff() is a human-readable span, not a day count: it returns the same <code>-0000-01-00</code> for a 28-day and a 31-day month.</li>
 </ul>
 <p>Other databases use other names (<code>DATEDIFF</code> in SQL Server and MySQL, plain date subtraction in PostgreSQL). The idea is the same: convert both ends to one numeric scale, then subtract. The reference is the ${SRC(DATE, 'SQLite date and time functions page')}.</p>`,
   },
   {
-    slug: 'sql-alias-and-computed-columns', day: -1, concepts: ['alias', 'arithmetic'],
+    slug: 'sql-alias-and-computed-columns', day: 7, concepts: ['alias', 'arithmetic', 'integer-division', 'coalesce'], // integer division is used on day 5, COALESCE on days 2 and 7
     title: 'SQL column aliases and computed columns, with NULL traps',
     summary: 'Compute a total with qty * price AS total, name it with AS, and avoid the two classic traps: NULL arithmetic and integer division. Worked example.',
     body: `<p>A <strong>computed column</strong> is an expression in the SELECT list, such as <code>qty * price</code>. An <strong>alias</strong> (<code>AS total</code>) gives that column a name, which matters because the name is what a report, a chart or an automatic checker reads.</p>
@@ -115,12 +145,12 @@ ${Q('All operators generally evaluate to NULL when any operand is NULL, with spe
 <p>SQLite lets you use an alias in WHERE and ORDER BY, but standard SQL and PostgreSQL only allow it in ORDER BY. For portable code, repeat the expression in WHERE, or compute it in a subquery first. The full SELECT grammar is in the ${SRC(SEL, 'SQLite SELECT documentation')}.</p>`,
   },
   {
-    slug: 'not-in-with-null', day: 1, concepts: ['not-in'],
+    slug: 'not-in-with-null', day: 3, concepts: ['not-in', 'not-exists', 'anti-join'], // NOT EXISTS and anti-joins are used on days 1 and 3
     title: 'Why NOT IN returns no rows when the list has a NULL',
     summary: 'If the subquery behind NOT IN contains a single NULL, the whole condition is never true and you get zero rows. Worked example and two fixes.',
     body: `<p><code>x NOT IN (subquery)</code> returns <strong>no rows at all</strong> if the subquery returns even one NULL. This is the single most common reason an "everyone who is not on the list" query comes back empty.</p>
-${Q('When the right operand is an empty set, the result of IN is false and the result of NOT IN is true, regardless of the left operand and even if the left operand is NULL.', EXPR, 'the SQLite expression syntax page, section "The IN and NOT IN operators"')}
-<p>The same section gives a result matrix: when the value is not found and the right side contains a NULL, both IN and NOT IN evaluate to NULL, and a WHERE clause only keeps rows where the condition is true.</p>
+${Q('All operators generally evaluate to NULL when any operand is NULL, with specific exceptions as stated below.', EXPR, 'the SQLite expression syntax page, section "Operators, and Parse-Affecting Attributes"')}
+<p>NOT IN is no exception: when the value is not found and the list contains a NULL, the result is NULL, not true (the same page, section "The IN and NOT IN operators", has the full table). A WHERE clause only keeps rows where the condition is true.</p>
 <h2>Worked example</h2>
 ${T('members', ['name'], [['ada'], ['ben'], ['cy'], ['dee']])}
 ${T('banned', ['name'], [['ben'], [null]])}
@@ -139,7 +169,7 @@ ${T('both return', ['name'], [['ada'], ['cy'], ['dee']])}
 <p>Prefer NOT EXISTS for anti-joins: it is correct when the key can be NULL and the optimizer handles it well. The same trap exists in PostgreSQL, MySQL and SQL Server, because it comes from three-valued logic in the SQL standard, not from one engine.</p>`,
   },
   {
-    slug: 'fan-out-joins', day: 2, concepts: ['fan-out'],
+    slug: 'fan-out-joins', day: 7, concepts: ['fan-out', 'coalesce'], // fan-out is used on days 0 and 2, COALESCE on days 2 and 7
     title: 'Fan-out joins: why SUM doubles after a JOIN',
     summary: 'Joining two child tables to one parent multiplies rows, so SUM and COUNT overcount. Worked example with shops, sales and staff, and the fix.',
     body: `<p>A <strong>fan-out</strong> happens when you join a table to two others that both have many rows per parent row. Every pair of child rows is combined, so each value is repeated, and <code>SUM</code> and <code>COUNT</code> over the repeated rows are too big. It is the usual cause of "my totals are exactly double".</p>
@@ -220,7 +250,7 @@ export const STATIC = {
       ['Can I run my query more than once?', 'Yes. Run is unlimited so you can inspect your result. Submit counts once.'],
       ['Can I skip a case?', 'Yes. A skip counts as wrong and shows the model answer.'],
       ['How does the streak work?', 'Play the day on its own day and the streak grows. Archive days do not count toward the streak.'],
-      ['Where is my progress stored?', 'In your browser, in localStorage on your device. Clearing site data removes it. Nothing is sent to a server.'],
+      ['Where is my progress stored?', 'In your browser, in localStorage on your device. Clearing site data removes it. Your progress and answers are never sent to a server. The site does use anonymous page-view analytics from its host, Vercel, with no cookies and no personal data; see the privacy page.'],
       ['Are the datasets real?', 'No. Every table is made up for the game. It is a game, not advice.'],
       ['Can I learn SQL from it?', 'It is practice, not a course. The SQL lessons explain single ideas with small worked examples, and the answers to finished days are in the archive.'],
       ['Is it good practice for data interviews?', 'The cases target the topics interviewers like: joins that multiply rows, NULL logic, anti-joins, ranking with window functions, running totals and date arithmetic. Five cases a day is a light habit that adds up.'],
