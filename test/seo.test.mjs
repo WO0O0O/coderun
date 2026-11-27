@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDist } from '../tools/make-dist.mjs';
-import { LESSONS, checkLessons, buildDay, conceptsMentioned, CONCEPT_KEYWORDS, HOME_TITLE, HOME_DESC } from '../tools/site-content.mjs';
+import { LESSONS, checkLessons, buildDay, conceptsMentioned, CONCEPT_KEYWORDS, HOME_TITLE, HOME_DESC, staticProblems, STATIC, FAQ_INTRO } from '../tools/site-content.mjs';
+import { renderSite } from '../tools/site-pages.mjs';
 import { LAUNCH_DAY } from '../js/model.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -214,7 +215,11 @@ test('lesson tagging is complete: every concept the prose names is listed in the
   const day = Object.fromEntries(LESSONS.map((l) => [l.slug, l.day]));
   assert.equal(day['sql-alias-and-computed-columns'], 7, 'integer division (day 5) and COALESCE (day 7)');
   assert.equal(day['rank-vs-dense-rank'], 7, 'ROW_NUMBER (4, 7), ties (3, 6, 7), CTE (7)');
-  assert.equal(day['not-in-with-null'], 3, 'NOT EXISTS and anti-join (day 3)');
+  assert.equal(day['not-in-with-null'], 7, 'NULL logic is used on days 1, 3, 4 and 7; NOT EXISTS and anti-join on day 3');
+  // days-between teaches julianday differences only. The pool's "dates" cases are a range with an exclusive end (day 2) and strftime month buckets (day 5); this lesson names neither, so the overlap is not a spoiler.
+  const dbl = LESSONS.find((l) => l.slug === 'days-between-dates-sqlite');
+  assert.equal(dbl.day, -1);
+  assert.ok(!/BETWEEN|strftime|inclusive|exclusive|month-end|end date|bucket/i.test(dbl.body), 'range-end or month-bucket wording would need the dates tag and day 5');
 });
 
 test('prose guard: a keyword that reveals a concept from an unfinished day fails the build, even when the lesson does not declare the concept', () => {
@@ -227,6 +232,15 @@ test('prose guard: a keyword that reveals a concept from an unfinished day fails
   assert.deepEqual(checkLessons(mk('<p>plain text about ranking</p>'), pool), []);
   assert.throws(() => buildDist(root, join(tmpdir(), 'quipu-seo-kw'), { allowPlaceholder: true, now: NOW, lessons: mk('<p>COALESCE</p>') }), /lesson/i);
   rmSync(join(tmpdir(), 'quipu-seo-kw'), { recursive: true, force: true });
+});
+
+test('static pages stay generic: no specific trap or unplayed-day technique is described (guard in the build, planted phrases fail)', () => {
+  assert.deepEqual(staticProblems(STATIC, FAQ_INTRO), [], 'the shipped static pages are generic');
+  for (const phrase of ['a NOT IN that returns nothing', 'a date range that drops the last day', 'anti-joins', 'running totals', 'sessionization', 'cohorts', 'a RANK that skips a place', 'a join that doubles a total']) {
+    const bad = { ...STATIC, about: { ...STATIC.about, body: STATIC.about.body + '<p>' + phrase + '</p>' } };
+    assert.match(staticProblems(bad, FAQ_INTRO).join(' '), /static page/i, phrase);
+  }
+  assert.throws(() => renderSite({ launchIso: '2026-11-26', pool, now: NOW, staticPages: { ...STATIC, faq: { ...STATIC.faq, qa: [['q', 'running totals and cohorts']] } } }), /static page/i);
 });
 
 test('FAQ does not claim "nothing is sent to a server" (page-view analytics exist); it scopes the claim to progress data', () => {
