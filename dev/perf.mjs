@@ -83,6 +83,23 @@ await cdp('Page.navigate', { url: BASE });
 const tw = Date.now(); while (Date.now() - tw < 10000 && !(await ev('window.__tl && window.__tl.length > 0').catch(() => false))) await sleep(25);
 await sleep(1200);
 
+// Ambient idle probe (home, settled): rAF deltas over 3 s with no input, then 2 s with the mouse moving (pointer parallax). Gate: median <= 17.5 ms, no frame over 50 ms.
+const medianOf = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+async function probe(ms, move) {
+  const n0 = await ev('window.__frames.length');
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (move) { const k = (Date.now() - t0) / 400; await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(W / 2 + Math.sin(k) * W * 0.4), y: Math.round(H / 2 + Math.cos(k * 1.3) * H * 0.3) }); }
+    await sleep(move ? 16 : 100);
+  }
+  const d = (await ev('window.__frames.slice(' + n0 + ')')).map((f) => f[1]);
+  return { frames: d.length, med: +medianOf(d).toFixed(1), worst: +Math.max(0, ...d).toFixed(1), over50: d.filter((x) => x > 50).length };
+}
+const idle = await probe(3000, false), idleMove = await probe(2000, true);
+console.log('ambient idle 3 s: ' + JSON.stringify(idle) + ' | mouse moving 2 s: ' + JSON.stringify(idleMove));
+const idleBad = [idle, idleMove].some((r) => r.med > 17.5 || r.over50 > 0);
+await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+
 const CATS = ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame', 'blink', 'blink.user_timing', 'cc', 'benchmark', 'viz', 'gpu', 'latencyInfo'].join(',');
 await bcdp('Tracing.start', { categories: CATS, transferMode: 'ReportEvents' });
 await sleep(300);
@@ -167,4 +184,5 @@ const bad = rows.filter((r) => !r.skipped && (r.over50 > 0 || r.loafMax > 50 || 
 console.log(bad.length ? 'GATE FAIL: ' + bad.map((r) => r.edge + ' (worst ' + r.worst + ' ms, loaf ' + r.loafMax + ', ' + r.ms + '/' + r.budget + ')').join('; ') : 'GATE PASS: no long frame over 50 ms, every transition inside its budget');
 try { await bcdp('Browser.close'); } catch (e) { /* closed */ }
 chrome.kill(); if (server) server.close();
-process.exit(GATE && THROTTLE === 1 && bad.length ? 1 : 0);
+if (idleBad) console.log('GATE FAIL: ambient idle ' + JSON.stringify([idle, idleMove]));
+process.exit(GATE && THROTTLE === 1 && (bad.length || idleBad) ? 1 : 0);
