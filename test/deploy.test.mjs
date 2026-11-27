@@ -104,7 +104,11 @@ test('every import in the shipped JS resolves inside the deploy set', () => {
 test('no inline script or style, no event-handler attributes, no javascript: URLs', () => {
   for (const f of files.filter((x) => x.endsWith('.html'))) {
     const h = read(f);
-    for (const m of h.matchAll(/<script\b([^>]*)>/gi)) assert.match(m[1], /\bsrc="/, f + ': inline script');
+    // A JSON-LD block (type="application/ld+json") is a data block the browser never executes, so script-src does not apply; it must parse as JSON.
+    for (const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      if (/type="application\/ld\+json"/.test(m[1])) { JSON.parse(m[2]); continue; }
+      assert.match(m[1], /\bsrc="/, f + ': inline script');
+    }
     assert.ok(!/<style\b/i.test(h), f + ': style element');
     assert.ok(!/\sstyle\s*=/i.test(h), f + ': style attribute');
     assert.ok(!/\son[a-z]+\s*=/i.test(h), f + ': event-handler attribute');
@@ -114,7 +118,8 @@ test('no inline script or style, no event-handler attributes, no javascript: URL
 });
 
 test('third-party requests: none (no foreign host in any shipped file; the only fetch is the puzzle file)', () => {
-  const ok = new Set(['quipu.wo0.dev', 'www.w3.org']);
+  // schema.org is the JSON-LD vocabulary name (never fetched); the other two are outbound citation links in lesson and about pages (anchors, not requests).
+  const ok = new Set(['quipu.wo0.dev', 'www.w3.org', 'schema.org', 'www.sqlite.org', 'survey.stackoverflow.co']);
   // vendor/ is third-party code pinned by sha256 (test/vendor.test.mjs); it is exempt from the host, fetch and banned-word scans below, never from the secret scan
   for (const f of textFiles().filter((x) => !x.startsWith('vendor/'))) for (const m of read(f).matchAll(/(?:https?:)?\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
     if (/^\/\//.test(m[0]) && /^[a-z]+$/i.test(m[1])) continue;
@@ -138,7 +143,7 @@ test('no secrets, personal data or internal notes in the shipped bytes', () => {
   const docref = /\bPRD\b|\bD[0-9]{1,2}\b|\bM[0-9]\b|\bE[12]\b|\bG[0-9]{1,2}\b|spec\/|ui-learnings|feel-table/; // internal doc references in comments; not checked in svg path data
   const internal = /Droideka|Daniel|danwooster|WO0O0O|\/Users\/|milestone|changelog|STATUS\.md|Atlus|Persona ?5/i; // TUNED-TO-BARS stays allowed: it is the honest label on the scoring constants in score.mjs
   for (const f of files) {
-    if (/\.(woff2)$/.test(f)) continue;
+    if (/\.(woff2|png)$/.test(f)) continue;
     const s = readFileSync(join(out, f), 'utf8');
     assert.ok(!secret.test(s), f + ': key-like string');
     if (!f.startsWith('fonts/') && !f.startsWith('vendor/')) assert.ok(!internal.test(s), f + ': internal note or personal name: ' + (s.match(internal) || [''])[0]);
@@ -148,7 +153,7 @@ test('no secrets, personal data or internal notes in the shipped bytes', () => {
 
 test('LAUNCH_DAY is held in js/model.js only (the page and the data never repeat it)', () => {
   for (const f of files) {
-    if (f === 'js/model.js' || f.endsWith('.woff2')) continue;
+    if (f === 'js/model.js' || /\.(woff2|png)$/.test(f)) continue;
     assert.ok(!readFileSync(join(out, f), 'utf8').includes(LAUNCH_DAY), f + ' repeats the launch date');
   }
 });

@@ -1,6 +1,7 @@
 {
   "buildCommand": "node tools/make-dist.mjs",
   "outputDirectory": "dist",
+  "trailingSlash": true,
   "headers": [
     {
       "source": "/(.*)",

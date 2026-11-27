@@ -468,7 +468,8 @@ test('vercel.json: security headers (CSP self-only, HSTS with subdomains, nosnif
 test('brand-level copy is language-neutral: SQL appears only as a language label (title, meta, home line, privacy intro, 404)', () => {
   const html = read('index.html');
   const metas = [...html.matchAll(/<title>([^<]*)<|<meta [^>]*content="([^"]*)"/g)].map((m) => m[1] || m[2]).join(' | ');
-  assert.ok(!/SQL/i.test(metas), 'title or meta names a language: ' + metas);
+  // Changed on purpose (SEO brief, see research/seo-geo-audit.md): the title and descriptions now name SQL, daily, game and the audience, because a search or answer engine cannot match a query it cannot read. The in-game lines below stay language-neutral.
+  assert.ok(/SQL/.test(metas) && /daily/i.test(metas), 'title and meta name SQL and daily: ' + metas);
   assert.ok(/Steal the right rows\. Five cases a day\./.test(metas), 'tagline (S12, approved)');
   const homeSub = read('js/screens.js').match(/#homeSub'\)\.textContent = ([^\n]*)/)[1];
   assert.ok(!/SQL/i.test(homeSub), homeSub);

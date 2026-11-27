@@ -20,3 +20,4 @@ tmp/
 *.mp4
 *.tmp
 *.swp
+!/og-image.png

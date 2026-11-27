@@ -197,7 +197,8 @@ test('home title box says five cases a day (S9), not one case a day; S12 tagline
   fillHome(doc, { today: 99, last: 30, played: null, started: false, persistent: true });
   assert.ok(!/one case/i.test(doc.els['#homeSub'].textContent), 'the out-of-puzzles line too: ' + doc.els['#homeSub'].textContent);
   const html = read('index.html');
-  for (const re of [/<meta name="description" content="Steal the right rows\. Five cases a day\.">/, /<meta property="og:description" content="Steal the right rows\. Five cases a day\.">/, /<meta name="twitter:description" content="Steal the right rows\. Five cases a day\.">/]) assert.match(html, re);
+  // The tagline stays the first sentences of every description; the rest now names SQL and the audience (SEO brief).
+  for (const re of [/<meta name="description" content="Steal the right rows\. Five cases a day\. [^"]*SQL[^"]*">/, /<meta property="og:description" content="Steal the right rows\. Five cases a day\. [^"]*SQL[^"]*">/, /<meta name="twitter:description" content="Steal the right rows\. Five cases a day\. [^"]*SQL[^"]*">/]) assert.match(html, re);
   assert.ok(!/One case a day/.test(html) && !/One case a day/.test(read('README.md')), 'no stale tagline');
 });
 

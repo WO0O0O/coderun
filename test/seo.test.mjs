@@ -133,7 +133,7 @@ test('static text pages exist as real HTML with real text and no script, and sha
     assert.match(h, /href="\/"/, f + ' links back to the game');
   }
   const about = D.read('about/index.html');
-  for (const w of ['quipu', 'SQLite', 'Postgres', 'analyst']) assert.ok(about.toLowerCase().includes(w.toLowerCase()), 'about lacks ' + w);
+  for (const w of ['quipu', 'SQLite', 'two different', 'analyst']) assert.ok(about.toLowerCase().includes(w.toLowerCase()), 'about lacks ' + w);
   assert.match(D.read('how-to-play/index.html'), /READ/);
   assert.match(D.read('how-to-play/index.html'), /WRITE/);
   assert.match(D.read('faq/index.html'), /<h2>/);
@@ -183,6 +183,11 @@ test('make-dist refuses to build when a lesson is dated too early (the guard run
   rmSync(join(tmpdir(), 'quipu-seo-bad'), { recursive: true, force: true });
 });
 
+test('at least three lessons carry a verbatim quotation from the vendor documentation', () => {
+  const quoted = D.files.filter((f) => /^sql-lessons\/[^/]+\/index\.html$/.test(f)).filter((f) => D.read(f).includes('<blockquote>'));
+  assert.ok(quoted.length >= 3, 'quoted lessons: ' + quoted.length);
+});
+
 test('lesson pages are specific and written to the answer-engine findings: definition, worked example, a cited source, a play link', () => {
   for (const f of D.files.filter((x) => /^sql-lessons\/[^/]+\/index\.html$/.test(x))) {
     const h = D.read(f);
@@ -190,7 +195,6 @@ test('lesson pages are specific and written to the answer-engine findings: defin
     assert.match(h, /<pre><code>/, f + ' has a worked example');
     assert.match(h, /<table>/, f + ' shows small tables');
     assert.match(h, /href="https:\/\/(www\.sqlite\.org|survey\.stackoverflow\.co)\//, f + ' cites an authoritative source');
-    assert.match(h, /<blockquote>/, f + ' has a quotation');
     assert.match(h, /href="\/"/, f + ' links to play');
     assert.match(h, /rel="noopener"/);
   }

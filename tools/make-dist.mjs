@@ -3,13 +3,14 @@
 // Usage: node tools/make-dist.mjs [outDir] [--allow-placeholder] [--root=DIR]    (default out: dist/ next to this repo's package.json; an outDir is resolved against the working directory, so an absolute path is used as given; --root is for tests)
 // The build FAILS while the launch day is a placeholder or any puzzle is a placeholder, so a placeholder cannot reach the host by accident.
 // --allow-placeholder (or { allowPlaceholder: true }) is for local dev and tests only; the host build command never passes it.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { renderSite } from './site-pages.mjs';
 
 // [folder, filename pattern]. '' is the repo root (files only, no recursion).
 export const ALLOW = [
-  ['', /^(index|404|privacy)\.html$|^(favicon|icons)\.svg$/],
+  ['', /^(index|404|privacy)\.html$|^(favicon|icons)\.svg$|^robots\.txt$|^og-image\.png$/],
   ['css', /^[a-z-]+\.css$/],
   ['js', /^[a-z-]+\.js$/],
   ['data', /^puzzles\.json$/],
@@ -37,7 +38,7 @@ export function placeholderProblems(root) {
   return out;
 }
 
-export function buildDist(root, out, { allowPlaceholder = false } = {}) {
+export function buildDist(root, out, { allowPlaceholder = false, now = new Date(), lessons } = {}) {
   const bad = placeholderProblems(root);
   if (bad.length && !allowPlaceholder) throw new Error('refusing to build: placeholder content: ' + bad.join('; ') + '. Pass --allow-placeholder for local dev only.');
   rmSync(out, { recursive: true, force: true });
@@ -53,6 +54,14 @@ export function buildDist(root, out, { allowPlaceholder = false } = {}) {
       cpSync(join(from, e.name), join(out, rel));
       files.push(rel);
     }
+  }
+  // Generated pages: static text pages, lesson pages whose day is over everywhere, sitemap.xml, llms.txt (tools/site-pages.mjs; lesson rule in tools/site-content.mjs).
+  const launchIso = (readFileSync(join(root, 'js', 'model.js'), 'utf8').match(/LAUNCH_DAY\s*=\s*'(\d{4}-\d{2}-\d{2})'/) || [])[1];
+  if (!launchIso) throw new Error('refusing to build: LAUNCH_DAY not found in js/model.js');
+  for (const [rel, text] of renderSite({ launchIso, pool: readPool(root), now, lessons })) {
+    mkdirSync(dirname(join(out, rel)), { recursive: true });
+    writeFileSync(join(out, rel), text);
+    files.push(rel);
   }
   // Fail the build, not the player: every module the page imports must be in the set.
   for (const f of files.filter((x) => /\.(js|mjs)$/.test(x))) {

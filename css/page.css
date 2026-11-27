@@ -15,3 +15,12 @@ a{color:var(--hue);text-underline-offset:3px}
 a:focus-visible{outline:3px solid var(--white);outline-offset:3px}
 code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;background:rgba(255,255,255,.1);padding:0 .3em}
 .back{display:inline-block;margin-top:2em;font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:.4em 1.2em;margin:0 0 1.6em;font-weight:700;font-size:.95rem;text-transform:uppercase;letter-spacing:.05em}
+table{border-collapse:collapse;margin:.8em 0;font-size:.95rem}
+caption{text-align:left;font-weight:700;padding:0 0 .2em;letter-spacing:.05em}
+th,td{border:1px solid rgba(255,255,255,.25);padding:.25em .7em;text-align:left}
+th{background:rgba(255,255,255,.08)}
+pre{background:rgba(255,255,255,.08);border-left:6px solid var(--hue);padding:.7em 1em;overflow-x:auto;margin:.8em 0}
+pre code{background:none;padding:0}
+blockquote{margin:1em 0;padding:.1em 1em;border-left:6px solid var(--hue);background:rgba(255,255,255,.05)}
+blockquote p{margin:.5em 0}

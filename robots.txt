@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://quipu.wo0.dev/sitemap.xml
