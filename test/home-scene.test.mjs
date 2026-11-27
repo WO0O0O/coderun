@@ -119,6 +119,7 @@ test('hidden tab: every loop pauses, the calling card timer stops, and both resu
   withTimers(({ live }) => {
     const f = fake();
     const m = createMotion(f.doc);
+    f.doc.querySelector().dataset.screen = 'home';
     m.ambient('home');
     const inf = () => f.calls.filter((c) => c.o.iterations === Infinity && !c.cancelled);
     assert.ok(inf().length > 5);
@@ -132,6 +133,30 @@ test('hidden tab: every loop pauses, the calling card timer stops, and both resu
     assert.ok(live.size >= 1, 'the calling card is scheduled again');
     m.stopAmbient();
   });
+});
+
+test('hidden(false) leaves the loops frozen when the ambient screen is not the active screen (a transition in flight, or a screen change)', () => {
+  withTimers(({ live }) => {
+    const f = fake();
+    const m = createMotion(f.doc);
+    const appEl = f.doc.querySelector();
+    appEl.dataset.screen = 'home';
+    m.ambient('home');
+    const inf = () => f.calls.filter((c) => c.o.iterations === Infinity && !c.cancelled);
+    m.hidden(true);
+    appEl.dataset.screen = 'dash';
+    f.doc.hidden = false;
+    m.hidden(false);
+    assert.ok(inf().length > 5 && inf().every((c) => c.paused), 'still frozen: the active screen is dash');
+    assert.equal(live.size, 0, 'no timer armed');
+    m.stopAmbient();
+  });
+});
+
+test('warm-up at idle skips when the active screen is not home', () => {
+  const app = read('js/app.js');
+  const body = app.slice(app.indexOf('function warmDash()'), app.indexOf('function prep('));
+  assert.match(body, /dataset\.screen !== 'home'\) return/, 'warmDash returns early off home');
 });
 
 test('leaving home (not the active screen): nothing keeps running', () => {
