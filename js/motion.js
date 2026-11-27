@@ -17,13 +17,15 @@ export const MOTION = {
 // Home entrance (first load), ms from the swap. Skyline layers rise far to near, the title box slams in with a skew and an overshoot, the menu items
 // stagger in from the left (step ms apart, four items), the PLAY word slides in. Everything ends by 490 ms: 110 ms under the 600 ms home budget.
 export const ENTRANCE_PLAN = [
-  { name: 'sky', delay: 0, dur: 220 },
-  { name: 'far', delay: 40, dur: 280 },
-  { name: 'mid', delay: 90, dur: 280 },
-  { name: 'near', delay: 140, dur: 280 },
-  { name: 'title', delay: 150, dur: 260 },
-  { name: 'menu', delay: 190, dur: 180, step: 40 },
-  { name: 'echo', delay: 260, dur: 200 },
+  { name: 'sky', delay: 0, dur: 200 },
+  { name: 'far', delay: 30, dur: 260 },
+  { name: 'cords', delay: 40, dur: 300 }, // the quipu cords drop from the top rope with a bounce
+  { name: 'mid', delay: 60, dur: 260 },
+  { name: 'near', delay: 90, dur: 260 },
+  { name: 'knots', delay: 190, dur: 150, step: 55 }, // the knots light in a wave from the top (three bands, step ms apart)
+  { name: 'title', delay: 230, dur: 240 }, // then the title slams
+  { name: 'menu', delay: 250, dur: 170, step: 30 },
+  { name: 'echo', delay: 280, dur: 200 },
 ];
 // Budgets in ms from the committing input to settled.
 export const BUDGET = { entrance: 600, cascade: 450, lock: 450, wipe: 450, zoom: 450, fade: 450 };
@@ -88,10 +90,136 @@ export function createMotion(doc = document) {
       return a;
     } catch (e) { return null; }
   }
+  // A finite ambient animation (calling card, burst, glitch): tracked so a stop or a hidden tab reaches it, and dropped from the list when it ends.
+  function once(el, kf, o) {
+    if (!el || typeof el.animate !== 'function') return null;
+    try {
+      const a = el.animate(kf, o);
+      amb.push(a);
+      a.onfinish = () => { amb = amb.filter((x) => x !== a); };
+      return a;
+    } catch (e) { return null; }
+  }
+  // Periodic events (pulse bursts, PLAY glitch, calling card) run on timers that stop with the loops and while the tab is hidden.
+  const timers = new Set();
+  const later = (fn, ms) => { const h = setTimeout(() => { timers.delete(h); fn(); }, ms); timers.add(h); return h; };
+  const clearTimers = () => { timers.forEach((h) => clearTimeout(h)); timers.clear(); };
+  // Pointer parallax: each depth rig follows the pointer, eased in a rAF loop that runs only while it is catching up. Writes one style property per rig and
+  // reads nothing. Fine pointers only; the offsets are kept when a transition stops the loop, so nothing jumps.
+  const RIG_AMP = { back: 5, ht: 9, far: 13, mid: 19, cb: 25, near: 33, cf: 45, fg: 64 };
+  const finePointer = () => (typeof matchMedia === 'function' ? matchMedia('(hover: hover) and (pointer: fine)').matches : true);
+  const raf = (f) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : 0);
+  let pc = { x: 0, y: 0 }, pt = { x: 0, y: 0 }, praf = 0, pmove = null;
+  function parStop() {
+    if (pmove) { try { doc.removeEventListener('pointermove', pmove); } catch (e) { /* gone */ } pmove = null; }
+    if (praf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(praf);
+    praf = 0;
+  }
+  function parStart() {
+    parStop();
+    if (!finePointer() || typeof doc.addEventListener !== 'function') return;
+    const rigs = $$('[data-rig]').map((el) => [el, RIG_AMP[el.dataset ? el.dataset.rig : ''] || 0]);
+    const frame = () => {
+      praf = 0;
+      pc.x += (pt.x - pc.x) * 0.085; pc.y += (pt.y - pc.y) * 0.085;
+      const done = Math.abs(pt.x - pc.x) < 0.003 && Math.abs(pt.y - pc.y) < 0.003;
+      if (done) { pc.x = pt.x; pc.y = pt.y; }
+      rigs.forEach(([el, a]) => { if (el.style) el.style.translate = (-pc.x * a).toFixed(1) + 'px ' + (-pc.y * a * 0.45).toFixed(1) + 'px'; });
+      if (!done) praf = raf(frame);
+    };
+    pmove = (e) => {
+      const w = typeof innerWidth === 'number' && innerWidth > 0 ? innerWidth : 1470, h = typeof innerHeight === 'number' && innerHeight > 0 ? innerHeight : 956;
+      pt.x = Math.max(-1, Math.min(1, e.clientX / w * 2 - 1)); pt.y = Math.max(-1, Math.min(1, e.clientY / h * 2 - 1));
+      if (!praf) praf = raf(frame);
+    };
+    doc.addEventListener('pointermove', pmove, { passive: true });
+  }
   function stopAmbient() {
     amb.forEach((a) => { try { a.cancel(); } catch (e) { /* gone */ } });
     amb = [];
+    clearTimers();
+    parStop();
     $$('[data-lyr]').forEach((e) => { if (e.style) e.style.willChange = ''; });
+  }
+  // Freeze: pause every loop (a paused animation keeps its layer), stop the timers and the pointer. stopAmbient() cancels them later.
+  function freeze() {
+    amb.concat(item).forEach((a) => { try { a.pause(); } catch (e) { /* gone */ } });
+    clearTimers();
+    parStop();
+  }
+  // ---- quipu cords: pulse sprites run down the cords. Cord paths are read once per start (one layout read), never per frame.
+  function cordGeo(group) {
+    const wl = group.clientWidth || 1, hl = group.clientHeight || 1;
+    const s = Math.max(wl / 1728, hl / 780), ox = (wl - 1728 * s) / 2;
+    return $$('.cd[data-p]', group).map((c) => (c.dataset.p || '').split(' ').filter(Boolean).map((p) => { const q = p.split(','); return ((Number(q[0]) + 64) * s + ox).toFixed(1) + 'px ' + (Number(q[1]) * s).toFixed(1) + 'px'; }));
+  }
+  function pulseFrames(path, o) {
+    const n = path.length - 1;
+    const f = [{ translate: path[0], opacity: 0, offset: o.a }, { translate: path[0], opacity: 1, offset: o.a + o.w * 0.08 }];
+    for (let i = 1; i <= n; i++) f.push({ translate: path[i], opacity: 1, offset: o.a + o.w * (0.08 + 0.84 * i / n) });
+    f.push({ translate: path[n], opacity: 0, offset: o.a + o.w });
+    return f;
+  }
+  const LANE = [[950, 1100], [1150, 1500], [850, 800], [1050, 1900]];
+  let geos = [];
+  function pulses() {
+    geos = [];
+    ['cb', 'cf'].forEach((n) => {
+      const g = $('[data-lyr="' + n + '"]');
+      if (!g || !g.clientWidth) { geos.push({ g, cords: [], pool: [] }); return; }
+      const cords = cordGeo(g);
+      geos.push({ g, cords, pool: $$('.pls.b', g) });
+      $$('.pls.l', g).forEach((sp, k) => {
+        const list = (sp.dataset.c || '').split(' ').filter((x) => x !== '').map(Number).filter((i) => cords[i]);
+        if (!list.length) return;
+        const [tr, gap] = LANE[(k + (n === 'cf' ? 2 : 0)) % LANE.length], per = 1 / list.length, w = per * tr / (tr + gap);
+        let kf = [];
+        list.forEach((ci, j) => { kf = kf.concat(pulseFrames(cords[ci], { a: j * per, w })); });
+        kf.push({ translate: kf[kf.length - 1].translate, opacity: 0, offset: 1 });
+        loop(sp, kf, { duration: list.length * (tr + gap), delay: 250 + k * 700, easing: 'linear' });
+      });
+    });
+  }
+  let bursts = 0;
+  // A burst: pulses run down five neighbouring cords at once, a beat apart.
+  function burst() {
+    const gs = geos.filter((x) => x.cords.length && x.pool.length);
+    if (!gs.length) return;
+    const G = gs[bursts % gs.length], at = (bursts * 5) % Math.max(1, G.cords.length - 4);
+    bursts++;
+    const count = Math.min(5, G.pool.length, G.cords.length);
+    for (let i = 0; i < count; i++) {
+      const path = G.cords[(at + i) % G.cords.length];
+      once(G.pool[i], pulseFrames(path, { a: 0, w: 1 }), { duration: 640 + i * 40, delay: i * 70, easing: 'cubic-bezier(.45,0,.85,.55)' });
+    }
+  }
+  // PLAY lettering: a short skew and jump, with a red slice of the word slipping sideways. Steps, not eases: it should look broken for a moment.
+  function glitch() {
+    const e = $('#echo');
+    if (!e) return;
+    once(e, [{ transform: 'none' }, { transform: 'skewX(-15deg) translateX(14px)', offset: 0.1 }, { transform: 'skewX(9deg) translateX(-12px)', offset: 0.22 }, { transform: 'skewX(-4deg) translateX(5px)', offset: 0.38 }, { transform: 'none', offset: 0.5 }, { transform: 'skewX(6deg) translateX(-5px)', offset: 0.64 }, { transform: 'none', offset: 0.74 }], { duration: 320, easing: 'steps(1,end)' });
+    const d = e.firstElementChild;
+    if (d && typeof d.cloneNode === 'function') {
+      const gh = d.cloneNode(true);
+      gh.classList.add('gh');
+      gh.setAttribute('aria-hidden', 'true');
+      e.appendChild(gh);
+      const a = once(gh, [{ translate: '0 0', opacity: 1 }, { translate: '-22px 3px', opacity: 1, offset: 0.14 }, { translate: '16px -2px', opacity: 1, offset: 0.34 }, { translate: '-9px 1px', opacity: 1, offset: 0.58 }, { translate: '0 0', opacity: 0 }], { duration: 340, easing: 'steps(1,end)' });
+      if (a) a.finished.then(() => gh.remove(), () => gh.remove()); else gh.remove();
+    }
+  }
+  // Calling card: the blade crosses the whole scene with its halftone trail.
+  function calling() {
+    once($('[data-slash]'), [{ translate: '-150% 0' }, { translate: '200% 0' }], { duration: 780, easing: 'cubic-bezier(.55,0,.15,1)' });
+  }
+  const EVENTS = [[burst, 1700, [5200, 7400, 6100]], [glitch, 3300, [4600, 6200, 5100]], [calling, 2600, [10500, 13000, 9500]]];
+  function arm() {
+    clearTimers();
+    EVENTS.forEach(([fn, first, every]) => {
+      let i = 0;
+      const tick = (ms) => later(() => { if (ambScreen !== 'home' || doc.hidden) return; try { fn(); } catch (e) { /* a nicety */ } tick(every[i++ % every.length]); }, ms);
+      tick(first);
+    });
   }
   // The selected menu item: a glint sweeps across it now and then, and it jitters for a moment.
   let item = [];
@@ -111,16 +239,26 @@ export function createMotion(doc = document) {
     ambScreen = screen;
     if (!ambientOn()) return;
     if (screen === 'home') {
-      // HOOK for the home-background redesign (research/motion-performance.md): the scene is built from separate layers in screens.js buildScene.
-      // STATIC layers (sky, ground, tower rows) are never repainted: they only get transform/translate/opacity. ANIMATED layers are only the
-      // ones listed below (parallax drift, beams, haze). A new effect = one more data-lyr or data-beam element plus one loop() call here;
-      // transitions already stop every loop (run() calls stopAmbient) so nothing animates under a wipe. Check with: node dev/perf.mjs --gate
-      // parallax drift: the far layer barely moves, the near one most (the layers are 108 percent wide, so the spare 4 percent each side hides the edges)
-      [['far', 16, 40000], ['mid', 34, 32000], ['near', 58, 26000]].forEach(([n, d, ms]) => {
-        const el = $('[data-lyr="' + n + '"]');
-        if (el && el.style) el.style.willChange = 'transform';
-        loop(el, [{ translate: d / 2 + 'px 0' }, { translate: -d / 2 + 'px 0' }], { duration: ms, direction: 'alternate' });
+      // HOOK for the home background (research/motion-performance.md): the scene is built from separate static layers in screens.js buildScene, each in a
+      // depth rig. Static layers are never repainted: they only get transform / translate / opacity, on the compositor. Animated things are only the ones
+      // below. A new effect = one more data-lyr or data-beam element plus one loop() or once() call here, a timer in EVENTS for a periodic one. Transitions
+      // stop every loop (run() calls stopAmbient), a hidden tab pauses them and the timers, Calm starts none. Check with: node dev/perf.mjs --gate
+      // idle drift: the far layers barely move, the near ones most (the layers are 108 percent wide, so the spare 4 percent each side hides the edges)
+      [['back', 8, 52000], ['far', 16, 40000], ['mid', 34, 32000], ['cb', 44, 29000], ['near', 58, 26000], ['cf', 74, 23000], ['fg', 96, 21000]].forEach(([n, d, ms]) => {
+        loop($('[data-lyr="' + n + '"]'), [{ translate: d / 2 + 'px 0' }, { translate: -d / 2 + 'px 0' }], { duration: ms, direction: 'alternate' });
       });
+      // star twinkle: two sets of stars breathe against each other
+      loop($('[data-lyr="twA"]'), [{ opacity: 1 }, { opacity: 0.3 }], { duration: 2300, direction: 'alternate' });
+      loop($('[data-lyr="twB"]'), [{ opacity: 0.3 }, { opacity: 1 }], { duration: 1900, direction: 'alternate' });
+      // cords: after the drop they swing out and settle (finite, decaying), then sway for good; a shear about the top rope, so the tops do not move
+      [['cb', 0.9, 5600, 2.2], ['cf', 1.5, 4300, 3.4]].forEach(([n, a, ms, sw]) => {
+        const el = $('[data-lyr="' + n + '"]'), k = (v) => 'skewX(' + v.toFixed(2) + 'deg)', e = 'ease-in-out';
+        once(el, [{ transform: k(0), easing: e }, { transform: k(sw), offset: 0.2, easing: e }, { transform: k(-sw * 0.7), offset: 0.42, easing: e }, { transform: k(sw * 0.45), offset: 0.62, easing: e }, { transform: k(-sw * 0.25), offset: 0.8, easing: e }, { transform: k(-a) }], { duration: 1600, easing: 'linear' });
+        loop(el, [{ transform: k(-a) }, { transform: k(a) }], { duration: ms, direction: 'alternate', delay: 1600 });
+      });
+      pulses();
+      parStart();
+      arm();
       // searchlights sweep from the horizon; the halftone haze breathes
       $$('[data-beam]').forEach((el, i) => loop(el, [{ rotate: i ? '11deg' : '-10deg' }, { rotate: i ? '-12deg' : '12deg' }], { duration: 6400 + i * 2300, direction: 'alternate' }));
       loop($('[data-lyr="ht"]'), [{ opacity: 0.4 }, { opacity: 1 }], { duration: 3200, direction: 'alternate' });
@@ -212,7 +350,11 @@ export function createMotion(doc = document) {
       const lyr = (n) => $('[data-lyr="' + n + '"]', st);
       const parts = [];
       // sky, halftone, ground and searchlights fade up; the three tower layers rise, far first
-      [lyr('sky'), lyr('ht'), lyr('gnd'), ...$$('[data-beam]', st)].forEach((el) => parts.push(run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: P('sky').dur, delay: P('sky').delay, easing: 'linear' })));
+      [lyr('back'), lyr('ht'), lyr('twA'), lyr('twB'), ...$$('[data-beam]', st)].forEach((el) => parts.push(run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: P('sky').dur, delay: P('sky').delay, easing: 'linear' })));
+      // cords drop from the top rope, overshoot and bounce back; the knots then light band by band from the top; the foreground slashes rise with the near towers
+      ['cb', 'cf'].forEach((n, i) => parts.push(run(lyr(n), [{ transform: 'translateY(-96%)', opacity: 0 }, { transform: 'translateY(3%)', opacity: 1, offset: 0.55 }, { transform: 'translateY(-1.2%)', offset: 0.78 }, { transform: 'none', opacity: 1 }], { duration: P('cords').dur, delay: P('cords').delay + i * 30 })));
+      $$('[data-kb]', st).forEach((el) => parts.push(run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: P('knots').dur, delay: P('knots').delay + (Number(el.dataset.kb) || 0) * P('knots').step, easing: 'linear' })));
+      parts.push(run(lyr('fg'), [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: P('near').dur, delay: P('near').delay }));
       ['far', 'mid', 'near'].forEach((n) => parts.push(run(lyr(n), [{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: P(n).dur, delay: P(n).delay })));
       // title box: slams in skewed and too big, overshoots, settles
       parts.push(run($('.ttl', st), [{ transform: 'translateX(-90px) skewX(18deg) scale(1.35)', opacity: 0 }, { transform: 'translateX(10px) skewX(-4deg) scale(.97)', opacity: 1, offset: 0.62 }, { transform: 'translateX(-3px) skewX(1deg) scale(1)', opacity: 1, offset: 0.82 }, { transform: 'none', opacity: 1 }], { duration: P('title').dur, delay: P('title').delay, easing: 'cubic-bezier(.2,.9,.3,1)' }));
@@ -275,7 +417,9 @@ export function createMotion(doc = document) {
     enabled: hasAnimate,
     keyFor(kind) { return mode === 'calm' ? 'fade' : phone() && kind === 'zoom' ? 'wipe' : kind; },
     async run(kind, sf, st, ctx) {
-      stopAmbient(); item = []; ambScreen = null; resetLayers(); skipped = false; stats.n = 0; // ambScreen null: a hover while leaving home starts nothing
+      // The loops are FROZEN (paused, timers and pointer stopped), not cancelled, while the screen leaves: a cancelled animation demotes its layer, and the
+      // whole scene would be re-rastered into the screen layer in the transition first frame (measured: a 480 ms frame on home>dash). The next ambient() call cancels them, after the transition has been reported.
+      freeze(); item = []; ambScreen = null; resetLayers(); skipped = false; stats.n = 0; // ambScreen null: a hover while leaving home starts nothing
       const key = this.keyFor(kind);
       await T[key](sf, st, ctx);
     },
@@ -284,8 +428,17 @@ export function createMotion(doc = document) {
     pop, slideIn, splash,
     ambient, stopAmbient: () => { stopAmbient(); item = []; ambScreen = null; }, shake,
     // the selected menu item changed (hover or focus): move its glint and jitter
-    focusItem(el) { if (ambScreen === 'home') itemLoop(el); },
-    // the tab is hidden or shown again: pause or resume the loops
-    hidden(h) { amb.concat(item).forEach((a) => { try { h ? a.pause() : a.play(); } catch (e) { /* gone */ } }); },
+    // and the item throws a small halftone burst
+    focusItem(el) {
+      if (ambScreen !== 'home') return;
+      itemLoop(el);
+      const hb = ambientOn() && el && el.querySelector ? el.querySelector('.hb') : null;
+      once(hb, [{ opacity: 0.95, scale: '0.25' }, { opacity: 0.9, scale: '0.8', offset: 0.4 }, { opacity: 0, scale: '1.45' }], { duration: 360, easing: MOTION.easeOut });
+    },
+    // the tab is hidden or shown again: pause or resume the loops, stop the timers while hidden and start them again when shown
+    hidden(h) {
+      amb.concat(item).forEach((a) => { try { h ? a.pause() : a.play(); } catch (e) { /* gone */ } });
+      if (h) clearTimers(); else if (ambScreen === 'home' && ambientOn()) arm();
+    },
   };
 }

@@ -7,6 +7,7 @@ import { langLabel, buildResult, streakInfo, dayNumberOf, puzzleFor, validDay, n
 import { RUN_SIZE } from '../engine/score.mjs';
 import { createSqlClient } from './sqlclient.js';
 import { newRun, answerCase, noteRun, canRun, isDone, skipCase, entryFrom, judgeSubmit, checkRead, splashFor } from './play.js';
+import { createWarm, scheduleIdle } from './warm.js';
 import { buildStatic, renderGrid, setEcho, applyCss, fillHome, fillDash, fillCall, fillReveal, fillShare, fillArch, fillSettings, fillErr } from './screens.js';
 
 const doc = document;
@@ -57,9 +58,25 @@ function openDay(n) {
 }
 const streakNow = () => streakInfo(store.days(), S.today);
 
+// Briefing warm-up: the briefing (s-dash) is built into its hidden screen before the click, at idle after load and on hover or focus of Play today, so the
+// first move off home does not pay for the build (the cold first build cost one 60 to 90 ms frame at 4x CPU throttle). Keyed by everything fillDash reads.
+const dashArgs = (v) => Object.assign({ streak: streakNow().current, done: v.run.results.length }, v);
+const dashKey = (v) => [v.dayN, v.arch ? 1 : 0, streakNow().current, v.run.results.join(''), v.entry ? v.entry.score : '-'].join('|');
+let warmView = null;
+const warmer = createWarm({ build: () => fillDash(doc, dashArgs(warmView)) });
+function warmDash() {
+  try {
+    const day = S.today >= 0 && S.puzzles.length ? puzzleFor(S.puzzles, S.today) : null;
+    if (!day) return;
+    const entry = store.played(S.today);
+    warmView = { dayN: S.today, arch: false, day, entry, res: null, run: newRun(entry ? entry.results : store.open(S.today) || []) };
+    warmer.warm(dashKey(warmView));
+  } catch (e) { /* a nicety */ }
+}
+
 function prep(to) {
   if (to === 'home') { S.today = dayNumberOf(new Date(nowMs())); fillHome(doc, { today: S.today, last: S.last, played: store.played(S.today), started: store.open(S.today) !== null, notice: store.notice, persistent: store.persistent }); }
-  else if (to === 'dash') fillDash(doc, Object.assign({ streak: streakNow().current, done: S.view.run.results.length }, S.view));
+  else if (to === 'dash') { if (!warmer.take(dashKey(S.view))) { warmer.drop(); fillDash(doc, dashArgs(S.view)); } }
   else if (to === 'call') fillCall(doc, Object.assign({ idx: Math.min(S.view.run.results.length, RUN_SIZE - 1), results: S.view.run.results }, S.view));
   else if (to === 'reveal') fillReveal(doc, S.view);
   else if (to === 'share') {
@@ -298,6 +315,8 @@ function menuCur(b) {
   if (S.motion && S.mode === 'full' && !router.busy) S.motion.slideIn(span, 40);
 }
 $$('.mi').forEach((b) => { b.addEventListener('mouseenter', () => menuCur(b)); b.addEventListener('focus', () => menuCur(b)); });
+// hover or focus of Play today warms the briefing (already built at idle; this covers a state that changed since)
+['mouseenter', 'focus'].forEach((t) => $('#menuPlay').addEventListener(t, warmDash));
 $('#menu').addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   const m = $$('.mi'), i = m.indexOf(doc.activeElement);
@@ -342,6 +361,7 @@ async function boot() {
   await router.go(first);
   if (first === 'home') { const p = $('#menuPlay'); if (p) p.focus({ preventScroll: true }); }
   $('#app').dataset.ready = '1';
+  if (first === 'home') scheduleIdle(warmDash);
   // Warm every face the other screens use now, while the player reads the home screen, so no font fetch or swap lands inside a later transition.
   try { if (doc.fonts && doc.fonts.load) ['Anton', 'Archivo Black', 'Bebas Neue', 'Barlow Semi Condensed'].concat(['700 16px "Barlow Semi Condensed"']).forEach((f) => doc.fonts.load(f.charAt(0) === '7' ? f : '16px "' + f + '"').catch(() => {})); } catch (e) { /* a nicety */ }
   if (!S.motion) loading.then((m) => { if (m && !S.motion) { S.motion = m; m.setMode(S.mode); router.setMotion(m); m.ambient($('#app').dataset.screen); } }).catch(() => {});

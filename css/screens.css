@@ -40,7 +40,7 @@
 
 /* home: a night skyline in perspective. The scene is a stack of layers (js/screens.js buildScene); motion.js moves them. */
 .scene{inset:0;width:100%;height:100%;display:block;overflow:hidden;overflow:clip;background:var(--black)}
-.lyr{position:absolute;top:0;left:-4%;width:108%;height:100%;display:block}
+.lyr{position:absolute;top:0;left:-4%;width:108%;height:100%;display:block;overflow:visible}
 .scene .sky{fill:url(#rhSky)}
 .scene .s0{stop-color:#06030d}.scene .s1{stop-color:#1b0f40}.scene .s2{stop-color:#5b37bd}
 .scene .glow{fill:url(#rhGlow)}
@@ -63,7 +63,49 @@
 .scene .wn{stroke:rgba(255,255,255,.5);stroke-dasharray:3 11}
 .beam{position:absolute;bottom:47%;width:15%;height:52%;transform-origin:50% 100%;pointer-events:none;background:linear-gradient(to top,rgba(255,255,255,.32),rgba(255,255,255,0));clip-path:polygon(47% 100%,53% 100%,100% 0,0 0)}
 .beam.b1{left:14%}.beam.b2{left:64%}
-.home{padding-top:28px;padding-bottom:36px;min-height:calc(100vh - var(--bar-h, 59px));min-height:calc(100dvh - var(--bar-h, 59px))}
+/* depth rigs: one per layer; the pointer parallax moves a rig (translate, set by motion.js), the idle drift and entrance move the layer inside it */
+.rig{position:absolute;inset:0}
+.lyr.tw{height:30%}
+.lyr.fgl{top:auto;bottom:0;height:36%}
+.scene .mglow{fill:url(#rhMg);opacity:.55}
+.scene .star.big{opacity:1}
+.scene .lw{fill:#ffe7a0;opacity:.85}.scene .lw.h{fill:#c9b3ff}.scene .lw.r{fill:#ff6b86}
+/* quipu cords: a group (one layer) holds the cord svg, three knot-band svgs and the pulse sprites; it shears about the top rope, so the tops stay put */
+.cg{height:86.67%;transform-origin:50% 5%}
+.cs{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+.cs .rope,.cs .rope2,.cs .cd{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cs .rope.fr{stroke:#2b1a63;stroke-width:10}.cs .rope2.fr{stroke:#efe8ff;stroke-width:2.6;stroke-dasharray:11 7}
+.cs .rope.bk{stroke:#1d1240;stroke-width:6}.cs .rope2.bk{stroke:#7c5ad6;stroke-width:1.6;stroke-dasharray:9 6}
+.cs .cd.fr{stroke:#efe8ff;stroke-width:3.2}.cs .cd.bk{stroke:#8f6ee8;stroke-width:1.9;opacity:.9}
+.cs .cd.sub{stroke-width:2.2}.cs .cd.th{stroke-width:1.6}
+.cs .lp{fill:var(--black);stroke:#fff;stroke-width:2}
+.cs .kn{stroke:var(--hue);stroke-width:1.8}.cs .kn.w{fill:#fff}.cs .kn.h{fill:var(--hue);stroke:#fff}.cs .kn.r{fill:#ff3358;stroke:#fff}
+.cg.bk .kn{opacity:.85}
+/* pulse sprites: a glowing bead with a short tail that runs down a cord (translate and opacity only; hidden at rest and in Calm) */
+.pls{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;opacity:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,#fff 0 9%,rgba(205,185,255,.95) 11% 22%,rgba(139,92,255,.5) 42%,rgba(139,92,255,0) 70%)}
+.pls::before{content:"";position:absolute;left:20px;bottom:22px;width:4px;height:88px;background:linear-gradient(to top,rgba(225,212,255,.9),rgba(139,92,255,0))}
+.pls.w{background:radial-gradient(circle at 50% 50%,#fff 0 12%,rgba(255,255,255,.55) 30%,rgba(255,255,255,0) 70%)}
+.pls.w::before{background:linear-gradient(to top,rgba(255,255,255,.85),rgba(255,255,255,0))}
+.pls.r{background:radial-gradient(circle at 50% 50%,#fff 0 8%,#ff8da3 12% 22%,rgba(255,51,88,.5) 42%,rgba(255,51,88,0) 70%)}
+.pls.r::before{background:linear-gradient(to top,rgba(255,120,150,.9),rgba(255,51,88,0))}
+.app[data-motion=calm] .pls{display:none}
+.app[data-motion=calm] .slash{display:none}
+/* calling card: a slanted white / red / purple blade with a halftone trail; rests off screen, motion.js slides it across now and then */
+.slash{position:absolute;top:-30%;bottom:-30%;left:0;width:70%;pointer-events:none;translate:-150% 0;rotate:-8deg}
+.slash .sb{position:absolute;top:0;bottom:0;transform:skewX(-24deg)}
+.slash .sw{right:0;width:2.4%;background:#fff}.slash .sr{right:2.4%;width:5%;background:#ff3358}.slash .sp{right:7.4%;width:9%;background:var(--hue)}
+.slash .st{position:absolute;top:0;right:16.4%;width:80%;height:100%;display:block;transform:skewX(-24deg)}
+.slash .td{fill:var(--hue)}.slash .td.w{fill:#fff}.slash .td.r{fill:#ff3358}
+/* foreground slashes */
+.scene .fs{fill:#07040f}.scene .fs.e{fill:#ff3358}.scene .fs.h{fill:var(--hue)}.scene .fs.w{fill:#fff}
+/* the selected menu item throws a small halftone burst (rings of dots that thin out); the dots come from icons.svg #i-hb */
+.hb{position:absolute;right:-56px;top:50%;width:112px;height:112px;margin-top:-56px;color:var(--white);opacity:0;pointer-events:none;overflow:visible;z-index:2}
+.hb use{fill:currentColor}
+.app[data-motion=calm] .hb{display:none}
+/* PLAY lettering glitch: a red slice of the lettering slips sideways for a moment */
+.echo .gh{position:absolute;right:0;top:0;color:#ff3358;pointer-events:none;clip-path:polygon(0 30%,100% 30%,100% 52%,0 52%)}
+.echo .gh,.echo .gh *{text-shadow:none}
+.home{overflow-y:clip;padding-top:28px;padding-bottom:36px;min-height:calc(100vh - var(--bar-h, 59px));min-height:calc(100dvh - var(--bar-h, 59px))}
 .home>.sr{position:absolute}
 .brand{--shear:14deg;align-self:flex-start;padding:12px 34px;display:flex;align-items:center;gap:14px}
 .brand .ico{font-size:44px}

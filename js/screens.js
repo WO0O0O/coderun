@@ -40,24 +40,36 @@ export function ransom(el, text, rot) {
   if (keep) el.appendChild(keep);
 }
 
-// Home scene (Slice Gate round 3): a night skyline in perspective, from a fixed seed so it never changes. Own subject: rows of slanted towers receding
-// to a vanishing point on a street grid, a moon cut into table rows, searchlights and a halftone haze (the last two are plain elements the motion
-// module moves). The scene is a stack of layers, each its own svg element, so the motion module can move a layer on the GPU. The view box is the
-// 1600 x 900 view plus 64 units of spare width each side (the layers are 108 percent wide and drift sideways).
-// Depth rows d0 (far, small, dark) to d5 (near, bigger, outlined). Sizes are in view units: a tower is at most 110 wide and 540 tall.
+// Home scene (Slice Gate round 3, redesigned 2026-11-27): a night skyline in perspective, from fixed seeds so it never changes. Own subject: rows of slanted
+// towers receding to a vanishing point on a street grid, a moon cut into table rows, searchlights, a halftone haze, and QUIPU CORDS: knotted cords hang from a
+// rope across the top, behind and in front of the skyline, like the first data tables (the Inca quipu). Depth, back to front, each in its own parallax rig:
+//   back (sky, moon, ground, stars A and B) / ht (halftone, searchlights) / far towers / mid towers / cb (back cords) / near towers / cf (front cords) / fg (slashes)
+// then the calling card slash on top. Every layer is a static svg, rasterised once; motion.js only moves whole layers (transform, translate, opacity).
+// Pulse sprites (.pls) are small divs that run down a cord; their paths come from the data-p of each .cd cord. View box: 1600 x 900 plus 64 units of spare
+// width each side (the layers are 108 percent wide and drift sideways). Depth rows d0 (far, small, dark) to d5 (near, bigger, outlined).
 export function buildScene(el) {
-  const VX = 1060, VY = 470, VB = 'viewBox="-64 0 1728 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"';
+  const VX = 1060, VY = 470, VBX = -64, VBW = 1728;
+  const vb = (y, h, al) => 'viewBox="' + VBX + ' ' + y + ' ' + VBW + ' ' + h + '" preserveAspectRatio="' + (al || 'xMidYMid') + ' slice" aria-hidden="true" focusable="false"';
+  const VB = vb(0, 900);
   let seed = 11;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const lyr = (name, cls, body) => '<svg class="lyr ' + cls + '" data-lyr="' + name + '" ' + VB + '>' + body + '</svg>';
-  // sky: gradient, a haze band on the horizon, and the moon (a disc cut by thin bars, so it reads as table rows)
+  const gen = (s0) => { let s = s0; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+  const f0 = (n) => n.toFixed(0), f1 = (n) => n.toFixed(1);
+  const rig = (name, body) => '<div class="rig" data-rig="' + name + '">' + body + '</div>';
+  const lyr = (name, cls, body, v) => '<svg class="lyr ' + cls + '" data-lyr="' + name + '" ' + (v || VB) + '>' + body + '</svg>';
+  // sky: gradient, a haze band on the horizon, and the moon (a disc cut by thin bars, so it reads as table rows); ground plane with street lines
   let sky = '<defs><linearGradient id="rhSky" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".55"/><stop class="s2" offset="1"/></linearGradient>' +
     '<linearGradient id="rhGlow" x1="0" y1="0" x2="0" y2="1"><stop class="g0" offset="0"/><stop class="g1" offset=".6"/><stop class="g0" offset="1"/></linearGradient>' +
+    '<radialGradient id="rhMg"><stop class="g1" offset="0"/><stop class="g0" offset="1"/></radialGradient>' +
     '<clipPath id="rhMoon"><circle cx="1250" cy="200" r="84"/></clipPath></defs>' +
     '<rect class="sky" x="-64" y="0" width="1728" height="900"/><rect class="glow" x="-64" y="' + (VY - 150) + '" width="1728" height="190"/>' +
-    '<circle class="halo" cx="1250" cy="200" r="104"/><circle class="moon" cx="1250" cy="200" r="84"/><g clip-path="url(#rhMoon)">';
+    '<circle class="mglow" cx="1250" cy="200" r="260"/><circle class="halo" cx="1250" cy="200" r="104"/><circle class="moon" cx="1250" cy="200" r="84"/><g clip-path="url(#rhMoon)">';
   for (let k = 0; k < 6; k++) sky += '<rect class="mbar" x="1150" y="' + (214 + k * 16) + '" width="200" height="' + (3 + k * 1.4).toFixed(1) + '"/>';
   sky += '</g>';
+  let g = '<polygon class="gnd" points="-64,' + VY + ' 1664,' + VY + ' 1664,900 -64,900"/>';
+  for (let x = -1400; x <= 3400; x += 240) g += '<line class="gl" x1="' + VX + '" y1="' + VY + '" x2="' + x + '" y2="900"/>';
+  for (const s of [0.12, 0.2, 0.3, 0.45, 0.65, 0.9]) { const y = (VY + (900 - VY) * s).toFixed(0); g += '<line class="gx" x1="-64" y1="' + y + '" x2="1664" y2="' + y + '"/>'; }
+  g += '<line class="hz" x1="-64" y1="' + VY + '" x2="1664" y2="' + VY + '"/>';
   // halftone haze above the horizon: rows of dots that grow toward the horizon
   let ht = '';
   for (let r = 0; r < 9; r++) {
@@ -66,17 +78,16 @@ export function buildScene(el) {
     for (let x = -64 + (r % 2 ? 17 : 0); x <= 1664; x += 34) d += 'M' + (x - rad).toFixed(1) + ',' + y + 'a' + rad.toFixed(1) + ',' + rad.toFixed(1) + ' 0 1,0 ' + (rad * 2).toFixed(1) + ',0a' + rad.toFixed(1) + ',' + rad.toFixed(1) + ' 0 1,0 -' + (rad * 2).toFixed(1) + ',0z';
     ht += '<path class="dot" d="' + d + '"/>';
   }
-  // ground: a plane under the horizon with street lines running to the vanishing point and a few cross streets
-  let g = '<polygon class="gnd" points="-64,' + VY + ' 1664,' + VY + ' 1664,900 -64,900"/>';
-  for (let x = -1400; x <= 3400; x += 240) g += '<line class="gl" x1="' + VX + '" y1="' + VY + '" x2="' + x + '" y2="900"/>';
-  for (const s of [0.12, 0.2, 0.3, 0.45, 0.65, 0.9]) { const y = (VY + (900 - VY) * s).toFixed(0); g += '<line class="gx" x1="-64" y1="' + y + '" x2="1664" y2="' + y + '"/>'; }
-  g += '<line class="hz" x1="-64" y1="' + VY + '" x2="1664" y2="' + VY + '"/>';
-  // towers: six depth rows, far to near, grouped into three layers (far, mid, near)
+  // stars, in two sets that twinkle against each other (own seed, so the towers do not move)
+  const r2 = gen(5);
+  const stars = ['', ''];
+  for (let i = 0; i < 52; i++) {
+    const cx = -40 + r2() * 1680, cy = 12 + r2() * 250, rr = 1 + r2() * 1.5;
+    if (Math.hypot(cx - 1250, cy - 200) > 125) stars[i % 2] += '<circle class="star' + (rr > 2.1 ? ' big' : '') + '" cx="' + f0(cx) + '" cy="' + f0(cy) + '" r="' + f1(rr) + '"/>';
+  }
+  // towers: six depth rows, far to near, grouped into three layers (far, mid, near); a few lit windows (own seed)
   const ROWS = [[0.10, 55, 175], [0.15, 80, 235], [0.22, 110, 290], [0.32, 140, 340], [0.46, 160, 360], [0.66, 190, 380]];
-  // a few stars (their own seed, so the towers do not move)
-  let sd = 5;
-  const r2 = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-  for (let i = 0; i < 46; i++) { const cx = -40 + r2() * 1680, cy = 12 + r2() * 250, rr = 1 + r2() * 1.4; if (Math.hypot(cx - 1250, cy - 200) > 125) sky += '<circle class="star" cx="' + cx.toFixed(0) + '" cy="' + cy.toFixed(0) + '" r="' + rr.toFixed(1) + '"/>'; }
+  const r3 = gen(23);
   const lay = { far: '', mid: '', near: '' };
   ROWS.forEach(([s, hmin, hmax], k) => {
     const gy = VY + (900 - VY) * s, step = 140 * s * 1.2;
@@ -84,16 +95,89 @@ export function buildScene(el) {
     for (let x = -120; x < 1700; x += step) {
       if (rnd() < 0.22) continue;
       const w = 140 * s * (0.8 + 0.3 * rnd()), h = hmin + (hmax - hmin) * Math.pow(rnd(), 1.4), sk = h * 0.14, c = Math.floor(rnd() * 3);
-      const f = (n) => n.toFixed(0);
-      body += '<polygon class="t d' + k + ' c' + c + '" points="' + f(x) + ',' + f(gy) + ' ' + f(x + w) + ',' + f(gy) + ' ' + f(x + w + sk) + ',' + f(gy - h) + ' ' + f(x + sk) + ',' + f(gy - h) + '"/>';
+      body += '<polygon class="t d' + k + ' c' + c + '" points="' + f0(x) + ',' + f0(gy) + ' ' + f0(x + w) + ',' + f0(gy) + ' ' + f0(x + w + sk) + ',' + f0(gy - h) + ' ' + f0(x + sk) + ',' + f0(gy - h) + '"/>';
       const cw = w * 0.3, ch = w * 0.18;
-      body += '<polygon class="cp d' + k + ' c' + c + '" points="' + f(x + sk) + ',' + f(gy - h) + ' ' + f(x + w + sk) + ',' + f(gy - h) + ' ' + f(x + w + sk + cw) + ',' + f(gy - h - ch) + ' ' + f(x + sk + cw) + ',' + f(gy - h - ch) + '"/>';
-      if (k >= 2 && k <= 3 && rnd() < 0.55) body += '<line class="wn" x1="' + f(x + w * 0.5) + '" y1="' + f(gy - 8) + '" x2="' + f(x + w * 0.5 + sk * (h - 16) / h) + '" y2="' + f(gy - h + 8) + '" stroke-width="' + (w * 0.3).toFixed(1) + '"/>';
+      body += '<polygon class="cp d' + k + ' c' + c + '" points="' + f0(x + sk) + ',' + f0(gy - h) + ' ' + f0(x + w + sk) + ',' + f0(gy - h) + ' ' + f0(x + w + sk + cw) + ',' + f0(gy - h - ch) + ' ' + f0(x + sk + cw) + ',' + f0(gy - h - ch) + '"/>';
+      if (k >= 2 && k <= 3 && rnd() < 0.55) body += '<line class="wn" x1="' + f0(x + w * 0.5) + '" y1="' + f0(gy - 8) + '" x2="' + f0(x + w * 0.5 + sk * (h - 16) / h) + '" y2="' + f0(gy - h + 8) + '" stroke-width="' + (w * 0.3).toFixed(1) + '"/>';
+      if (k >= 3 && r3() < 0.6) {
+        const n = 2 + Math.floor(r3() * 3), ws = Math.max(3, w * 0.07), v = r3();
+        for (let i = 0; i < n; i++) { const yy = gy - h * (0.18 + r3() * 0.7), xx = x + w * (0.2 + r3() * 0.5) + sk * (gy - yy) / h; body += '<rect class="lw' + (v < 0.2 ? ' r' : v < 0.5 ? ' h' : '') + '" x="' + f0(xx) + '" y="' + f0(yy) + '" width="' + f1(ws) + '" height="' + f1(ws * 1.4) + '"/>'; }
+      }
     }
     lay[k < 2 ? 'far' : k < 4 ? 'mid' : 'near'] += body;
   });
-  el.innerHTML = lyr('sky', 'sky-l', sky) + lyr('ht', 'ht', ht) + '<div class="beam b1" data-beam></div><div class="beam b2" data-beam></div>' + lyr('gnd', 'gnd-l', g) +
-    lyr('far', 'tw', lay.far) + lyr('mid', 'tw', lay.mid) + lyr('near', 'tw', lay.near);
+  // QUIPU CORDS. The rope across the top sags (a parabola in x). Each pendant cord hangs from it, bends a little, carries knots (beads, long knots, clusters,
+  // some with a static glow so the Calm picture still glows), splits once in a while into a short sub-cord, and ends in a tassel. The knots are drawn in three
+  // height bands (kb 0..2) so the entrance can light them in a wave from the top; the cords themselves are one svg.
+  const CV = vb(0, 780, 'xMidYMin');
+  const sag = (x) => 20 + 46 * (1 - Math.pow((x - 832) / 1264, 2));
+  const cordLayer = (name, n, o) => {
+    const r = gen(o.seed);
+    let cd = '<defs><radialGradient id="kg' + name + '"><stop class="g1" offset="0"/><stop class="g0" offset="1"/></radialGradient></defs>' +
+      '<path class="rope ' + o.cls + '" d="M-432,20Q832,112 2096,20"/><path class="rope2 ' + o.cls + '" d="M-432,20Q832,112 2096,20"/>';
+    const bands = ['', '', ''];
+    let paths = 0;
+    for (let i = 0; i < n; i++) {
+      const x0 = 8 + (i + 0.5 + (r() - 0.5) * 0.55) * (1640 / n), y0 = sag(x0), L = o.len[0] + r() * (o.len[1] - o.len[0]);
+      const A = 4 + r() * 12, fq = 0.8 + r() * 1.1, ph = r() * 6.28;
+      const pts = [];
+      for (let j = 0; j <= 8; j++) { const t = j / 8; pts.push([x0 + A * Math.sin(t * Math.PI * fq + ph) * t, y0 + L * t]); }
+      let d = 'M' + f1(pts[0][0]) + ',' + f1(pts[0][1]);
+      for (let j = 1; j < 8; j++) d += 'Q' + f1(pts[j][0]) + ',' + f1(pts[j][1]) + ' ' + f1((pts[j][0] + pts[j + 1][0]) / 2) + ',' + f1((pts[j][1] + pts[j + 1][1]) / 2);
+      d += 'L' + f1(pts[8][0]) + ',' + f1(pts[8][1]);
+      cd += '<path class="cd ' + o.cls + '" data-p="' + pts.map((p) => f0(p[0]) + ',' + f0(p[1])).join(' ') + '" d="' + d + '"/><circle class="lp ' + o.cls + '" cx="' + f1(x0) + '" cy="' + f1(y0) + '" r="' + f1(o.kr * 0.9) + '"/>';
+      paths++;
+      const at = (dist) => { const t = Math.min(1, Math.max(0, dist / L)) * 8, j = Math.min(7, Math.floor(t)), u = t - j; return [pts[j][0] + (pts[j + 1][0] - pts[j][0]) * u, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * u]; };
+      const knot = (px, py, kr, dist) => {
+        const b = dist < L * 0.34 ? 0 : dist < L * 0.67 ? 1 : 2, v = r(), col = v < 0.5 ? 'w' : v < 0.8 ? 'h' : 'r', q = r();
+        let s = '';
+        if (r() < 0.3) s += '<circle class="kh" cx="' + f1(px) + '" cy="' + f1(py) + '" r="' + f1(kr * 3.6) + '" fill="url(#kg' + name + ')"/>';
+        if (q < 0.18) for (let m = -1; m <= 1; m++) s += '<circle class="kn ' + col + '" cx="' + f1(px) + '" cy="' + f1(py + m * kr * 1.5) + '" r="' + f1(kr * 0.62) + '"/>';
+        else if (q < 0.4) s += '<ellipse class="kn ' + col + '" cx="' + f1(px) + '" cy="' + f1(py) + '" rx="' + f1(kr * 0.72) + '" ry="' + f1(kr * 1.7) + '"/>';
+        else s += '<circle class="kn ' + col + '" cx="' + f1(px) + '" cy="' + f1(py) + '" r="' + f1(kr) + '"/>';
+        bands[b] += s;
+      };
+      for (let dist = 34 + r() * 30; dist < L - 14; dist += 58 + r() * 46) { const [px, py] = at(dist); knot(px, py, o.kr * (0.8 + r() * 0.55), dist); }
+      // tassel: three short frayed strands and a last knot
+      const e = pts[8];
+      cd += '<path class="cd th ' + o.cls + '" d="M' + f1(e[0]) + ',' + f1(e[1]) + 'l-6,18M' + f1(e[0]) + ',' + f1(e[1]) + 'l0,22M' + f1(e[0]) + ',' + f1(e[1]) + 'l6,18"/>';
+      knot(e[0], e[1] + 2, o.kr * 0.9, L);
+      if (r() < 0.45) {
+        const t0 = 0.22 + r() * 0.3, [bx, by] = at(L * t0), dir = r() < 0.5 ? -1 : 1, bl = 90 + r() * 70, ex = bx + dir * (22 + r() * 26), ey = by + bl;
+        cd += '<path class="cd sub ' + o.cls + '" d="M' + f1(bx) + ',' + f1(by) + 'Q' + f1(bx + dir * 4) + ',' + f1(by + bl * 0.55) + ' ' + f1(ex) + ',' + f1(ey) + '"/>';
+        for (let m = 1; m <= 2; m++) knot(bx + (ex - bx) * m * 0.31, by + bl * m * 0.34, o.kr * 0.62, L * t0 + bl * m * 0.34);
+      }
+    }
+    const sprites = [];
+    const lanes = o.lanes;
+    for (let k = 0; k < lanes; k++) {
+      const cs = []; for (let c = k; c < n; c += lanes) cs.push(c);
+      sprites.push('<i class="pls l ' + ['', 'w', 'r'][k % 3] + '" data-c="' + cs.join(' ') + '"></i>');
+    }
+    for (let k = 0; k < o.pool; k++) sprites.push('<i class="pls b ' + ['w', '', 'r'][k % 3] + '"></i>');
+    return '<div class="lyr cg ' + o.cls + '" data-lyr="' + name + '" data-n="' + n + '">' +
+      '<svg class="cs" ' + CV + '>' + cd + '</svg>' + bands.map((b, i) => '<svg class="cs kb" data-kb="' + i + '" ' + CV + '>' + b + '</svg>').join('') + sprites.join('') + '</div>';
+  };
+  // foreground slashes: big dark diagonal cuts at the bottom corners with an edge of hue, white and red; they move most
+  const fg = '<polygon class="fs" points="-64,900 -64,700 90,900"/><polygon class="fs e" points="-64,720 -64,700 90,900 66,900"/>' +
+    '<polygon class="fs" points="1664,900 1664,640 1330,900"/><polygon class="fs h" points="1664,660 1664,640 1330,900 1362,900"/>' +
+    '<polygon class="fs" points="1090,900 1520,900 1240,792"/><polygon class="fs w" points="1240,792 1262,792 1130,900 1090,900"/>' +
+    '<polygon class="fs" points="-64,900 -64,820 560,900"/>';
+  // calling card: a slanted red / purple / white blade with a halftone trail (static art, moved as one piece)
+  let trail = '';
+  for (let c = 0; c < 22; c++) {
+    const x = 560 - c * 24, rad = Math.max(1.1, 10 - c * 0.42);
+    for (let rr = 0; rr < 40; rr++) { const y = rr * 25 + (c % 2 ? 12 : 0); trail += '<circle class="td' + ((rr + c) % 5 === 0 ? ' r' : (rr * 3 + c) % 4 === 0 ? ' w' : '') + '" cx="' + x + '" cy="' + y + '" r="' + f1(rad) + '"/>'; }
+  }
+  const slash = '<div class="slash" data-slash><svg class="st" viewBox="0 0 600 1000" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">' + trail + '</svg><i class="sb sp"></i><i class="sb sr"></i><i class="sb sw"></i></div>';
+  el.innerHTML =
+    rig('back', lyr('back', 'bk', sky + g) + lyr('twA', 'tw', stars[0], vb(0, 270, 'xMidYMin')) + lyr('twB', 'tw', stars[1], vb(0, 270, 'xMidYMin'))) +
+    rig('ht', lyr('ht', 'ht', ht) + '<div class="beam b1" data-beam></div><div class="beam b2" data-beam></div>') +
+    rig('far', lyr('far', 'tw-l', lay.far)) + rig('mid', lyr('mid', 'tw-l', lay.mid)) +
+    rig('cb', cordLayer('cb', 15, { seed: 31, len: [300, 700], kr: 4.6, cls: 'bk', lanes: 4, pool: 6 })) +
+    rig('near', lyr('near', 'tw-l', lay.near)) +
+    rig('cf', cordLayer('cf', 9, { seed: 77, len: [380, 740], kr: 8.2, cls: 'fr', lanes: 3, pool: 6 })) +
+    rig('fg', lyr('fg', 'fgl', fg, vb(560, 340, 'xMidYMax'))) + slash;
 }
 
 export function buildStatic(doc) {
