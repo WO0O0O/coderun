@@ -342,6 +342,8 @@ async function boot() {
   await router.go(first);
   if (first === 'home') { const p = $('#menuPlay'); if (p) p.focus({ preventScroll: true }); }
   $('#app').dataset.ready = '1';
+  // Warm every face the other screens use now, while the player reads the home screen, so no font fetch or swap lands inside a later transition.
+  try { if (doc.fonts && doc.fonts.load) ['Anton', 'Archivo Black', 'Bebas Neue', 'Barlow Semi Condensed'].concat(['700 16px "Barlow Semi Condensed"']).forEach((f) => doc.fonts.load(f.charAt(0) === '7' ? f : '16px "' + f + '"').catch(() => {})); } catch (e) { /* a nicety */ }
   if (!S.motion) loading.then((m) => { if (m && !S.motion) { S.motion = m; m.setMode(S.mode); router.setMotion(m); m.ambient($('#app').dataset.screen); } }).catch(() => {});
 }
 boot().catch(() => {

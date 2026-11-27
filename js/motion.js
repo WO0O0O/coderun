@@ -111,6 +111,10 @@ export function createMotion(doc = document) {
     ambScreen = screen;
     if (!ambientOn()) return;
     if (screen === 'home') {
+      // HOOK for the home-background redesign (research/motion-performance.md): the scene is built from separate layers in screens.js buildScene.
+      // STATIC layers (sky, ground, tower rows) are never repainted: they only get transform/translate/opacity. ANIMATED layers are only the
+      // ones listed below (parallax drift, beams, haze). A new effect = one more data-lyr or data-beam element plus one loop() call here;
+      // transitions already stop every loop (run() calls stopAmbient) so nothing animates under a wipe. Check with: node dev/perf.mjs --gate
       // parallax drift: the far layer barely moves, the near one most (the layers are 108 percent wide, so the spare 4 percent each side hides the edges)
       [['far', 16, 40000], ['mid', 34, 32000], ['near', 58, 26000]].forEach(([n, d, ms]) => {
         const el = $('[data-lyr="' + n + '"]');
