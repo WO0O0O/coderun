@@ -45,7 +45,24 @@ export const CONCEPT_KEYWORDS = {
   rank: /\bRANK\b/i,
   'dense-rank': /dense_rank/i,
   julianday: /julianday/i,
+  null: /\bNULL\b|IS NOT NULL|IS NULL/i, // NULL logic is used on days 1, 3, 4 and 7
+  dates: /strftime|\bBETWEEN\b|[Mm]onth-end|[Ee]nd date|[Ee]xclusive end|[Ii]nclusive end/, // case-sensitive on purpose: the English word "between" is not the operator // range ends (day 2) and month buckets (day 5); plain day differences are the julianday tag
 };
+
+// Static pages are permanent and must not describe a specific trap or technique that an unplayed day uses. These tags and phrases are banned
+// there (broad topic words such as joins, NULL, window functions are fine). The build runs this over every static page.
+const STATIC_BANNED_TAGS = ['anti-join', 'not-exists', 'running-total', 'sessionization', 'cohort', 'percent-of-total', 'frame', 'lag', 'ties', 'fan-out', 'not-in', 'row-number', 'coalesce', 'integer-division', 'rank', 'dense-rank'];
+const STATIC_TRAPS = /returns nothing|drops the last day|doubles a total|skips a place/i;
+export function staticProblems(pages, faqIntro = '') {
+  const out = [];
+  for (const [name, p] of Object.entries(pages)) {
+    const text = [p.title, p.desc, p.h1, p.body, ...(p.qa || []).flat(), name === 'faq' ? faqIntro : ''].join('\n');
+    for (const k of STATIC_BANNED_TAGS) if (CONCEPT_KEYWORDS[k].test(text)) out.push('static page ' + name + ' names ' + k + ' (a specific technique; keep static pages generic)');
+    const m = text.match(STATIC_TRAPS);
+    if (m) out.push('static page ' + name + ' describes a specific trap: "' + m[0] + '"');
+  }
+  return out;
+}
 export const conceptsMentioned = (l) => Object.entries(CONCEPT_KEYWORDS).filter(([, re]) => re.test([l.title, l.summary, l.body].join('\n'))).map(([k]) => k);
 
 // Problems (strings) with a lesson list against the puzzle pool; [] when fine.
@@ -125,7 +142,7 @@ ${T('result', ['guest', 'nights'], [['ada', 3], ['ben', 1], ['cy', 3]])}
 <p>Other databases use other names (<code>DATEDIFF</code> in SQL Server and MySQL, plain date subtraction in PostgreSQL). The idea is the same: convert both ends to one numeric scale, then subtract. The reference is the ${SRC(DATE, 'SQLite date and time functions page')}.</p>`,
   },
   {
-    slug: 'sql-alias-and-computed-columns', day: 7, concepts: ['alias', 'arithmetic', 'integer-division', 'coalesce'], // integer division is used on day 5, COALESCE on days 2 and 7
+    slug: 'sql-alias-and-computed-columns', day: 7, concepts: ['alias', 'arithmetic', 'integer-division', 'coalesce', 'null'], // integer division is used on day 5, COALESCE on days 2 and 7
     title: 'SQL column aliases and computed columns, with NULL traps',
     summary: 'Compute a total with qty * price AS total, name it with AS, and avoid the two classic traps: NULL arithmetic and integer division. Worked example.',
     body: `<p>A <strong>computed column</strong> is an expression in the SELECT list, such as <code>qty * price</code>. An <strong>alias</strong> (<code>AS total</code>) gives that column a name, which matters because the name is what a report, a chart or an automatic checker reads.</p>
@@ -145,7 +162,7 @@ ${Q('All operators generally evaluate to NULL when any operand is NULL, with spe
 <p>SQLite lets you use an alias in WHERE and ORDER BY, but standard SQL and PostgreSQL only allow it in ORDER BY. For portable code, repeat the expression in WHERE, or compute it in a subquery first. The full SELECT grammar is in the ${SRC(SEL, 'SQLite SELECT documentation')}.</p>`,
   },
   {
-    slug: 'not-in-with-null', day: 3, concepts: ['not-in', 'not-exists', 'anti-join'], // NOT EXISTS and anti-joins are used on days 1 and 3
+    slug: 'not-in-with-null', day: 7, concepts: ['not-in', 'not-exists', 'anti-join', 'null'], // NOT EXISTS and anti-joins are used on days 1 and 3, NULL logic on days 1, 3, 4 and 7
     title: 'Why NOT IN returns no rows when the list has a NULL',
     summary: 'If the subquery behind NOT IN contains a single NULL, the whole condition is never true and you get zero rows. Worked example and two fixes.',
     body: `<p><code>x NOT IN (subquery)</code> returns <strong>no rows at all</strong> if the subquery returns even one NULL. This is the single most common reason an "everyone who is not on the list" query comes back empty.</p>
@@ -209,7 +226,7 @@ export const STATIC = {
 <h2>Scoring and streaks</h2>
 <p>Each case is right or wrong; there is no partial credit and no timer. Your day score is how many of the five you cracked. A case you cannot do can be skipped: it counts as wrong and shows the model answer, so you always learn something. Play on consecutive days to build a streak.</p>
 <h2>Difficulty</h2>
-<p>Cases run from level 1 (one SELECT with a WHERE) to level 5 (window functions, sessionization, cohorts). The topics are the ones data analysts, data scientists and engineers meet at work: joins and the ways they lose or multiply rows, GROUP BY and HAVING, NULL handling, anti-joins, window functions such as RANK and running totals, and date arithmetic.</p>
+<p>Cases run from level 1 (one SELECT with a WHERE) to level 5 (the hardest case of the day). The topics are the ones data analysts, data scientists and engineers meet at work: joins, aggregation, NULL surprises, window functions and date handling.</p>
 <h2>Sharing</h2>
 <p>The Share button copies a short line with your score and the day number. It names no query and shows no answer, so it is safe to post. Nothing is posted for you.</p>
 <h2>The archive</h2>
@@ -227,7 +244,7 @@ export const STATIC = {
 <h2>What is a quipu?</h2>
 <p>A quipu (also spelled khipu) is the knotted-cord record the Inca used to keep counts, ledgers and other numbers. It is among the oldest known data tables, built from cords, knots and positions instead of rows and columns. The game borrows the name because every case is a small ledger you have to read correctly.</p>
 <h2>Who it is for</h2>
-<p>QUIPU suits people who already write a little SQL and want regular practice on the parts that go wrong in real work: a join that doubles a total, a NOT IN that returns nothing, a RANK that skips a place, a date range that drops the last day. It also works as warm-up practice before a data interview. It is not a full course; the <a href="/sql-lessons/">lessons</a> explain single ideas in plain language.</p>
+<p>QUIPU suits people who already write a little SQL and want regular practice on the parts that go wrong in real work: joins that multiply rows, NULL surprises, window functions and date handling. It also works as warm-up practice before a data interview. It is not a full course; the <a href="/sql-lessons/">lessons</a> explain single ideas in plain language.</p>
 <h2>How the cases are checked</h2>
 <p>A wrong puzzle is worse than no puzzle, so no case is published on one engine's word. Each case is run on <strong>two different SQLite builds</strong>: sql.js, which is the engine your browser runs when you play, and the SQLite built into Node.js. The case is accepted only when both builds produce the same result and that result matches the answer worked out by hand when the case was written. Your own query is then judged by comparing its result table with the expected one. The comparison treats numbers, text and NULL as different kinds of value, ignores row order unless the case asks for an order, and counts duplicate rows.</p>
 <h2>Why SQLite?</h2>
@@ -244,7 +261,7 @@ export const STATIC = {
     qa: [
       ['What is QUIPU?', 'QUIPU is a free daily SQL game for data analysts, data scientists and data engineers. Each day has five cases, from easy to hard, played in the browser.'],
       ['Is it free? Do I need an account?', 'It is free and there is no account, no sign-up and no email address. Your progress is saved on your own device.'],
-      ['Which SQL dialect does it use?', 'SQLite, running in your browser as WebAssembly. The core of the language (SELECT, JOIN, GROUP BY, window functions, CTEs) is the same in PostgreSQL, MySQL and SQL Server. Where SQLite differs, such as date functions and integer division, the lessons say so.'],
+      ['Which SQL dialect does it use?', 'SQLite, running in your browser as WebAssembly. The core of the language (SELECT, JOIN, GROUP BY, window functions, CTEs) is the same in PostgreSQL, MySQL and SQL Server. Where SQLite differs, such as in its date functions, the lessons say so.'],
       ['How are my answers judged?', 'Your query runs on the case data and its result table is compared with the expected result. Column count and values must match. Row order only matters when the case asks for an order. Column names only matter when the case asks you to name a column. A case is either right or wrong, with no partial credit.'],
       ['What is the difference between a READ case and a WRITE case?', 'In a WRITE case you type the query. In a READ case you are shown a query and the tables and type the value it would return.'],
       ['Can I run my query more than once?', 'Yes. Run is unlimited so you can inspect your result. Submit counts once.'],
@@ -253,7 +270,7 @@ export const STATIC = {
       ['Where is my progress stored?', 'In your browser, in localStorage on your device. Clearing site data removes it. Your progress and answers are never sent to a server. The site does use anonymous page-view analytics from its host, Vercel, with no cookies and no personal data; see the privacy page.'],
       ['Are the datasets real?', 'No. Every table is made up for the game. It is a game, not advice.'],
       ['Can I learn SQL from it?', 'It is practice, not a course. The SQL lessons explain single ideas with small worked examples, and the answers to finished days are in the archive.'],
-      ['Is it good practice for data interviews?', 'The cases target the topics interviewers like: joins that multiply rows, NULL logic, anti-joins, ranking with window functions, running totals and date arithmetic. Five cases a day is a light habit that adds up.'],
+      ['Is it good practice for data interviews?', 'The cases target topics interviewers like: joins that multiply rows, NULL surprises, window functions and date handling. Five cases a day is a light habit that adds up.'],
     ],
   },
 };

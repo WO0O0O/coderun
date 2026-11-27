@@ -1,5 +1,5 @@
 // Renders the generated part of the deploy set: static text pages, due lesson pages, sitemap.xml and llms.txt. Pure: returns [path, text] pairs.
-import { ORIGIN, SITE_NAME, STATIC, FAQ_INTRO, LESSONS, buildDay, checkLessons } from './site-content.mjs';
+import { ORIGIN, SITE_NAME, STATIC, FAQ_INTRO, LESSONS, buildDay, checkLessons, staticProblems } from './site-content.mjs';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const OG = ORIGIN + '/og-image.png';
@@ -50,7 +50,9 @@ const article = (path, title, desc, type = 'Article') => ({
 });
 
 // opts: { launchIso, pool, now, lessons }. Throws if a lesson is dated before the last use of its concept.
-export function renderSite({ launchIso, pool, now, lessons = LESSONS }) {
+export function renderSite({ launchIso, pool, now, lessons = LESSONS, staticPages = STATIC }) {
+  const sp = staticProblems(staticPages, FAQ_INTRO);
+  if (sp.length) throw new Error('refusing to build: ' + sp.join('; '));
   // A pool without any case (a test fixture) cannot vouch for any lesson date, so no lesson is published from it.
   if (!(pool || []).some((p) => p.cases && p.cases.length)) lessons = [];
   const problems = checkLessons(lessons, pool);
@@ -61,11 +63,11 @@ export function renderSite({ launchIso, pool, now, lessons = LESSONS }) {
   const urls = ['/', '/how-to-play/', '/about/', '/faq/'];
   const add = (path, p) => { out.push([path.slice(1) + 'index.html', page({ path, ...p })]); };
 
-  const hp = STATIC['how-to-play'];
+  const hp = staticPages['how-to-play'];
   add('/how-to-play/', { ...hp, jsonld: article('/how-to-play/', hp.title, hp.desc) });
-  const ab = STATIC.about;
+  const ab = staticPages.about;
   add('/about/', { ...ab, jsonld: article('/about/', ab.title, ab.desc, 'AboutPage') });
-  const fq = STATIC.faq;
+  const fq = staticPages.faq;
   add('/faq/', {
     ...fq,
     body: FAQ_INTRO + fq.qa.map(([q, a]) => `<h2>${esc(q)}</h2>\n<p>${esc(a)}</p>`).join('\n'),

@@ -219,7 +219,7 @@ test('lesson tagging is complete: every concept the prose names is listed in the
   // days-between teaches julianday differences only. The pool's "dates" cases are a range with an exclusive end (day 2) and strftime month buckets (day 5); this lesson names neither, so the overlap is not a spoiler.
   const dbl = LESSONS.find((l) => l.slug === 'days-between-dates-sqlite');
   assert.equal(dbl.day, -1);
-  assert.ok(!/BETWEEN|strftime|inclusive|exclusive|month-end|end date|bucket/i.test(dbl.body), 'range-end or month-bucket wording would need the dates tag and day 5');
+  assert.ok(!/BETWEEN|strftime|[Ii]nclusive|[Ee]xclusive|[Mm]onth-end|[Ee]nd date|[Bb]ucket/.test(dbl.body), 'range-end or month-bucket wording would need the dates tag and day 5');
 });
 
 test('prose guard: a keyword that reveals a concept from an unfinished day fails the build, even when the lesson does not declare the concept', () => {
