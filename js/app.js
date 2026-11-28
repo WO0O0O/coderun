@@ -6,7 +6,8 @@ import { createStore } from './store.js';
 import { langLabel, buildResult, streakInfo, dayNumberOf, puzzleFor, validDay, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
 import { RUN_SIZE } from '../engine/score.mjs';
 import { createSqlClient } from './sqlclient.js';
-import { newRun, answerCase, noteRun, canRun, isDone, skipCase, entryFrom, judgeSubmit, checkRead, splashFor } from './play.js';
+import { newRun, answerCase, noteRun, canRun, isDone, skipCase, entryFrom, judgeSubmit, checkRead, splashFor, createPhase } from './play.js';
+import { weakSignals, judgeFrames, resolveMode, sampleFrames } from './quality.js';
 import { createWarm, scheduleIdle } from './warm.js';
 import { buildStatic, renderGrid, setEcho, applyCss, fillHome, fillDash, fillCall, fillReveal, fillShare, fillArch, fillSettings, fillErr } from './screens.js';
 
@@ -36,15 +37,23 @@ const S = {
   today: dayNumberOf(new Date(nowMs())),
   puzzles: [],
   last: -1, // last published day number, from the loaded data
-  mode: 'full',
+  mode: 'full', // the motion mode that runs now: full, lite or calm
+  pref: 'auto', // the stored choice: auto, full, lite or calm
+  quality: null, // the last frame-budget verdict (auto only)
   view: null, // the day being played or viewed: { dayN, arch, day, entry, res, run }
   running: false,
   splashing: false,
   archSel: null,
   motion: null,
 };
-S.mode = store.state.prefs.motion !== 'auto' ? store.state.prefs.motion : (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'full');
+const mq = (q) => { try { return typeof matchMedia === 'function' && matchMedia(q).matches; } catch (e) { return false; } };
+// Weak-device signals: few cores or little memory start Auto in Lite at once; a small touch screen only makes the frame-budget test stricter.
+const SIG = weakSignals({ cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, coarse: mq('(pointer: coarse)'), small: mq('(max-width: 700px)') });
+const modeFor = (pref) => resolveMode(pref, { reduced: mq('(prefers-reduced-motion: reduce)'), weak: SIG.hard });
+S.pref = store.state.prefs.motion;
+S.mode = modeFor(S.pref);
 $('#app').dataset.motion = S.mode;
+const phase = createPhase(); // one input at a time: a submit, a run or a skip is refused while another is still in flight (or its splash is playing)
 
 const els = {};
 SCREENS.forEach((id) => { els[id] = $('#s-' + id); });
@@ -88,7 +97,7 @@ function prep(to) {
     // past the last published day there is no "today" cell: nothing is selected until the player picks a day
     if (list.indexOf(S.archSel) < 0) S.archSel = list.length && S.today <= S.last ? list[list.length - 1] : null;
     fillArch(doc, { today: S.today, last: S.last, days: store.days(), sel: S.archSel });
-  } else if (to === 'set') fillSettings(doc, { mode: S.mode, persistent: store.persistent });
+  } else if (to === 'set') fillSettings(doc, { mode: S.mode, pref: S.pref, persistent: store.persistent });
 }
 
 function focusTo(to) {
@@ -101,23 +110,25 @@ function focusTo(to) {
   try { if (S.motion && S.motion.ambient) S.motion.ambient(to); } catch (e) { /* the loops are a nicety */ }
 }
 
+let nTrans = 0; // transitions reported so far (the frame-budget sample is void if one happens)
 const router = createRouter({
   els,
   motion: null,
   prep,
   focus: focusTo,
-  report: (d) => { doc.dispatchEvent(new CustomEvent('quipu:transition', { detail: d })); },
+  report: (d) => { nTrans++; doc.dispatchEvent(new CustomEvent('quipu:transition', { detail: d })); },
   now: () => performance.now(),
 });
 const nav = (to, opts) => router.go(to, Object.assign({ fromClick: true }, opts)).catch(() => {});
 
 // ---------- motion mode (reachable from every screen) ----------
 function setMode(m) {
-  S.mode = m === 'calm' ? 'calm' : 'full';
+  S.pref = m === 'auto' || m === 'lite' || m === 'calm' ? m : 'full';
+  S.mode = modeFor(S.pref);
   $('#app').dataset.motion = S.mode;
   if (S.motion) S.motion.setMode(S.mode);
-  store.setPref('motion', S.mode);
-  fillSettings(doc, { mode: S.mode, persistent: store.persistent });
+  store.setPref('motion', S.pref);
+  fillSettings(doc, { mode: S.mode, pref: S.pref, persistent: store.persistent });
 }
 
 // ---------- play flow ----------
@@ -140,24 +151,31 @@ const currentCase = () => (S.view && S.view.day && S.view.day.placeholder !== tr
 const caseInput = () => (currentCase() && currentCase().kind === 'write' ? $('#pzEditor') : $('#pzAnswer'));
 function setStatus(text, bad) { const el = $('#pzStatus'); el.textContent = text; el.className = 'pz-status' + (bad ? ' bad' : ''); }
 function lockInputs(on) { ['#pzRun', '#pzSubmit', '#pzEditor', '#pzAnswer', '#pzSkip', '#pzSkipYes', '#pzSkipNo'].forEach((q) => { $(q).disabled = on; }); }
-// Show the case the run has reached and put the cursor in its input.
-function showCase() {
-  const v = S.view;
-  fillCall(doc, Object.assign({ idx: Math.min(v.run.results.length, RUN_SIZE - 1), results: v.run.results }, v));
-  const inp = caseInput();
-  try { if (inp) inp.focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
-}
+// Put the cursor in the input of the case the run has reached.
+function focusCase() { try { const inp = caseInput(); if (inp) inp.focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ } }
 // Result splash after a case, then the next case or the calling card. Any key or click during the splash skips it.
 async function afterAnswer(v, verdict, skipped) {
   S.splashing = true;
+  phase.set('splash');
   lockInputs(true);
   const sp = splashFor(verdict);
   $('#live').textContent = verdict === 'hit' ? 'Right. Case cracked.' : skipped ? 'Skipped. Case busted.' : 'Wrong. Case busted.';
   setStatus(verdict === 'hit' ? 'Cracked.' : 'Busted.', verdict !== 'hit');
-  try { if (S.motion && S.motion.splash) await S.motion.splash(sp.tone, sp.word); } catch (e) { /* the splash is a nicety */ }
+  // The next case is built ONCE, when the slab lands (under the dimmed screen, before the hold), never in the frame the splash ends. Inputs stay locked until the end.
+  const done = isDone(v.run);
+  let built = false;
+  const build = () => {
+    if (built) return;
+    built = true;
+    if (S.view !== v || done) return;
+    fillCall(doc, Object.assign({ idx: Math.min(v.run.results.length, RUN_SIZE - 1), results: v.run.results }, v));
+    lockInputs(true);
+  };
+  try { if (S.motion && S.motion.splash) await S.motion.splash(sp.tone, sp.word, { onPeak: build }); } catch (e) { /* the splash is a nicety */ }
   S.splashing = false;
+  build(); // no motion layer, or it failed: build now
   if (S.view !== v) return;
-  if (isDone(v.run)) { v.res = buildResult(v.entry); nav('reveal', { btn: $('#pzSubmit') }); } else showCase();
+  if (done) { v.res = buildResult(v.entry); nav('reveal', { btn: $('#pzSubmit') }); } else { lockInputs(false); focusCase(); }
 }
 function commit(v, verdict, skipped) {
   v.run = skipped ? skipCase(v.run) : answerCase(v.run, verdict);
@@ -170,17 +188,19 @@ function showSkipAsk(on, focus) {
   $('#pzSkip').hidden = on;
   try { if (focus) $(on ? '#pzSkipNo' : '#pzSkip').focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
 }
-function skipNow() {
+async function skipNow() {
   const v = S.view;
-  if (!v || v.entry || S.running || S.splashing || !currentCase()) return;
-  showSkipAsk(false, false);
-  return commit(v, 'miss', true);
+  if (!v || v.entry || S.running || S.splashing || !currentCase() || !phase.enter('skip')) return;
+  try {
+    showSkipAsk(false, false);
+    await commit(v, 'miss', true);
+  } finally { phase.leave(); }
 }
 // kind 'run': show the result only. kind 'submit': the one answer of the case.
 async function runCase(kind) {
   const v = S.view;
   const cs = currentCase();
-  if (!v || v.entry || S.running || S.splashing || !cs) return;
+  if (!v || v.entry || S.running || S.splashing || !cs || !phase.enter(kind)) return;
   showSkipAsk(false, false);
   S.running = true;
   lockInputs(true);
@@ -207,7 +227,8 @@ async function runCase(kind) {
     await commit(v, judgeSubmit(cs, r.result));
   } finally {
     S.running = false;
-    if (S.view === v && !v.entry && !S.splashing) lockInputs(false);
+    phase.leave();
+    if (S.view === v && !v.entry && !S.splashing) { lockInputs(false); focusCase(); }
   }
 }
 // Editor keys: Cmd or Ctrl + Enter runs, Tab indents, Esc then Tab leaves the box (so the keyboard is never trapped).
@@ -340,7 +361,7 @@ async function boot() {
   fitBar();
   buildStatic(doc);
   setEcho(doc, 'Play');
-  fillSettings(doc, { mode: S.mode, persistent: store.persistent });
+  fillSettings(doc, { mode: S.mode, pref: S.pref, persistent: store.persistent });
   const loading = loadMotion();
   let first = 'home';
   try {
@@ -363,9 +384,28 @@ async function boot() {
   if (first === 'home') { const p = $('#menuPlay'); if (p) p.focus({ preventScroll: true }); }
   $('#app').dataset.ready = '1';
   if (first === 'home') scheduleIdle(warmDash);
+  if (first === 'home') sampleHome();
   // Warm every face the other screens use now, while the player reads the home screen, so no font fetch or swap lands inside a later transition.
   try { if (doc.fonts && doc.fonts.load) ['Anton', 'Archivo Black', 'Bebas Neue', 'Barlow Semi Condensed'].concat(['700 16px "Barlow Semi Condensed"']).forEach((f) => doc.fonts.load(f.charAt(0) === '7' ? f : '16px "' + f + '"').catch(() => {})); } catch (e) { /* a nicety */ }
   if (!S.motion) loading.then((m) => { if (m && !S.motion) { S.motion = m; m.setMode(S.mode); router.setMotion(m); m.ambient($('#app').dataset.screen); } }).catch(() => {});
+}
+// Frame-budget test (Auto only): after the home entrance has settled, sample about one second of frames of the real Full home screen. A median over 20 ms or more
+// than 10 percent long frames (stricter on a small touch screen) switches to Lite for this visit. It is not stored: a better run next time can win Full back.
+async function sampleHome() {
+  try {
+    if (S.pref !== 'auto' || S.mode !== 'full' || !S.motion || typeof requestAnimationFrame !== 'function') return;
+    await new Promise((r) => setTimeout(r, 900));
+    const n0 = nTrans;
+    if (router.cur !== 'home' || router.busy || doc.hidden) return;
+    const d = await sampleFrames((f) => requestAnimationFrame(f), () => performance.now());
+    S.quality = judgeFrames(d, SIG.soft);
+    $('#app').dataset.quality = S.quality.weak ? 'weak' : S.quality.why;
+    if (!S.quality.weak || n0 !== nTrans || router.cur !== 'home' || S.pref !== 'auto' || S.mode !== 'full' || doc.hidden) return;
+    S.mode = 'lite';
+    $('#app').dataset.motion = 'lite';
+    if (S.motion) S.motion.setMode('lite');
+    fillSettings(doc, { mode: S.mode, pref: S.pref, persistent: store.persistent });
+  } catch (e) { /* a nicety */ }
 }
 boot().catch(() => {
   // last resort: show the home screen with no motion and an error line rather than a blank page or a stuck loading shell

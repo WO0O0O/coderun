@@ -75,7 +75,7 @@ export function parseState(raw, lang = LANG) {
   }
   s.seenStrip = o.seenStrip === true;
   const p = okObj(o.prefs) ? o.prefs : {};
-  s.prefs.motion = p.motion === 'full' || p.motion === 'calm' ? p.motion : 'auto';
+  s.prefs.motion = p.motion === 'full' || p.motion === 'lite' || p.motion === 'calm' ? p.motion : 'auto';
   s.prefs.sound = p.sound === 'on' ? 'on' : 'off';
   return { state: s, corrupt: dropped };
 }
@@ -139,7 +139,7 @@ export function createStore(getStorage = () => globalThis.localStorage, lang = L
       return save();
     },
     setPref(k, v) {
-      if (k === 'motion' && (v === 'full' || v === 'calm' || v === 'auto')) state.prefs.motion = v;
+      if (k === 'motion' && (v === 'full' || v === 'lite' || v === 'calm' || v === 'auto')) state.prefs.motion = v;
       else if (k === 'sound' && (v === 'on' || v === 'off')) state.prefs.sound = v;
       else return false;
       return save();

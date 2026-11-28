@@ -153,6 +153,15 @@ async function state(name, wantShot = true) {
     check(`${name}: title box and menu are on the left`, g.ttlLeft < W * 0.2 && g.menuLeft < W * 0.2, `title left ${Math.round(g.ttlLeft)} menu left ${Math.round(g.menuLeft)}`);
     check(`${name}: menu bottom is near the viewport bottom`, g.menuBottom >= H - 70 && g.menuBottom <= H, `menu bottom ${Math.round(g.menuBottom)} viewport ${H}`);
     if (lap) check(`${name}: no vertical page scroll on home at ${W}x${H}`, g.docH <= H + 1, `document height ${g.docH} against viewport ${H}`);
+    // Parallax edges: with the pointer at every corner (and flicked corner to corner), no depth layer may show an edge. Each layer box must cover the scene box
+    // sideways, and vertically where the layer is full height (top only for the cords, bottom only for the foreground slashes).
+    if (m.motion === 'full' && (await ev("matchMedia('(hover: hover) and (pointer: fine)').matches"))) {
+      const EDGE = "(() => { const sc = document.getElementById('scene').getBoundingClientRect(); const need = { cb: 't', cf: 't', fg: 'b' }; return [...document.querySelectorAll('[data-rig]')].map((r) => { const l = r.firstElementChild.getBoundingClientRect(), k = need[r.dataset.rig] || 'tb'; const gap = Math.max(l.left - sc.left, sc.right - l.right, k.includes('t') ? l.top - sc.top : -1e9, k.includes('b') ? sc.bottom - l.bottom : -1e9); return { n: r.dataset.rig, gap: +gap.toFixed(1) }; }); })()";
+      const probeEdges = async (label) => { let worst = { n: '-', gap: -1e9 }; for (let i = 0; i < 8; i++) { await sleep(90); for (const e of await ev(EDGE)) if (e.gap > worst.gap) worst = e; } check(`${name}: parallax ${label}: no layer edge inside the scene (worst layer ${worst.n}, gap ${worst.gap} px, must be <= 0)`, worst.gap <= 0.5, `layer ${worst.n} edge ${worst.gap} px inside the scene`); };
+      for (const [cx, cy, label] of [[2, 70, 'top-left corner'], [W - 2, 70, 'top-right corner'], [2, H - 2, 'bottom-left corner'], [W - 2, H - 2, 'bottom-right corner']]) { await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cx, y: cy }); await probeEdges(label); }
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 70 }); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: W - 2, y: H - 2 }); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: H - 2 }); await probeEdges('flick corner to corner');
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(W * 0.6), y: Math.round(H * 0.5) });
+    }
   }
   const au = await ev(AUDIT_SRC);
   if (au.calls.length) LAYOUT.calls = au.calls;

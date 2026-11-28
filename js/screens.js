@@ -46,7 +46,7 @@ export function ransom(el, text, rot) {
 //   back (sky, moon, ground, stars A and B) / ht (halftone, searchlights) / far towers / mid towers / cb (back cords) / near towers / cf (front cords) / fg (slashes)
 // then the calling card slash on top. Every layer is a static svg, rasterised once; motion.js only moves whole layers (transform, translate, opacity).
 // Pulse sprites (.pls) are small divs that run down a cord; their paths come from the data-p of each .cd cord. View box: 1600 x 900 plus 64 units of spare
-// width each side (the layers are 108 percent wide and drift sideways). Depth rows d0 (far, small, dark) to d5 (near, bigger, outlined).
+// width each side (the layers are 114 percent wide and the rigs 104 percent tall: the overscan that hides their edges while they drift and follow the pointer; motion.js parLimits clamps the travel to it). Depth rows d0 (far, small, dark) to d5 (near, bigger, outlined).
 export function buildScene(el) {
   const VX = 1060, VY = 470, VBX = -64, VBW = 1728;
   const vb = (y, h, al) => 'viewBox="' + VBX + ' ' + y + ' ' + VBW + ' ' + h + '" preserveAspectRatio="' + (al || 'xMidYMid') + ' slice" aria-hidden="true" focusable="false"';
@@ -452,11 +452,12 @@ export function fillArch(doc, v) {
 }
 
 export function fillSettings(doc, v) {
-  $$(doc, '[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === v.mode)));
+  $$(doc, '[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === (v.pref || v.mode))));
   $(doc, '#saveNote').textContent = v.persistent ? 'Your plays and streak are saved in this browser only. Nothing is sent anywhere.' : 'Storage is blocked here, so progress is kept only until you close the page. Nothing is sent anywhere.';
   const mb = $(doc, '#motionBtn');
-  mb.textContent = 'Motion: ' + (v.mode === 'calm' ? 'Calm' : 'Full');
-  mb.setAttribute('aria-label', 'Motion mode: ' + (v.mode === 'calm' ? 'Calm' : 'Full') + '. Press to switch to ' + (v.mode === 'calm' ? 'Full' : 'Calm') + '.');
+  const nm = v.mode === 'calm' ? 'Calm' : v.mode === 'lite' ? 'Lite' : 'Full';
+  mb.textContent = 'Motion: ' + nm;
+  mb.setAttribute('aria-label', 'Motion mode: ' + nm + '. Press to switch to ' + (v.mode === 'calm' ? 'Full' : 'Calm') + '.');
   mb.setAttribute('aria-pressed', String(v.mode === 'calm'));
 }
 

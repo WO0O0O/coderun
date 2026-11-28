@@ -45,6 +45,19 @@ export function checkRead(cs, text) {
   return { ok: true, verdict: Math.abs(n - cs.check.answer) < 1e-9 ? 'hit' : 'miss' };
 }
 
+// One input at a time. enter() succeeds only from idle, so a second submit, run or skip (a double click, a key repeat, a race with the worker reply) is
+// refused instead of queued. set() moves the held phase on (submit to splash); leave() frees it. Pure, so it is unit-tested.
+export function createPhase() {
+  let p = 'idle';
+  return {
+    get now() { return p; },
+    get idle() { return p === 'idle'; },
+    enter(next) { if (p !== 'idle' || !next || next === 'idle') return false; p = next; return true; },
+    set(next) { if (p !== 'idle') p = next; },
+    leave() { p = 'idle'; },
+  };
+}
+
 // The two words of the result splash (own wording).
 export function splashFor(verdict) {
   if (verdict === 'hit') return { word: 'CRACKED', tone: 'hit' };

@@ -3,9 +3,10 @@
 // frame verdicts from the PipelineReporter trace events), main-thread self time split (script, style, layout, paint, composite), the largest
 // paint areas, layer count, and whether the animations were composited.
 // Usage: node dev/perf.mjs [--w=1470] [--h=956] [--throttle=1] [--headed] [--dist] [--gate] [--json=FILE] [--url=http://...] [--repeat=1]
+// --gate also runs the result-splash gate (dev/splash-probe.mjs --suite: desktop 1x and 4x, phone 4x, Lite at 6x; skip with --no-splash).
 // --gate: exit 1 if, at throttle 1, any transition has a long frame over 50 ms or misses its time budget (450 ms; entrance 600 ms).
 // The first (entrance) transition is read from the page clock only; the trace starts after it.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -185,4 +186,6 @@ console.log(bad.length ? 'GATE FAIL: ' + bad.map((r) => r.edge + ' (worst ' + r.
 try { await bcdp('Browser.close'); } catch (e) { /* closed */ }
 chrome.kill(); if (server) server.close();
 if (idleBad) console.log('GATE FAIL: ambient idle ' + JSON.stringify([idle, idleMove]));
-process.exit(GATE && THROTTLE === 1 && (bad.length || idleBad) ? 1 : 0);
+let splashFail = false;
+if (GATE && THROTTLE === 1 && !arg('no-splash', false)) splashFail = spawnSync(process.execPath, [join(import.meta.dirname, 'splash-probe.mjs'), '--suite'], { stdio: 'inherit' }).status !== 0;
+process.exit(GATE && THROTTLE === 1 && (bad.length || idleBad || splashFail) ? 1 : 0);

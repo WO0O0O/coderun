@@ -29,15 +29,91 @@ export const ENTRANCE_PLAN = [
 ];
 // Budgets in ms from the committing input to settled.
 export const BUDGET = { entrance: 600, cascade: 450, lock: 450, wipe: 450, zoom: 450, fade: 450 };
+// Lite (weak device): the splash and the transitions stay, shorter and simpler. Total 480 ms; four fragments; no burst.
+export const LITE = { splashIn: 110, splashHold: 260, splashOut: 110, frags: 4, cover: 110, uncover: 100 };
+
+// The choreographer: ONE foreground visual sequence at a time (screen transition, result splash, entrance, reveal). A sequence is an async body that
+// awaits its animations; the next one starts only after this one has settled. Settling is always the same: every tracked animation is finished (so it
+// is at its end state, never mid-flight) and then cancelled (so no fill is left behind to stack up or snap), then the cleanups run. A sequence that does
+// not settle by its timeout is ended the same way, so a hung animation can never block the queue. Pure (no DOM): the clock is injectable for tests.
+export function createChoreographer({ timeoutMs = 1500, setT = setTimeout, clearT = clearTimeout } = {}) {
+  const queue = [];
+  let cur = null;
+  const attempt = (fn) => { try { fn(); } catch (e) { /* already ended, or gone */ } };
+  function settle(c, status) {
+    c.tracked.forEach((a) => attempt(() => a.finish()));
+    c.tracked.forEach((a) => attempt(() => a.cancel()));
+    c.tracked.length = 0;
+    for (let i = c.cleanups.length - 1; i >= 0; i--) attempt(c.cleanups[i]);
+    c.cleanups.length = 0;
+    c.status = status;
+  }
+  function pump() {
+    if (cur || !queue.length) return;
+    const c = queue.shift();
+    cur = c;
+    const h = {
+      name: c.name,
+      get skipped() { return c.skipped; },
+      track(a) { if (a) { if (c.ended) attempt(() => a.cancel()); else c.tracked.push(a); } return a; },
+      onSettle(fn) { c.cleanups.push(fn); },
+      onSkip(fn) { c.skipHooks.push(fn); },
+    };
+    let timer;
+    const timeout = new Promise((r) => { timer = setT(() => r('timeout'), c.timeoutMs); });
+    const t0 = Date.now();
+    Promise.race([Promise.resolve().then(() => c.body(h)).then(() => (c.skipped ? 'skipped' : 'done')), timeout]).catch(() => 'error').then((status) => {
+      clearT(timer);
+      c.ended = true;
+      settle(c, status);
+      cur = null;
+      c.resolve({ name: c.name, status, ms: Date.now() - t0 });
+      pump();
+    });
+  }
+  return {
+    // Queue a sequence. Returns a promise of { name, status: done | skipped | timeout | error, ms } once it has settled.
+    enqueue(name, body, o = {}) {
+      return new Promise((resolve) => { queue.push({ name, body, resolve, tracked: [], cleanups: [], skipHooks: [], skipped: false, ended: false, timeoutMs: o.timeoutMs || timeoutMs }); pump(); });
+    },
+    // Finish the running sequence now: every tracked animation jumps to its end state and the body runs on to its end. Queued ones are kept.
+    skip() {
+      if (!cur) return false;
+      cur.skipped = true;
+      cur.tracked.slice().forEach((a) => attempt(() => a.finish()));
+      cur.skipHooks.forEach((f) => attempt(f));
+      return true;
+    },
+    get busy() { return cur !== null || queue.length > 0; },
+    get active() { return cur ? cur.name : null; },
+    get queued() { return queue.map((q) => q.name); },
+  };
+}
+
+// Parallax travel and edges. Each depth rig moves with the pointer (amplitude RIG_AMP) while its layer drifts idly (DRIFT, +/- half of it). The layers carry a
+// fixed overscan (css: 7 percent of the scene width each side, rigs 2 percent of its height top and bottom). parLimits clamps the pointer travel so that
+// travel + drift/2 + a 3 px margin never exceeds the real overscan: an edge of a layer can never come into view. Pure, so it is unit-tested.
+export const RIG_AMP = { back: 5, ht: 9, far: 13, mid: 19, cb: 25, near: 33, cf: 45, fg: 64 };
+export const DRIFT = { back: 8, far: 16, mid: 34, cb: 44, near: 48, cf: 56, fg: 56 };
+export const PAR_MARGIN = 3;
+// sceneW, sceneH: the scene box. lyrW: the layer width; rigH: the rig height (both measured). Returns the largest pointer offset in px for x and y.
+export function parLimits(name, sceneW, sceneH, lyrW, rigH) {
+  const amp = RIG_AMP[name] || 0, half = (DRIFT[name] || 0) / 2;
+  const availX = Math.max(0, (lyrW - sceneW) / 2 - half - PAR_MARGIN);
+  const availY = Math.max(0, (rigH - sceneH) / 2 - PAR_MARGIN);
+  return { x: Math.min(amp, availX), y: Math.min(amp * 0.45, availY) };
+}
 
 export function createMotion(doc = document) {
   const $ = (s, r) => (r || doc).querySelector(s);
   const $$ = (s, r) => Array.prototype.slice.call((r || doc).querySelectorAll(s));
   const stage = $('#stage'), ov = $('#ov'), wipe = $('#wipe'), flash = $('#flash'), app = $('#app');
   const phone = () => (typeof matchMedia === 'function' ? matchMedia('(max-width: 700px)').matches : false);
-  let mode = 'full';
+  let mode = 'full'; // full, lite or calm
   let skipped = false;
   let running = [];
+  const cho = createChoreographer({ timeoutMs: 1300 });
+  let hnd = null; // the handle of the sequence that is running now: every animation started inside it is tracked and settled with it
   const wcs = new Set();
   const stats = { n: 0 };
 
@@ -54,18 +130,20 @@ export function createMotion(doc = document) {
     if (el.style) { el.style.willChange = 'transform, opacity'; wcs.add(el); }
     stats.n++;
     running.push(a);
+    if (hnd) hnd.track(a);
     const hang = new Promise((r) => setTimeout(r, (o.duration || 0) + (o.delay || 0) + MOTION.hangGuard));
     return Promise.race([a.finished.then(() => a, () => a), hang]);
   }
-  const skip = () => { skipped = true; running.slice().forEach((a) => { try { a.finish(); } catch (e) { /* already ended */ } }); };
+  const skip = () => { skipped = true; cho.skip(); running.slice().forEach((a) => { try { a.finish(); } catch (e) { /* already ended */ } }); };
   function kids(root, max, base, dur) {
     const els = $$('[data-st]', root).filter((e) => e.offsetParent !== null);
     return Promise.all(els.map((el, i) => run(el, [{ transform: 'translateX(-28px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: dur || 160, delay: (base || 0) + MOTION.stagger * Math.min(i, max - 1) })));
   }
+  const rich = () => mode === 'full'; // Lite and Calm drop the extras (flash, stagger, dossier, parallax, pulses)
   const pop = (el, sc) => (mode === 'calm' || !el ? Promise.resolve() : run(el, [{ scale: '1' }, { scale: String(sc || 1.06), offset: 0.55 }, { scale: '1' }], { duration: MOTION.lockPop, easing: MOTION.easeBack }));
   const slideIn = (el, dx) => (mode === 'calm' || !el ? Promise.resolve() : run(el, [{ transform: 'translateX(' + (dx || 40) + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 140 }));
   function flashAt(el) {
-    if (mode === 'calm' || !el || !flash || !stage.contains(el)) return Promise.resolve();
+    if (!rich() || !el || !flash || !stage.contains(el)) return Promise.resolve();
     const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
     const w = s.width * 0.55, h = Math.min(s.height, 700) * 0.55;
     flash.style.width = w + 'px'; flash.style.height = h + 'px';
@@ -106,9 +184,10 @@ export function createMotion(doc = document) {
   const clearTimers = () => { timers.forEach((h) => clearTimeout(h)); timers.clear(); };
   // Pointer parallax: each depth rig follows the pointer, eased in a rAF loop that runs only while it is catching up. Writes one style property per rig and
   // reads nothing. Fine pointers only; the offsets are kept when a transition stops the loop, so nothing jumps.
-  const RIG_AMP = { back: 5, ht: 9, far: 13, mid: 19, cb: 25, near: 33, cf: 45, fg: 64 };
   const finePointer = () => (typeof matchMedia === 'function' ? matchMedia('(hover: hover) and (pointer: fine)').matches : true);
   const raf = (f) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : 0);
+  // n animation frames, or a timer when frames do not come (hidden tab, test)
+  const frames = (n) => new Promise((res) => { let k = 0; const t = setTimeout(res, 60 * n + 40); const step = () => { if (++k >= n) { clearTimeout(t); res(); } else raf(step); }; raf(step); });
   let pc = { x: 0, y: 0 }, pt = { x: 0, y: 0 }, praf = 0, pmove = null;
   function parStop() {
     if (pmove) { try { doc.removeEventListener('pointermove', pmove); } catch (e) { /* gone */ } pmove = null; }
@@ -118,13 +197,19 @@ export function createMotion(doc = document) {
   function parStart() {
     parStop();
     if (!finePointer() || typeof doc.addEventListener !== 'function') return;
-    const rigs = $$('[data-rig]').map((el) => [el, RIG_AMP[el.dataset ? el.dataset.rig : ''] || 0]);
+    // one layout read per start: the real scene, layer and rig boxes give each rig its clamped travel (see parLimits)
+    const sc = $('#scene'), sw = sc && sc.clientWidth, sh = sc && sc.clientHeight;
+    const rigs = $$('[data-rig]').map((el) => {
+      const lyr = el.firstElementChild, lim = sw && lyr ? parLimits(el.dataset ? el.dataset.rig : '', sw, sh, lyr.offsetWidth, el.offsetHeight) : { x: 0, y: 0 };
+      return [el, lim];
+    });
     const frame = () => {
       praf = 0;
       pc.x += (pt.x - pc.x) * 0.085; pc.y += (pt.y - pc.y) * 0.085;
       const done = Math.abs(pt.x - pc.x) < 0.003 && Math.abs(pt.y - pc.y) < 0.003;
       if (done) { pc.x = pt.x; pc.y = pt.y; }
-      rigs.forEach(([el, a]) => { if (el.style) el.style.translate = (-pc.x * a).toFixed(1) + 'px ' + (-pc.y * a * 0.45).toFixed(1) + 'px'; });
+      const cl = (v, m) => Math.max(-m, Math.min(m, v));
+      rigs.forEach(([el, lim]) => { if (el.style) el.style.translate = cl(-pc.x * lim.x, lim.x).toFixed(1) + 'px ' + cl(-pc.y * lim.y, lim.y).toFixed(1) + 'px'; });
       if (!done) praf = raf(frame);
     };
     pmove = (e) => {
@@ -243,10 +328,13 @@ export function createMotion(doc = document) {
       // depth rig. Static layers are never repainted: they only get transform / translate / opacity, on the compositor. Animated things are only the ones
       // below. A new effect = one more data-lyr or data-beam element plus one loop() or once() call here, a timer in EVENTS for a periodic one. Transitions
       // stop every loop (run() calls stopAmbient), a hidden tab pauses them and the timers, Calm starts none. Check with: node dev/perf.mjs --gate
-      // idle drift: the far layers barely move, the near ones most (the layers are 108 percent wide, so the spare 4 percent each side hides the edges)
-      [['back', 8, 52000], ['far', 16, 40000], ['mid', 34, 32000], ['cb', 44, 29000], ['near', 58, 26000], ['cf', 74, 23000], ['fg', 96, 21000]].forEach(([n, d, ms]) => {
+      // idle drift: the far layers barely move, the near ones most (the layers are 114 percent wide, so the spare 7 percent each side hides the edges; DRIFT plus the parallax travel is clamped to it, see parLimits)
+      const lite = mode === 'lite';
+      (lite ? [['mid', 32000], ['near', 26000]] : [['back', 52000], ['far', 40000], ['mid', 32000], ['cb', 29000], ['near', 26000], ['cf', 23000], ['fg', 21000]]).forEach(([n, ms]) => {
+        const d = DRIFT[n];
         loop($('[data-lyr="' + n + '"]'), [{ translate: d / 2 + 'px 0' }, { translate: -d / 2 + 'px 0' }], { duration: ms, direction: 'alternate' });
       });
+      if (lite) { itemLoop($('.mi.cur')); return; } // Lite: no twinkle, cord sway, pulses, pointer parallax, searchlights, haze or timed events
       // star twinkle: two sets of stars breathe against each other
       loop($('[data-lyr="twA"]'), [{ opacity: 1 }, { opacity: 0.3 }], { duration: 2300, direction: 'alternate' });
       loop($('[data-lyr="twB"]'), [{ opacity: 0.3 }, { opacity: 1 }], { duration: 1900, direction: 'alternate' });
@@ -263,10 +351,12 @@ export function createMotion(doc = document) {
       $$('[data-beam]').forEach((el, i) => loop(el, [{ rotate: i ? '11deg' : '-10deg' }, { rotate: i ? '-12deg' : '12deg' }], { duration: 6400 + i * 2300, direction: 'alternate' }));
       loop($('[data-lyr="ht"]'), [{ opacity: 0.4 }, { opacity: 1 }], { duration: 3200, direction: 'alternate' });
       itemLoop($('.mi.cur'));
+    } else if (screen === 'call') {
+      splashWarm();
     } else if (screen === 'dash') {
       const cta = $('#dashActions .cta');
       loop(cta, [{ scale: '1' }, { scale: '1.035' }], { duration: 900, direction: 'alternate' });
-      if (cta) loop($('.ping', cta), [{ scale: '1 1', opacity: 0.6 }, { scale: '1.08 1.32', opacity: 0 }], { duration: 1500, easing: 'ease-out' });
+      if (cta && mode === 'full') loop($('.ping', cta), [{ scale: '1 1', opacity: 0.6 }, { scale: '1.08 1.32', opacity: 0 }], { duration: 1500, easing: 'ease-out' });
     }
   }
   // Select: a short shake (translate only, finite).
@@ -276,7 +366,7 @@ export function createMotion(doc = document) {
   }
   // Dossier: on the briefing the case cards file in from the left one after another and each stamp slams on its card; the targets panel slides in.
   function dossier(st, base) {
-    if (mode === 'calm' || !st || st.id !== 's-dash') return [];
+    if (!rich() || !st || st.id !== 's-dash') return [];
     const out = [];
     $$('.card', st).forEach((card, i) => {
       const d = base + i * MOTION.cardStep;
@@ -292,54 +382,88 @@ export function createMotion(doc = document) {
   const scoreEl = () => $('#scoreNum');
   const showFinal = () => { const e = scoreEl(); if (e && e.dataset.final !== undefined) e.textContent = e.dataset.final; };
   // Result splash after each answer: a slanted slab slams in with a burst and flying fragments, holds, leaves. Own wording, own shapes.
-  // Full: transform and opacity only, 680 ms. Calm (and reduced motion): the slab is simply shown with a short fade, nothing moves.
-  let burstBuilt = false;
-  function buildBurst(el) {
-    if (burstBuilt || !el) return;
-    burstBuilt = true;
+  // Full: transform and opacity only, 680 ms. Lite: 480 ms, four fragments, no burst. Calm (and reduced motion): the slab is shown with a short fade.
+  // The DOM is built ONCE (burst polygon, ten fragments) and reused; it is warmed on the case screen. A splash is one choreographer sequence: the layer is
+  // shown at opacity 0 and two frames are waited out (so style, layout, raster and layer promotion are done before the first animated frame), then ONE
+  // animation per part runs on a single timeline (no chained animations, so no gap between a fade-in and a fade-out). The sequence settles by finishing and
+  // cancelling every animation, then hides the layer. onPeak runs once, when the slab lands (under the dimmed screen), so the next case is built there.
+  let spBuilt = false, spFrags = [], spWarmed = false;
+  const FRAG = [[-1, -.5, 1], [1, -.6, 0], [-.7, .8, 1], [.9, .7, 0], [0, -1, 1], [-1.1, .1, 0], [1.1, .15, 1], [.3, 1, 0], [-.4, -.95, 0], [.6, -.9, 1]];
+  function splashBuild() {
+    const el = $('#splash'), burst = $('#spBurst');
+    if (spBuilt || !el || !burst || typeof doc.createElement !== 'function') return;
+    spBuilt = true;
     let b = '';
     const n = 16;
     for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n - Math.PI / 2, r = i % 2 ? 24 + (i * 7 % 5) : 46 + (i * 11 % 6); b += (i ? ' ' : '') + (r * Math.cos(a)).toFixed(1) + ',' + (r * Math.sin(a)).toFixed(1); }
-    el.innerHTML = '<polygon class="bu" points="' + b + '"/>';
+    burst.innerHTML = '<polygon class="bu" points="' + b + '"/>';
+    spFrags = FRAG.map((f, i) => {
+      const d = doc.createElement('i');
+      d.className = 'sp-frag ' + (f[2] ? 'a' : 'b') + ' f' + (i % 3);
+      el.appendChild(d);
+      return d;
+    });
+    try { if (doc.fonts && doc.fonts.load) doc.fonts.load('16px Anton', 'CRACKEDBUSTED').catch(() => {}); } catch (e) { /* a nicety */ }
   }
-  const FRAG = [[-1, -.5, 1], [1, -.6, 0], [-.7, .8, 1], [.9, .7, 0], [0, -1, 1], [-1.1, .1, 0], [1.1, .15, 1], [.3, 1, 0], [-.4, -.95, 0], [.6, -.9, 1]];
-  async function splash(tone, word) {
+  // Once per page, while the player is on the case screen and nothing else is moving: build the DOM and take the layer through two frames at opacity 0.
+  function splashWarm() {
+    splashBuild();
+    if (spWarmed || !hasAnimate() || mode === 'calm') return;
+    later(() => {
+      const el = $('#splash');
+      if (!el || cho.busy) return;
+      spWarmed = true;
+      cho.enqueue('splash-warm', async (h) => {
+        el.style.opacity = '0'; el.hidden = false;
+        h.onSettle(() => { el.hidden = true; el.style.opacity = ''; });
+        await frames(2);
+      }, { timeoutMs: 400 });
+    }, 400);
+  }
+  // splash(tone, word, { onPeak }): resolves with the sequence result. onPeak is called exactly once, at the landing, or when the sequence ends if it never got there.
+  function splash(tone, word, o = {}) {
     const el = $('#splash');
-    if (!el) return;
-    skipped = false;
-    const slab = $('#spSlab'), burst = $('#spBurst'), w = $('#spWord');
-    el.dataset.tone = tone;
-    w.textContent = word;
-    el.hidden = false;
-    const hold = (ms) => run(slab, [{ opacity: 1 }, { opacity: 1 }], { duration: ms, fill: 'both' });
-    try {
-      if (mode === 'calm' || !hasAnimate()) {
-        await run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.calmIn, easing: 'linear', fill: 'both' });
-        await hold(MOTION.splashHold + MOTION.splashIn - MOTION.calmIn);
-        await run(el, [{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.calmOut, easing: 'linear', fill: 'both' });
+    let peaked = false;
+    const peak = () => { if (peaked) return; peaked = true; try { if (o.onPeak) o.onPeak(); } catch (e) { /* the caller guards its own work */ } };
+    if (!el) { peak(); return Promise.resolve({ name: 'splash', status: 'none', ms: 0 }); }
+    return cho.enqueue('splash', async (h) => {
+      hnd = h;
+      skipped = false;
+      const lite = mode === 'lite', calm = mode === 'calm' || !hasAnimate();
+      const slab = $('#spSlab'), burst = $('#spBurst'), w = $('#spWord');
+      let pk = 0;
+      h.onSettle(() => { hnd = null; el.hidden = true; el.style.opacity = ''; spFrags.forEach((d) => { d.style.display = ''; }); });
+      h.onSettle(() => { clearTimeout(pk); peak(); });
+      el.dataset.tone = tone;
+      w.textContent = word;
+      if (!calm) splashBuild();
+      el.style.opacity = '0';
+      el.hidden = false;
+      await frames(2);
+      if (calm) {
+        const tin = MOTION.calmIn, th = MOTION.splashHold + MOTION.splashIn - MOTION.calmIn, tot = tin + th + MOTION.calmOut;
+        pk = setTimeout(() => raf(peak), tin);
+        await run(el, [{ opacity: 0 }, { opacity: 1, offset: tin / tot }, { opacity: 1, offset: (tin + th) / tot }, { opacity: 0 }], { duration: tot, easing: 'linear', fill: 'forwards' });
         return;
       }
-      buildBurst(burst);
-      const frags = FRAG.map((f, i) => {
-        const d = doc.createElement('i');
-        d.className = 'sp-frag ' + (f[2] ? 'a' : 'b') + ' f' + (i % 3);
-        el.appendChild(d);
-        return [d, f];
-      });
+      const T3 = lite ? LITE : MOTION, tin = T3.splashIn, th = T3.splashHold, tot = tin + th + T3.splashOut, a = tin / tot, b = (tin + th) / tot;
       const R = Math.max(220, Math.min(stage.clientWidth, 1200) * 0.3);
-      const total = MOTION.splashIn + MOTION.splashHold;
-      await Promise.all([
-        run(slab, [{ transform: 'translateX(-14%) scale(1.9)', opacity: 0 }, { transform: 'translateX(0) scale(1)', opacity: 1 }], { duration: MOTION.splashIn, easing: MOTION.easeBack, fill: 'both' })
-          .then(() => hold(MOTION.splashHold))
-          .then(() => Promise.all([run(slab, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(8%) scale(.96)', opacity: 0 }], { duration: MOTION.splashOut, fill: 'both' }), run(el, [{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.splashOut, easing: 'linear', fill: 'both' })])),
-        run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.splashIn, easing: 'linear', fill: 'backwards' }),
-        run(burst, [{ transform: 'scale(.25) rotate(-12deg)', opacity: 1 }, { transform: 'scale(1) rotate(0deg)', opacity: 0.9, offset: 0.45 }, { transform: 'scale(1.3) rotate(0deg)', opacity: 0 }], { duration: total, easing: MOTION.easeOut, fill: 'both' }),
-        ...frags.map(([d, f], i) => run(d, [{ transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 }, { transform: 'translate(' + f[0] * R + 'px,' + f[1] * R * 0.6 + 'px) rotate(' + (i % 2 ? 140 : -140) + 'deg) scale(.4)', opacity: 0 }], { duration: 380, delay: 40 + i * 6, fill: 'both' })),
-      ]);
-    } finally {
-      $$('.sp-frag', el).forEach((d) => d.remove());
-      el.hidden = true;
-    }
+      const nf = lite ? LITE.frags : spFrags.length;
+      spFrags.forEach((d, i) => { d.style.display = i < nf ? '' : 'none'; });
+      pk = setTimeout(() => raf(peak), tin);
+      const parts = [
+        run(el, [{ opacity: 0 }, { opacity: 1, offset: a }, { opacity: 1, offset: b }, { opacity: 0 }], { duration: tot, easing: 'linear', fill: 'forwards' }),
+        run(slab, [{ transform: 'translateX(-14%) scale(1.9)', opacity: 0, easing: MOTION.easeBack }, { transform: 'none', opacity: 1, offset: a }, { transform: 'none', opacity: 1, offset: b, easing: MOTION.easeOut }, { transform: 'translateX(8%) scale(.96)', opacity: 0 }], { duration: tot, easing: 'linear', fill: 'forwards' }),
+      ];
+      if (!lite) {
+        parts.push(run(burst, [{ transform: 'scale(.25) rotate(-12deg)', opacity: 1 }, { transform: 'scale(1) rotate(0deg)', opacity: 0.9, offset: 0.45 }, { transform: 'scale(1.3) rotate(0deg)', opacity: 0 }], { duration: tin + th, easing: MOTION.easeOut, fill: 'forwards' }));
+      }
+      spFrags.slice(0, nf).forEach((d, i) => {
+        const f = FRAG[i];
+        parts.push(run(d, [{ transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 }, { transform: 'translate(' + f[0] * R + 'px,' + f[1] * R * 0.6 + 'px) rotate(' + (i % 2 ? 140 : -140) + 'deg) scale(.4)', opacity: 0 }], { duration: lite ? 300 : 380, delay: 40 + i * 6, fill: 'both' }));
+      });
+      await Promise.all(parts);
+    }, { timeoutMs: 1500 });
   }
 
   const T = {
@@ -386,6 +510,12 @@ export function createMotion(doc = document) {
         run(st, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOTION.zoomIn, delay: MOTION.zoomOut }), ...dossier(st, MOTION.zoomOut)]);
       c.swap();
     },
+    // Lite: one short cover and uncover, nothing else (no stagger, flash, dossier or marks)
+    async lite(sf, st, c) {
+      const ang = st.dataset.shear;
+      await cover(ang, LITE.cover); c.swap();
+      await uncover(ang, LITE.uncover);
+    },
     async fade(sf, st, c) {
       if (sf !== st) await run(sf, [{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.calmOut, fill: 'forwards', easing: 'linear' });
       c.swap(); showFinal();
@@ -410,29 +540,36 @@ export function createMotion(doc = document) {
     get mode() { return mode; },
     setMode(m) {
       const was = mode;
-      mode = m === 'calm' ? 'calm' : 'full';
+      mode = m === 'calm' ? 'calm' : m === 'lite' ? 'lite' : 'full';
       if (app) app.dataset.motion = mode;
-      if (mode === 'calm') { stopAmbient(); item = []; } else if (was === 'calm') ambient(app && app.dataset ? app.dataset.screen : null);
+      if (mode === 'calm') { stopAmbient(); item = []; } else if (was !== mode) ambient(app && app.dataset ? app.dataset.screen : null);
     },
     enabled: hasAnimate,
-    keyFor(kind) { return mode === 'calm' ? 'fade' : phone() && kind === 'zoom' ? 'wipe' : kind; },
+    keyFor(kind) { return mode === 'calm' ? 'fade' : mode === 'lite' ? (kind === 'entrance' ? 'fade' : 'lite') : phone() && kind === 'zoom' ? 'wipe' : kind; },
     async run(kind, sf, st, ctx) {
       // The loops are FROZEN (paused, timers and pointer stopped), not cancelled, while the screen leaves: a cancelled animation demotes its layer, and the
       // whole scene would be re-rastered into the screen layer in the transition first frame (measured: a 480 ms frame on home>dash). The next ambient() call cancels them, after the transition has been reported.
-      freeze(); item = []; ambScreen = null; resetLayers(); skipped = false; stats.n = 0; // ambScreen null: a hover while leaving home starts nothing
+      freeze(); item = []; ambScreen = null; // ambScreen null: a hover while leaving home starts nothing
       const key = this.keyFor(kind);
-      await T[key](sf, st, ctx);
+      // One foreground sequence at a time: if a splash is still running, this waits for it to settle (it never overlaps it).
+      const res = await cho.enqueue('transition:' + key, async (h) => {
+        hnd = h; h.onSettle(() => { hnd = null; });
+        resetLayers(); skipped = false; stats.n = 0;
+        await T[key](sf, st, ctx);
+      }, { timeoutMs: 1300 });
+      if (res.status === 'error' || res.status === 'timeout') throw new Error('motion ' + res.status);
     },
     skip,
     cleanup: resetLayers,
-    pop, slideIn, splash,
+    pop, slideIn, splash, splashWarm,
+    get busy() { return cho.busy; }, get active() { return cho.active; },
     ambient, stopAmbient: () => { stopAmbient(); item = []; ambScreen = null; }, shake,
     // the selected menu item changed (hover or focus): move its glint and jitter
     // and the item throws a small halftone burst
     focusItem(el) {
       if (ambScreen !== 'home') return;
       itemLoop(el);
-      const hb = ambientOn() && el && el.querySelector ? el.querySelector('.hb') : null;
+      const hb = rich() && ambientOn() && el && el.querySelector ? el.querySelector('.hb') : null;
       once(hb, [{ opacity: 0.95, scale: '0.25' }, { opacity: 0.9, scale: '0.8', offset: 0.4 }, { opacity: 0, scale: '1.45' }], { duration: 360, easing: MOTION.easeOut });
     },
     // the tab is hidden or shown again: pause or resume the loops, stop the timers while hidden and start them again when shown

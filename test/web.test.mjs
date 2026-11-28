@@ -504,7 +504,7 @@ test('keyboard and focus: the Esc-then-Tab flag clears on blur; no focus ring on
   assert.match(app, /classList\.remove\('noring'\)/, 'and comes back on the first key');
   assert.match(app, /addEventListener\('keydown'[^;]*noring|function showRing/, 'first key shows the ring');
   assert.match(read('css/theme.css'), /\.noring:focus-visible\s*\{[^}]*outline:\s*none/);
-  assert.match(app, /function showCase[\s\S]*?(pzEditor|pzAnswer)[\s\S]*?\.focus\(/, 'a new case focuses its input');
+  assert.match(app, /function focusCase[\s\S]*?(pzEditor|pzAnswer)[\s\S]*?\.focus\(/, 'a new case focuses its input');
 });
 
 test('home layout (Slice Gate S7): title box top-left, menu bottom-left, the scene fills the sky above the old horizon', () => {

@@ -40,7 +40,7 @@
 
 /* home: a night skyline in perspective. The scene is a stack of layers (js/screens.js buildScene); motion.js moves them. */
 .scene{inset:0;width:100%;height:100%;display:block;overflow:hidden;overflow:clip;background:var(--black)}
-.lyr{position:absolute;top:0;left:-4%;width:108%;height:100%;display:block;overflow:visible}
+.lyr{position:absolute;top:0;left:-7%;width:114%;height:100%;display:block;overflow:visible}
 .scene .sky{fill:url(#rhSky)}
 .scene .s0{stop-color:#06030d}.scene .s1{stop-color:#1b0f40}.scene .s2{stop-color:#5b37bd}
 .scene .glow{fill:url(#rhGlow)}
@@ -64,7 +64,7 @@
 .beam{position:absolute;bottom:47%;width:15%;height:52%;transform-origin:50% 100%;pointer-events:none;background:linear-gradient(to top,rgba(255,255,255,.32),rgba(255,255,255,0));clip-path:polygon(47% 100%,53% 100%,100% 0,0 0)}
 .beam.b1{left:14%}.beam.b2{left:64%}
 /* depth rigs: one per layer; the pointer parallax moves a rig (translate, set by motion.js), the idle drift and entrance move the layer inside it */
-.rig{position:absolute;inset:0}
+.rig{position:absolute;inset:-2% 0}
 .lyr.tw{height:30%}
 .lyr.fgl{top:auto;bottom:0;height:36%}
 .scene .mglow{fill:url(#rhMg);opacity:.55}
@@ -89,6 +89,8 @@
 .pls.r{background:radial-gradient(circle at 50% 50%,#fff 0 8%,#ff8da3 12% 22%,rgba(255,51,88,.5) 42%,rgba(255,51,88,0) 70%)}
 .pls.r::before{background:linear-gradient(to top,rgba(255,120,150,.9),rgba(255,51,88,0))}
 .app[data-motion=calm] .pls{display:none}
+.app[data-motion=lite] .pls{display:none}
+.app[data-motion=lite] .cs .cd:nth-of-type(2n){display:none}
 .app[data-motion=calm] .slash{display:none}
 /* calling card: a slanted white / red / purple blade with a halftone trail; rests off screen, motion.js slides it across now and then */
 .slash{position:absolute;top:-30%;bottom:-30%;left:0;width:70%;pointer-events:none;translate:-150% 0;rotate:-8deg}
