@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<!-- QUIPU faint backdrop for the inner screens: one still picture, no animation, drawn once and cached by the browser (css .bd). Highest element opacity .07;
+     dev/contrast.mjs reads the opacity and colour of every element below and checks body text against the brightest pixel. -->
+<defs>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="2.6" fill="#8B5CFF"/></pattern>
+<linearGradient id="fadeL" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="m"><rect width="1600" height="900" fill="url(#fadeL)"/></mask>
+</defs>
+<rect width="1600" height="900" fill="url(#dots)" opacity=".07" mask="url(#m)"/>
+<g opacity=".03" fill="#FFFFFF"><polygon points="1180,0 1260,0 760,900 680,900"/><polygon points="1330,0 1352,0 852,900 830,900"/></g>
+<g opacity=".07" fill="#8B5CFF"><polygon points="1420,0 1600,0 1600,60 1260,900 1130,900"/><polygon points="-40,640 120,640 -40,900"/></g>
+<g fill="none" stroke="#8B5CFF" stroke-width="3" stroke-linecap="round" opacity=".07">
+<path d="M-40,22Q800,120 1640,22" stroke-width="5"/>
+<path d="M300,64Q310,230 296,420"/><path d="M780,102Q770,300 790,560"/><path d="M1210,86Q1224,260 1204,380"/>
+</g>
+<g fill="#8B5CFF" opacity=".07"><circle cx="302" cy="190" r="7"/><circle cx="298" cy="330" r="6"/><circle cx="778" cy="260" r="8"/><circle cx="786" cy="430" r="6"/><circle cx="1216" cy="190" r="7"/></g>
+</svg>

@@ -387,7 +387,7 @@ export function createMotion(doc = document) {
   // shown at opacity 0 and two frames are waited out (so style, layout, raster and layer promotion are done before the first animated frame), then ONE
   // animation per part runs on a single timeline (no chained animations, so no gap between a fade-in and a fade-out). The sequence settles by finishing and
   // cancelling every animation, then hides the layer. onPeak runs once, when the slab lands (under the dimmed screen), so the next case is built there.
-  let spBuilt = false, spFrags = [], spWarmed = false;
+  let spBuilt = false, spFrags = [];
   const FRAG = [[-1, -.5, 1], [1, -.6, 0], [-.7, .8, 1], [.9, .7, 0], [0, -1, 1], [-1.1, .1, 0], [1.1, .15, 1], [.3, 1, 0], [-.4, -.95, 0], [.6, -.9, 1]];
   function splashBuild() {
     const el = $('#splash'), burst = $('#spBurst');
@@ -405,20 +405,9 @@ export function createMotion(doc = document) {
     });
     try { if (doc.fonts && doc.fonts.load) doc.fonts.load('16px Anton', 'CRACKEDBUSTED').catch(() => {}); } catch (e) { /* a nicety */ }
   }
-  // Once per page, while the player is on the case screen and nothing else is moving: build the DOM and take the layer through two frames at opacity 0.
+  // On the case screen: build the splash DOM (burst, ten fragments) and load its font now, so the first splash builds nothing. (A hidden layer pass was tried and dropped: it unhid the splash, which the clickthrough counted as a splash, and it showed no gain in start time.)
   function splashWarm() {
     splashBuild();
-    if (spWarmed || !hasAnimate() || mode === 'calm') return;
-    later(() => {
-      const el = $('#splash');
-      if (!el || cho.busy) return;
-      spWarmed = true;
-      cho.enqueue('splash-warm', async (h) => {
-        el.style.opacity = '0'; el.hidden = false;
-        h.onSettle(() => { el.hidden = true; el.style.opacity = ''; });
-        await frames(2);
-      }, { timeoutMs: 400 });
-    }, 400);
   }
   // splash(tone, word, { onPeak }): resolves with the sequence result. onPeak is called exactly once, at the landing, or when the sequence ends if it never got there.
   function splash(tone, word, o = {}) {

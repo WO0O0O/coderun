@@ -10,7 +10,7 @@ import { renderSite } from './site-pages.mjs';
 
 // [folder, filename pattern]. '' is the repo root (files only, no recursion).
 export const ALLOW = [
-  ['', /^(index|404|privacy)\.html$|^(favicon|icons)\.svg$|^robots\.txt$|^og-image\.png$/],
+  ['', /^(index|404|privacy)\.html$|^(favicon|icons|backdrop)\.svg$|^robots\.txt$|^og-image\.png$/],
   ['css', /^[a-z-]+\.css$/],
   ['js', /^[a-z-]+\.js$/],
   ['data', /^puzzles\.json$/],

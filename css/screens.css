@@ -410,3 +410,5 @@ table.rd{font:inherit;color:inherit;border-collapse:collapse;width:100%;font-var
   .btn{padding:12px 28px;font-size:24px}
   .howl li{font-size:18px;padding:12px 20px}
 }
+/* faint backdrop on the inner screens: one still svg (halftone dots, diagonal slashes, three dim cords), cached by the browser; identical in Full, Lite and Calm */
+.bd::before{content:"";position:absolute;left:calc(50% - 50vw);width:100vw;top:0;bottom:0;z-index:-1;pointer-events:none;background:url(../backdrop.svg) center/cover no-repeat}

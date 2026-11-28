@@ -27,6 +27,17 @@ const pairs = [
   ['hue number on white (reason numbers, display 34 px)', hue, white, 'display'],
   ['white display text on hue (large only)', white, hue, 'display'],
 ];
+// The faint backdrop (backdrop.svg) sits behind the inner screens. Worst case for text that is not on a slab: the brightest element of the picture, white at the highest
+// opacity found in the file, over black. Body text (white at 70 percent, hue) must still pass 4.5 there.
+const bd = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'backdrop.svg'), 'utf8');
+// Brightest pixel of the picture: every element that carries an opacity, with its own colour (the first hex fill or stroke on it, else the dot colour), over black.
+const els = [...bd.matchAll(/<(?:g|rect|path|circle|polygon)\b[^>]*?(?<![-\w])opacity="([\d.]+)"[^>]*>/g)].map((m) => ({ op: Number(m[1]), col: (m[0].match(/(?:fill|stroke)="(#[0-9A-Fa-f]{6})"/) || [0, '#8B5CFF'])[1] }));
+const maxOp = Math.max(...els.map((e) => e.op));
+const worst = els.map((e) => parse(e.col).slice(0, 3).map((c, i) => Math.round(c * e.op + black[i] * (1 - e.op)))).sort((a, b) => lum(b) - lum(a))[0];
+const hex = (c) => '#' + c.map((x) => x.toString(16).padStart(2, '0')).join('');
+pairs.push(['white at 70 percent on the brightest backdrop pixel (' + hex(worst) + ', highest opacity ' + maxOp + ')', mix(tok('w70'), hex(worst)), worst, 'text']);
+pairs.push(['white text on the brightest backdrop pixel', white, worst, 'text']);
+pairs.push(['hue text on the brightest backdrop pixel', hue, worst, 'text']);
 let bad = 0;
 for (const [d, fg, bg, need] of pairs) {
   const r = ratio(fg, bg), min = need === 'text' ? 4.5 : 3;

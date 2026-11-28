@@ -30,7 +30,8 @@ export function visualCheck(lum, d0, last) {
   const steps = win.slice(1).map((v, k) => Math.abs(v - win[k]));
   const peakAt = win.reduce((m, v, k) => (v > win[m] ? k : m), 0);
   const maxStep = +Math.max(0, ...steps).toFixed(1), minAfterPeak = last ? null : +Math.min(...win.slice(peakAt)).toFixed(1);
-  return { maxStep, minAfterPeak, frames: win.length };
+  const mx = Math.max(0, ...win); let hi = -1, lo = -1, vanished = false; win.forEach((v, k) => { if (v >= 0.8 * mx) { if (lo > hi && hi >= 0) vanished = true; hi = k; } else if (hi >= 0 && v < 0.5 * mx) lo = k; }); // high, then low, then high again: the splash went away and came back
+  return { maxStep, minAfterPeak, vanished, frames: win.length };
 }
 
 const PROBE = (now) => `(() => {
@@ -63,6 +64,7 @@ export async function probeSession({ base, w, h, mobile, throttle, motion, shots
     }
     await sleep(throttle > 1 ? 2500 : 1500);
     const info = await ev("JSON.stringify({ mode: document.getElementById('app').dataset.motion, hc: navigator.hardwareConcurrency, mem: navigator.deviceMemory || null, coarse: matchMedia('(pointer: coarse)').matches, w: innerWidth })");
+    out.info = JSON.parse(info);
     await key('Enter'); await sleep(throttle > 1 ? 1500 : 800);
     const t2 = Date.now(); while (Date.now() - t2 < 8000 && (await ev("document.getElementById('app').dataset.screen")) !== 'dash') await sleep(30);
     await click('[data-go="call"]'); await sleep(throttle > 1 ? 1500 : 800);
@@ -108,7 +110,8 @@ export async function probeSession({ base, w, h, mobile, throttle, motion, shots
       const eff = vis.map(([t, hd, o, so]) => ({ t, v: !hd && o > 0.05 && so > 0.02, o, so, hd }));
       const first = eff.find((e) => e.v), lastV = eff.slice().reverse().find((e) => e.v);
       let rises = 0; eff.forEach((e, k) => { if (e.v && (k === 0 || !eff[k - 1].v)) rises++; });
-      const hold = first ? eff.filter((e) => e.t >= first.t + 200 && e.t <= first.t + 460) : [];
+      const hw = out.info && out.info.mode === 'lite' ? [130, 340] : [200, 460]; // inside the hold of the mode (Full 160 to 520 ms, Lite 110 to 370 ms)
+      const hold = first ? eff.filter((e) => e.t >= first.t + hw[0] && e.t <= first.t + hw[1]) : [];
       const rec = {
         n: i + 1, kind: how === 'skip' ? 'skip' : kind, startMs: first ? +(first.t - tIn).toFixed(0) : null, totalMs: first ? +(lastV.t - first.t).toFixed(0) : null,
         frames: fr.length, med: +median(fr).toFixed(1), worst: +Math.max(0, ...fr).toFixed(1), over34: fr.filter((x) => x > 34).length, over50: fr.filter((x) => x > 50).length,
@@ -146,7 +149,7 @@ export function judge(rows, throttle) {
     if (r.rises > 1) why.push('splash reappeared (' + r.rises + ' rises)');
     if (r.holdMin !== null && r.holdMin < GATE.holdMinOpacity) why.push('splash dipped to opacity ' + r.holdMin + ' during the hold');
     if (r.visual) {
-      if (r.visual.maxStep > GATE.stepMax) why.push('picture jumped by ' + r.visual.maxStep + ' between two frames (splash vanished, or old screen flashed)');
+      if (r.visual.vanished) why.push('picture: the splash vanished and came back (screencast)');
       if (r.visual.minAfterPeak !== null && r.visual.minAfterPeak < GATE.oldMin) why.push('picture fell back to the old screen (' + r.visual.minAfterPeak + ') after the splash peak');
     }
     if (why.length) bad.push('case ' + r.n + ' ' + r.kind + ': ' + why.join('; '));

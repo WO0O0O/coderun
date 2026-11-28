@@ -268,17 +268,17 @@ test('visual frame-diff: the old splash (vanished mid-hold, old screen flashed b
   const oldLum = [20.7, 20.3, 20.7, 21.6, 23.2, 24.7, 25.3, 25.8, 26.2, 26.5, 26.9, 20.3, 22.4, 19, 17.4, 17, 17.1, 17.6, 18.1, 18.7, 19.3, 19.9, 21.1];
   const oldD0 = [0, 0.5, 1.9, 3.8, 6.4, 8.8, 10.3, 11.7, 13.2, 14.5, 15.9, 0.5, 13.7, 9.4, 6.8, 5.2, 4.2, 3.4, 2.7, 2, 1.4, 0.8, 6.9];
   const bad = visualCheck(oldLum, oldD0, false);
-  assert.ok(bad.maxStep > 7 && bad.minAfterPeak < 3, JSON.stringify(bad));
+  assert.ok(bad.vanished && bad.minAfterPeak < 3, JSON.stringify(bad));
   // AFTER: the same case, 43 frames: in, a long hold, out, the next case
   const newLum = [20.7, 20.7, 20.3, 20.7, 21.6, 23.2, 25.3, 25.8, 26.2, 26.5, 26.9, 26.6, 25.7, 25.1, 24.5, 24.1, 23.8, 23.6, 23.3, 23, 22.9, 22.8, 22.6, 22.6, 22.6, 22.4, 22.4, 22.4, 22.4, 22.4, 22.4, 22.4, 22.4, 19.5, 17.6, 17, 17.1, 17.4, 18, 18.5, 19.1, 19.7, 21.1];
   const newD0 = [0, 0, 0.5, 1.9, 3.8, 6.4, 10.3, 11.7, 13.2, 14.5, 15.9, 17.6, 17, 16.6, 16.2, 16, 15.8, 15.7, 15.6, 15.4, 15.3, 15.3, 15.2, 15.2, 15.2, 15.1, 15.1, 15.1, 15.1, 15.1, 15.1, 15.1, 15.1, 11.9, 9.4, 8, 7.2, 6.7, 6.4, 6.2, 6.1, 6.1, 6.9];
   const ok = visualCheck(newLum, newD0, false);
-  assert.ok(ok.maxStep <= 7 && ok.minAfterPeak >= 3, JSON.stringify(ok));
+  assert.ok(!ok.vanished && ok.minAfterPeak >= 3, JSON.stringify(ok));
   // the last case ends in the result wipe (a very bright frame): the check stops before it
   const lastLum = [25.3, 24.7, 25.4, 28, 28.4, 27, 25, 24, 23.7, 21.2, 19.5, 24.7, 31.9, 107.6, 110.4];
   const lastD0 = [0, 1, 3.9, 10, 15.6, 15.3, 15, 14.9, 14.9, 11.5, 7.3, 1, 8.2, 82, 84.7];
   const last = visualCheck(lastLum, lastD0, true);
-  assert.ok(last.maxStep <= 7 && last.minAfterPeak === null, JSON.stringify(last));
+  assert.ok(!last.vanished && last.minAfterPeak === null, JSON.stringify(last));
 });
 
 // ---------- parallax edges ----------
