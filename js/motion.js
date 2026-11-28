@@ -55,9 +55,12 @@ export function createChoreographer({ timeoutMs = 1500, setT = setTimeout, clear
     const h = {
       name: c.name,
       get skipped() { return c.skipped; },
+      get ended() { return c.ended; },
+      // alive(p): settles like p, but never once the sequence has ended. A body that outlived its timeout stops at its next await, so it can no longer run(), swap() or track into the next sequence.
+      alive(p) { return new Promise((res, rej) => { Promise.resolve(p).then((v) => { if (!c.ended) res(v); }, (e) => { if (!c.ended) rej(e); }); }); },
       track(a) { if (a) { if (c.ended) attempt(() => a.cancel()); else c.tracked.push(a); } return a; },
-      onSettle(fn) { c.cleanups.push(fn); },
-      onSkip(fn) { c.skipHooks.push(fn); },
+      onSettle(fn) { if (!c.ended) c.cleanups.push(fn); },
+      onSkip(fn) { if (!c.ended) c.skipHooks.push(fn); },
     };
     let timer;
     const timeout = new Promise((r) => { timer = setT(() => r('timeout'), c.timeoutMs); });
@@ -96,12 +99,26 @@ export function createChoreographer({ timeoutMs = 1500, setT = setTimeout, clear
 export const RIG_AMP = { back: 5, ht: 9, far: 13, mid: 19, cb: 25, near: 33, cf: 45, fg: 64 };
 export const DRIFT = { back: 8, far: 16, mid: 34, cb: 44, near: 48, cf: 56, fg: 56 };
 export const PAR_MARGIN = 3;
+// The cord layers swing and sway as a shear (skewX) about a point near their top (css .cg: height 86.67 percent of the rig, origin 5 percent down). SKEW is the largest angle in degrees
+// (the swing-out after the drop); the bottom edge of the layer moves sideways by tan(angle) times its distance from the origin, and that must fit in the overscan too.
+export const SKEW = { cb: 2.2, cf: 3.4 };
+export const CORD = { h: 0.8667, origin: 0.05 };
 // sceneW, sceneH: the scene box. lyrW: the layer width; rigH: the rig height (both measured). Returns the largest pointer offset in px for x and y.
-export function parLimits(name, sceneW, sceneH, lyrW, rigH) {
-  const amp = RIG_AMP[name] || 0, half = (DRIFT[name] || 0) / 2;
-  const availX = Math.max(0, (lyrW - sceneW) / 2 - half - PAR_MARGIN);
+// Budget per layer side: over (overscan minus the margin) = skew shift + half the idle drift + pointer travel. Priority: the skew (scaled down by `skew`, 0..1, when it alone does
+// not fit, as on a phone), then the drift (cut to what is left), then the pointer travel. Returns { x, y, skew, drift }.
+export function parPlan(name, sceneW, sceneH, lyrW, rigH) {
+  const amp = RIG_AMP[name] || 0;
+  const over = Math.max(0, (lyrW - sceneW) / 2 - PAR_MARGIN);
+  const skewPx = SKEW[name] ? Math.tan((SKEW[name] * Math.PI) / 180) * (1 - CORD.origin) * CORD.h * rigH : 0;
+  const skew = skewPx > over ? over / skewPx : 1;
+  const left = Math.max(0, over - skewPx * skew);
+  const drift = Math.min(DRIFT[name] || 0, 2 * left);
   const availY = Math.max(0, (rigH - sceneH) / 2 - PAR_MARGIN);
-  return { x: Math.min(amp, availX), y: Math.min(amp * 0.45, availY) };
+  return { x: Math.min(amp, Math.max(0, left - drift / 2)), y: Math.min(amp * 0.45, availY), skew, drift };
+}
+export function parLimits(name, sceneW, sceneH, lyrW, rigH) {
+  const p = parPlan(name, sceneW, sceneH, lyrW, rigH);
+  return { x: p.x, y: p.y };
 }
 
 export function createMotion(doc = document) {
@@ -132,7 +149,8 @@ export function createMotion(doc = document) {
     running.push(a);
     if (hnd) hnd.track(a);
     const hang = new Promise((r) => setTimeout(r, (o.duration || 0) + (o.delay || 0) + MOTION.hangGuard));
-    return Promise.race([a.finished.then(() => a, () => a), hang]);
+    const done = Promise.race([a.finished.then(() => a, () => a), hang]);
+    return hnd ? hnd.alive(done) : done; // a body of an ended sequence never resumes from this
   }
   const skip = () => { skipped = true; cho.skip(); running.slice().forEach((a) => { try { a.finish(); } catch (e) { /* already ended */ } }); };
   function kids(root, max, base, dur) {
@@ -193,6 +211,12 @@ export function createMotion(doc = document) {
     if (pmove) { try { doc.removeEventListener('pointermove', pmove); } catch (e) { /* gone */ } pmove = null; }
     if (praf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(praf);
     praf = 0;
+  }
+  // The real layer sizes (one layout read) give each layer its skew factor and idle drift, clamped to the overscan (see parPlan). Touch and phones have no pointer travel but still drift.
+  function planFor(n) {
+    const sc = $('#scene'), lyr = $('[data-lyr="' + n + '"]'), rig = lyr && lyr.parentElement, sw = sc && sc.clientWidth;
+    if (!sw || !lyr || !rig || !lyr.offsetWidth) return { x: 0, y: 0, skew: 1, drift: DRIFT[n] || 0 };
+    return parPlan(n, sw, sc.clientHeight, lyr.offsetWidth, rig.offsetHeight);
   }
   function parStart() {
     parStop();
@@ -331,7 +355,7 @@ export function createMotion(doc = document) {
       // idle drift: the far layers barely move, the near ones most (the layers are 114 percent wide, so the spare 7 percent each side hides the edges; DRIFT plus the parallax travel is clamped to it, see parLimits)
       const lite = mode === 'lite';
       (lite ? [['mid', 32000], ['near', 26000]] : [['back', 52000], ['far', 40000], ['mid', 32000], ['cb', 29000], ['near', 26000], ['cf', 23000], ['fg', 21000]]).forEach(([n, ms]) => {
-        const d = DRIFT[n];
+        const plan = planFor(n), d = plan.drift;
         loop($('[data-lyr="' + n + '"]'), [{ translate: d / 2 + 'px 0' }, { translate: -d / 2 + 'px 0' }], { duration: ms, direction: 'alternate' });
       });
       if (lite) { itemLoop($('.mi.cur')); return; } // Lite: no twinkle, cord sway, pulses, pointer parallax, searchlights, haze or timed events
@@ -339,7 +363,8 @@ export function createMotion(doc = document) {
       loop($('[data-lyr="twA"]'), [{ opacity: 1 }, { opacity: 0.3 }], { duration: 2300, direction: 'alternate' });
       loop($('[data-lyr="twB"]'), [{ opacity: 0.3 }, { opacity: 1 }], { duration: 1900, direction: 'alternate' });
       // cords: after the drop they swing out and settle (finite, decaying), then sway for good; a shear about the top rope, so the tops do not move
-      [['cb', 0.9, 5600, 2.2], ['cf', 1.5, 4300, 3.4]].forEach(([n, a, ms, sw]) => {
+      [['cb', 0.9, 5600], ['cf', 1.5, 4300]].forEach(([n, a0, ms]) => {
+        const f = planFor(n).skew, sw = SKEW[n] * f, a = a0 * f; // the angles shrink on a layer whose overscan cannot hold the full swing (parPlan)
         const el = $('[data-lyr="' + n + '"]'), k = (v) => 'skewX(' + v.toFixed(2) + 'deg)', e = 'ease-in-out';
         once(el, [{ transform: k(0), easing: e }, { transform: k(sw), offset: 0.2, easing: e }, { transform: k(-sw * 0.7), offset: 0.42, easing: e }, { transform: k(sw * 0.45), offset: 0.62, easing: e }, { transform: k(-sw * 0.25), offset: 0.8, easing: e }, { transform: k(-a) }], { duration: 1600, easing: 'linear' });
         loop(el, [{ transform: k(-a) }, { transform: k(a) }], { duration: ms, direction: 'alternate', delay: 1600 });
@@ -428,7 +453,7 @@ export function createMotion(doc = document) {
       if (!calm) splashBuild();
       el.style.opacity = '0';
       el.hidden = false;
-      await frames(2);
+      await h.alive(frames(2));
       if (calm) {
         const tin = MOTION.calmIn, th = MOTION.splashHold + MOTION.splashIn - MOTION.calmIn, tot = tin + th + MOTION.calmOut;
         pk = setTimeout(() => raf(peak), tin);
@@ -544,7 +569,7 @@ export function createMotion(doc = document) {
       const res = await cho.enqueue('transition:' + key, async (h) => {
         hnd = h; h.onSettle(() => { hnd = null; });
         resetLayers(); skipped = false; stats.n = 0;
-        await T[key](sf, st, ctx);
+        await T[key](sf, st, Object.assign({}, ctx, { swap: () => { if (!h.ended) ctx.swap(); } }));
       }, { timeoutMs: 1300 });
       if (res.status === 'error' || res.status === 'timeout') throw new Error('motion ' + res.status);
     },

@@ -64,3 +64,20 @@ export function splashFor(verdict) {
   if (verdict === 'miss') return { word: 'BUSTED', tone: 'miss' };
   throw new Error('unknown verdict: ' + verdict);
 }
+
+// The next case is built ONCE, at the splash peak. fill() builds it, lock() keeps the inputs locked afterwards. If fill throws, failed is true and the caller shows the error
+// screen instead of unlocking the inputs of a case that is not there. skip() says the view is gone or the run is done: nothing to build.
+export function createPeakBuild({ fill, lock, skip = () => false }) {
+  let built = false, failed = false;
+  return {
+    build() {
+      if (built) return;
+      built = true;
+      if (skip()) return;
+      try { fill(); } catch (e) { failed = true; }
+      lock();
+    },
+    get built() { return built; },
+    get failed() { return failed; },
+  };
+}

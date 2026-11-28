@@ -6,7 +6,7 @@ import { createStore } from './store.js';
 import { langLabel, buildResult, streakInfo, dayNumberOf, puzzleFor, validDay, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
 import { RUN_SIZE } from '../engine/score.mjs';
 import { createSqlClient } from './sqlclient.js';
-import { newRun, answerCase, noteRun, canRun, isDone, skipCase, entryFrom, judgeSubmit, checkRead, splashFor, createPhase } from './play.js';
+import { newRun, answerCase, noteRun, canRun, isDone, skipCase, entryFrom, judgeSubmit, checkRead, splashFor, createPhase, createPeakBuild } from './play.js';
 import { weakSignals, judgeFrames, resolveMode, sampleFrames } from './quality.js';
 import { createWarm, scheduleIdle } from './warm.js';
 import { buildStatic, renderGrid, setEcho, applyCss, fillHome, fillDash, fillCall, fillReveal, fillShare, fillArch, fillSettings, fillErr } from './screens.js';
@@ -47,9 +47,9 @@ const S = {
   motion: null,
 };
 const mq = (q) => { try { return typeof matchMedia === 'function' && matchMedia(q).matches; } catch (e) { return false; } };
-// Weak-device signals: few cores or little memory start Auto in Lite at once; a small touch screen only makes the frame-budget test stricter.
+// Hardware hints (few cores, little memory, a small touch screen) only make the frame-budget test stricter; Auto starts in Full and Lite comes from measured frames only.
 const SIG = weakSignals({ cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, coarse: mq('(pointer: coarse)'), small: mq('(max-width: 700px)') });
-const modeFor = (pref) => resolveMode(pref, { reduced: mq('(prefers-reduced-motion: reduce)'), weak: SIG.hard });
+const modeFor = (pref) => resolveMode(pref, { reduced: mq('(prefers-reduced-motion: reduce)') });
 S.pref = store.state.prefs.motion;
 S.mode = modeFor(S.pref);
 $('#app').dataset.motion = S.mode;
@@ -110,6 +110,7 @@ function focusTo(to) {
   try { if (S.motion && S.motion.ambient) S.motion.ambient(to); } catch (e) { /* the loops are a nicety */ }
 }
 
+let visEpoch = 0; // counts tab switches: the frame-budget sample restarts when it changes
 let nTrans = 0; // transitions reported so far (the frame-budget sample is void if one happens)
 const router = createRouter({
   els,
@@ -163,18 +164,13 @@ async function afterAnswer(v, verdict, skipped) {
   setStatus(verdict === 'hit' ? 'Cracked.' : 'Busted.', verdict !== 'hit');
   // The next case is built ONCE, when the slab lands (under the dimmed screen, before the hold), never in the frame the splash ends. Inputs stay locked until the end.
   const done = isDone(v.run);
-  let built = false;
-  const build = () => {
-    if (built) return;
-    built = true;
-    if (S.view !== v || done) return;
-    fillCall(doc, Object.assign({ idx: Math.min(v.run.results.length, RUN_SIZE - 1), results: v.run.results }, v));
-    lockInputs(true);
-  };
+  const pb = createPeakBuild({ lock: () => lockInputs(true), skip: () => S.view !== v || done, fill: () => fillCall(doc, Object.assign({ idx: Math.min(v.run.results.length, RUN_SIZE - 1), results: v.run.results }, v)) });
+  const build = () => pb.build();
   try { if (S.motion && S.motion.splash) await S.motion.splash(sp.tone, sp.word, { onPeak: build }); } catch (e) { /* the splash is a nicety */ }
   S.splashing = false;
   build(); // no motion layer, or it failed: build now
   if (S.view !== v) return;
+  if (pb.failed) { fillErr(doc, 'load'); nav('err'); return; } // the next case could not be built: the error screen, the inputs stay locked
   if (done) { v.res = buildResult(v.entry); nav('reveal', { btn: $('#pzSubmit') }); } else { lockInputs(false); focusCase(); }
 }
 function commit(v, verdict, skipped) {
@@ -347,6 +343,7 @@ $('#menu').addEventListener('keydown', (e) => {
   m[(i + (e.key === 'ArrowDown' ? 1 : m.length - 1)) % m.length].focus();
 });
 doc.addEventListener('visibilitychange', () => {
+  visEpoch++;
   if (doc.hidden) $('#app').setAttribute('data-hidden', ''); else $('#app').removeAttribute('data-hidden');
   if (S.motion && S.motion.hidden) S.motion.hidden(doc.hidden);
 });
@@ -397,7 +394,7 @@ async function sampleHome() {
     await new Promise((r) => setTimeout(r, 900));
     const n0 = nTrans;
     if (router.cur !== 'home' || router.busy || doc.hidden) return;
-    const d = await sampleFrames((f) => requestAnimationFrame(f), () => performance.now());
+    const d = await sampleFrames((f) => requestAnimationFrame(f), () => performance.now(), undefined, { hidden: () => doc.hidden, epoch: () => visEpoch });
     S.quality = judgeFrames(d, SIG.soft);
     $('#app').dataset.quality = S.quality.weak ? 'weak' : S.quality.why;
     if (!S.quality.weak || n0 !== nTrans || router.cur !== 'home' || S.pref !== 'auto' || S.mode !== 'full' || doc.hidden) return;

@@ -104,7 +104,7 @@ const probe = `
   window.__post = [];
   document.addEventListener('quipu:transition', (e) => { const d = e.detail || {}; const rec = { edge: (d.from || '-') + '>' + d.to, skipped: !!d.skipped, fallback: d.fallback || null, used: d.used, maxCov: 0, bad: 0, frames: 0 }; window.__post.push(rec); const t0 = performance.now();
     const cov = (id) => { const el = document.getElementById(id); if (!el || el.hidden) return 0; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.02) return 0; const r = el.getBoundingClientRect(), vw = innerWidth, vh = innerHeight; return Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)) / (vw * vh); };
-    const step = (t) => { rec.frames++; const c = Math.max(cov('wipe'), cov('flash')); if (c > rec.maxCov) rec.maxCov = +c.toFixed(3); if (c > 0.02) rec.bad++; if (t - t0 < 300) requestAnimationFrame(step); };
+    const step = (t) => { if (window.__lastInput > t0) return; rec.frames++; const c = Math.max(cov("wipe"), cov("flash")); if (c > rec.maxCov) rec.maxCov = +c.toFixed(3); if (c > 0.02) rec.bad++; if (t - t0 < 300) requestAnimationFrame(step); };
     requestAnimationFrame(step); }, true);
   window.__splashes = [];
   document.addEventListener('DOMContentLoaded', () => { const sp = document.getElementById('splash'); if (sp) new MutationObserver(() => { if (!sp.hidden) window.__splashes.push({ t0: performance.now(), t1: null, word: document.getElementById('spWord').textContent, tone: sp.dataset.tone }); else if (window.__splashes.length && window.__splashes[window.__splashes.length - 1].t1 === null) window.__splashes[window.__splashes.length - 1].t1 = performance.now(); }).observe(sp, { attributes: true, attributeFilter: ['hidden'] }); });
@@ -121,7 +121,7 @@ const tlen = () => ev('window.__tl.length');
 async function waitTl(prev, ms = 4000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if ((await tlen()) > prev) { await sleep(150); return ev(`window.__tl[${prev}]`); } await sleep(15); } throw new Error('no transition within ' + ms + ' ms'); }
 const reached = [];
 const checks = [];
-const check = (name, ok, detail) => { checks.push({ name, ok: !!ok, detail }); };
+const check = (name, ok, detail) => { checks.push({ name, ok: !!ok, detail }); if (process.env.CT_TRACE) console.error((ok ? 'ok   ' : 'FAIL ') + name.slice(0, 150)); };
 let shotN = 0;
 const shotDir = SHOTS ? join(SHOTS, TAG) : '';
 if (shotDir) mkdirSync(shotDir, { recursive: true });

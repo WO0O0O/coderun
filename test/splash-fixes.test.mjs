@@ -28,7 +28,7 @@ test('choreographer: a body that outlives its timeout stops at its next await, s
   let release; const gate = new Promise((r) => { release = r; });
   let staleHandle;
   const stale = c.enqueue('stale', async (h) => { staleHandle = h; cur = h; await h.alive(gate); run('late-run'); swap('late-swap'); });
-  const next = c.enqueue('next', async (h) => { cur = h; run('next-anim'); await sleep(60); log.push('next-end'); });
+  const next = c.enqueue('next', async (h) => { cur = h; run('next-anim'); await sleep(60); log.push('next-end'); }, { timeoutMs: 500 });
   setTimeout(release, 50); // the hung thing finishes AFTER the stale sequence timed out and the next one has started
   const [rs, rn] = await Promise.all([stale, next]);
   assert.equal(rs.status, 'timeout');

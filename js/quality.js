@@ -1,11 +1,11 @@
 // Adaptive quality: decides whether this device should run Lite motion. Pure functions (no DOM), so they are unit-tested; app.js feeds them.
-// Static signals first (cheap, instant), then a MEASURED frame budget: the real test of a weak device is how it paints our own home screen.
+// Auto decides from MEASURED frames only: the real test of a weak device is how it paints our own home screen. Hardware hints never start Lite by themselves.
 export const SAMPLE = { ms: 1000, minFrames: 20, medianMax: 20, longMs: 32, longShare: 0.1, softMedianMax: 18.5, softLongShare: 0.08 };
 
-// hard: the hardware says weak (few cores, little memory), so start in Lite. soft: a small touch screen, which is not proof, so it only tightens the measurement.
+// soft: the hardware hints (few cores, little memory, a small touch screen) are not proof of a weak device, so they only tighten the measurement threshold (judgeFrames).
 export function weakSignals({ cores, memory, coarse, small } = {}) {
-  const hard = (typeof cores === 'number' && cores > 0 && cores <= 4) || (typeof memory === 'number' && memory > 0 && memory <= 4);
-  return { hard, soft: !hard && !!coarse && !!small };
+  const lowHw = (typeof cores === 'number' && cores > 0 && cores <= 4) || (typeof memory === 'number' && memory > 0 && memory <= 4);
+  return { soft: lowHw || (!!coarse && !!small) };
 }
 
 const median = (a) => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
@@ -26,11 +26,19 @@ export function resolveMode(pref, { reduced = false, weak = false } = {}) {
   return reduced ? 'calm' : weak ? 'lite' : 'full';
 }
 
-// Sample rAF for SAMPLE.ms. raf and now are injected so a test can drive it. Resolves with the frame deltas.
-export function sampleFrames(raf, now, ms = SAMPLE.ms) {
+// Sample rAF for SAMPLE.ms. raf and now are injected so a test can drive it. Resolves with the frame deltas. vis = { hidden(), epoch() }: a tick while the document is hidden,
+// or after epoch() changed (a tab switch), restarts the sample, so time away from the tab never counts as long frames.
+export function sampleFrames(raf, now, ms = SAMPLE.ms, vis = {}) {
+  const hidden = vis.hidden || (() => false), epoch = vis.epoch || (() => 0);
   return new Promise((resolve) => {
-    const out = []; let last = 0; const t0 = now();
-    const tick = () => { const t = now(); if (last) out.push(t - last); last = t; if (t - t0 >= ms) resolve(out); else raf(tick); };
+    let out = [], last = 0, t0 = now(), e0 = epoch();
+    const tick = () => {
+      const t = now();
+      if (hidden() || epoch() !== e0) { out = []; last = 0; t0 = t; e0 = epoch(); raf(tick); return; }
+      if (last) out.push(t - last);
+      last = t;
+      if (t - t0 >= ms) resolve(out); else raf(tick);
+    };
     raf(tick);
   });
 }
