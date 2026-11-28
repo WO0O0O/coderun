@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createChoreographer, createMotion, LITE, MOTION } from '../js/motion.js';
 import { createPhase } from '../js/play.js';
-import { weakSignals, judgeFrames, resolveMode, sampleFrames, SAMPLE } from '../js/quality.js';
+import { judgeFrames, resolveMode, sampleFrames, SAMPLE } from '../js/quality.js';
 import { createStore } from '../js/store.js';
 import { visualCheck } from '../dev/splash-probe.mjs';
 
@@ -114,7 +114,7 @@ test('app: submit and skip take the phase before anything else, and give it back
   assert.match(app, /!phase\.enter\('skip'\)/, 'skipNow enters the phase');
   assert.equal((app.match(/phase\.leave\(\)/g) || []).length, 2, 'both release in a finally');
   assert.match(app, /splash\(sp\.tone, sp\.word, \{ onPeak: build \}\)/, 'the next case is built by the splash peak hook');
-  assert.match(app, /lockInputs\(true\);\s*\n\s*\};/, 'the inputs stay locked after the next case is built (fillCall unlocks them)');
+  assert.match(app, /createPeakBuild\(\{[^}]*lock: \(\) => lockInputs\(true\)/, 'the inputs stay locked after the next case is built (fillCall unlocks them)');
 });
 
 // ---------- the splash through the choreographer (fake document) ----------
@@ -199,14 +199,7 @@ test('splash then transition: a screen transition requested during a splash wait
 }));
 
 // ---------- adaptive quality ----------
-test('quality: few cores or little memory is a hard weak signal (start in Lite); a small touch screen alone is only a soft one', () => {
-  assert.deepEqual(weakSignals({ cores: 4, memory: 8, coarse: false, small: false }), { hard: true, soft: false });
-  assert.deepEqual(weakSignals({ cores: 8, memory: 4 }), { hard: true, soft: false });
-  assert.deepEqual(weakSignals({ cores: 8, memory: 8, coarse: true, small: true }), { hard: false, soft: true });
-  assert.deepEqual(weakSignals({ cores: 10, memory: 16, coarse: false, small: false }), { hard: false, soft: false });
-  assert.deepEqual(weakSignals({}), { hard: false, soft: false }, 'unknown signals never mean weak');
-  assert.equal(weakSignals({ cores: 0 }).hard, false);
-});
+// (the hardware-hint policy is tested in test/splash-fixes.test.mjs: hints tighten the threshold, they never force Lite)
 
 test('quality: the measured frame budget decides: median over 20 ms, or more than 10 percent long frames, is weak; too few frames is no verdict', () => {
   const steady = Array(60).fill(16.7);
@@ -281,21 +274,4 @@ test('visual frame-diff: the old splash (vanished mid-hold, old screen flashed b
   assert.ok(!last.vanished && last.minAfterPeak === null, JSON.stringify(last));
 });
 
-// ---------- parallax edges ----------
-import { parLimits, RIG_AMP, DRIFT, PAR_MARGIN } from '../js/motion.js';
-test('parallax: pointer travel plus half the idle drift plus a margin never exceeds the overscan of the layer (7 percent each side, rig 2 percent top and bottom), at every laptop and desktop size', () => {
-  for (const [W, H] of [[1280, 720], [1470, 956], [1920, 1080], [2560, 1440], [900, 700]]) {
-    const sceneW = W, sceneH = H - 59, lyrW = sceneW * 1.14, rigH = sceneH * 1.04;
-    for (const n of Object.keys(RIG_AMP)) {
-      const lim = parLimits(n, sceneW, sceneH, lyrW, rigH);
-      assert.ok(lim.x + (DRIFT[n] || 0) / 2 + PAR_MARGIN <= (lyrW - sceneW) / 2 + 1e-9, n + ' x at ' + W);
-      assert.ok(lim.y + PAR_MARGIN <= (rigH - sceneH) / 2 + 1e-9, n + ' y at ' + W);
-      assert.ok(lim.x >= 0 && lim.y >= 0 && lim.x <= RIG_AMP[n]);
-    }
-  }
-  assert.deepEqual(parLimits('fg', 1000, 800, 1000, 800), { x: 0, y: 0 }, 'a layer with no overscan gets no travel at all');
-  assert.ok(parLimits('back', 1470, 897, 1470 * 1.14, 897 * 1.04).x === RIG_AMP.back, 'a far layer keeps its full travel');
-  const css = read('css/screens.css');
-  assert.match(css, /\.lyr\{[^}]*left:-7%;width:114%/);
-  assert.match(css, /\.rig\{[^}]*inset:-2% 0/);
-});
+// (the parallax budget, with the cord skew and the real layer sizes, is tested in test/splash-fixes.test.mjs)

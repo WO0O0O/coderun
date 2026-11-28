@@ -12,6 +12,8 @@ import { startServer } from './serve.mjs';
 import { buildDist } from '../tools/make-dist.mjs';
 import { dayIso, LY, LM, LD } from './launch-days.mjs';
 import { DAYS } from './cases-source.mjs';
+import { pngDecode, signature, sigDist } from './cdp-lib.mjs';
+import * as MOT from '../js/motion.js'; // namespace import: parPlan and SKEW exist only after the fix (the probe falls back to the old behaviour)
 
 const arg = (k, d) => { const a = process.argv.find((x) => x === '--' + k || x.startsWith('--' + k + '=')); return a === undefined ? d : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
 const W = Number(arg('w', 1470)), H = Number(arg('h', 956));
@@ -99,6 +101,11 @@ const probe = `
   ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, (e) => { window.__lastInput = performance.now(); window.__inputs.push(window.__lastInput); }, true));
   document.addEventListener('quipu:transition', (e) => { window.__tl.push(Object.assign({}, e.detail, { t: performance.now(), input: window.__lastInput, flashes: window.__flashes })); window.__flashes = 0; });
   let last = 0; const loop = (t) => { if (last) window.__frames.push([t, t - last]); last = t; if (window.__frames.length < 40000) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  window.__post = [];
+  document.addEventListener('quipu:transition', (e) => { const d = e.detail || {}; const rec = { edge: (d.from || '-') + '>' + d.to, skipped: !!d.skipped, fallback: d.fallback || null, used: d.used, maxCov: 0, bad: 0, frames: 0 }; window.__post.push(rec); const t0 = performance.now();
+    const cov = (id) => { const el = document.getElementById(id); if (!el || el.hidden) return 0; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.02) return 0; const r = el.getBoundingClientRect(), vw = innerWidth, vh = innerHeight; return Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)) / (vw * vh); };
+    const step = (t) => { rec.frames++; const c = Math.max(cov('wipe'), cov('flash')); if (c > rec.maxCov) rec.maxCov = +c.toFixed(3); if (c > 0.02) rec.bad++; if (t - t0 < 300) requestAnimationFrame(step); };
+    requestAnimationFrame(step); }, true);
   window.__splashes = [];
   document.addEventListener('DOMContentLoaded', () => { const sp = document.getElementById('splash'); if (sp) new MutationObserver(() => { if (!sp.hidden) window.__splashes.push({ t0: performance.now(), t1: null, word: document.getElementById('spWord').textContent, tone: sp.dataset.tone }); else if (window.__splashes.length && window.__splashes[window.__splashes.length - 1].t1 === null) window.__splashes[window.__splashes.length - 1].t1 = performance.now(); }).observe(sp, { attributes: true, attributeFilter: ['hidden'] }); });
   document.addEventListener('DOMContentLoaded', () => { const f = document.getElementById('flash'); if (f) new MutationObserver(() => { if (!f.hidden) window.__flashes++; }).observe(f, { attributes: true, attributeFilter: ['hidden'] }); });
@@ -160,6 +167,25 @@ async function state(name, wantShot = true) {
       const probeEdges = async (label) => { let worst = { n: '-', gap: -1e9 }; for (let i = 0; i < 8; i++) { await sleep(90); for (const e of await ev(EDGE)) if (e.gap > worst.gap) worst = e; } check(`${name}: parallax ${label}: no layer edge inside the scene (worst layer ${worst.n}, gap ${worst.gap} px, must be <= 0)`, worst.gap <= 0.5, `layer ${worst.n} edge ${worst.gap} px inside the scene`); };
       for (const [cx, cy, label] of [[2, 70, 'top-left corner'], [W - 2, 70, 'top-right corner'], [2, H - 2, 'bottom-left corner'], [W - 2, H - 2, 'bottom-right corner']]) { await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cx, y: cy }); await probeEdges(label); }
       await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 70 }); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: W - 2, y: H - 2 }); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: H - 2 }); await probeEdges('flick corner to corner');
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(W * 0.6), y: Math.round(H * 0.5) });
+    }
+    // Extreme skew phase (review finding 6): force every layer to its largest cord skew and idle drift (the numbers the code allows for the REAL layer sizes), with the pointer
+    // in the corner that pushes the same way. The bottom corner points of each layer (a probe point in the skewed layer, so the skew is in its position) must stay outside the scene.
+    if (m.motion === 'full') {
+      const planOf = MOT.parPlan || ((n) => ({ skew: 1, drift: MOT.DRIFT[n] || 0 }));
+      const SKEWS = MOT.SKEW || { cb: 2.2, cf: 3.4 };
+      const geo = await ev("(() => { const sc = document.getElementById('scene'); return [...document.querySelectorAll('[data-rig]')].map((r) => ({ n: r.dataset.rig, sw: sc.clientWidth, sh: sc.clientHeight, lw: r.firstElementChild.offsetWidth, rh: r.offsetHeight })); })()");
+      const plans = Object.fromEntries(geo.map((g) => { const pl = planOf(g.n, g.sw, g.sh, g.lw, g.rh); return [g.n, { deg: (SKEWS[g.n] || 0) * pl.skew, drift: pl.drift / 2 }]; }));
+      for (const [sign, label, cx, cy] of [[1, 'top-left', 2, 70], [1, 'bottom-left', 2, H - 2], [-1, 'top-right', W - 2, 70], [-1, 'bottom-right', W - 2, H - 2]]) {
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cx, y: cy }); await sleep(1100);
+        const worst = await ev(`((plans, sign) => new Promise((res) => { const sr = document.getElementById('scene').getBoundingClientRect(); const forced = [], pts = []; let w = { n: '-', gap: -1e9 };
+          document.querySelectorAll('[data-rig]').forEach((rig) => { const lyr = rig.firstElementChild, p = plans[rig.dataset.rig]; if (!p) return;
+            if (p.deg) forced.push(lyr.animate([{ transform: 'skewX(' + sign * p.deg + 'deg)' }, { transform: 'skewX(' + sign * p.deg + 'deg)' }], { duration: 1e7, fill: 'forwards' }));
+            if (p.drift) forced.push(lyr.animate([{ translate: sign * p.drift + 'px 0' }, { translate: sign * p.drift + 'px 0' }], { duration: 1e7, fill: 'forwards' }));
+            for (const side of ['left', 'right']) { if (lyr instanceof HTMLElement) { const pt = document.createElement('i'); pt.style.cssText = 'position:absolute;bottom:0;width:0;height:0;pointer-events:none;' + side + ':0'; lyr.appendChild(pt); pts.push([rig.dataset.rig, side, () => pt.getBoundingClientRect().left, pt]); } else pts.push([rig.dataset.rig, side, () => lyr.getBoundingClientRect()[side], null]); } });
+          requestAnimationFrame(() => requestAnimationFrame(() => { pts.forEach(([n, side, at, pt]) => { const x = at(); const gap = side === 'left' ? x - sr.left : sr.right - x; if (gap > w.gap) w = { n: n + ' ' + side, gap: +gap.toFixed(1) }; if (pt) pt.remove(); }); forced.forEach((a) => a.cancel()); res(w); })); }))(${JSON.stringify(plans)}, ${sign})`);
+        check(`${name}: extreme skew and drift with the pointer at the ${label} corner: no layer bottom corner inside the scene (worst ${worst.n}, gap ${worst.gap} px, must be <= 0)`, worst.gap <= 0.5, `layer ${worst.n} corner ${worst.gap} px inside the scene`);
+      }
       await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(W * 0.6), y: Math.round(H * 0.5) });
     }
   }
@@ -633,9 +659,80 @@ try {
   }
 } catch (e) { fatal = e; }
 
+// ---- After-settle, skip, timeout and Full-vs-Lite checks (Droideka review 2026-11-28, findings 1 and 5). Run once after the main flow, on a fresh page. ----
+const FULL_RUN = MODE === 'full' && !PRM && !BLOCK_MOTION && !STUB && !HANG_MOTION && !BREAK_BOOT && !BLOCK_STORAGE && !BLOCK_DATA && DATE >= dayIso(0) && DATE <= dayIso(7);
+async function freshHome(m) {
+  await ev("localStorage.setItem('quipu.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: " + JSON.stringify(m) + ", sound: 'off' }, langs: { sql: { days: {} } } })); 0");
+  await cdp('Page.navigate', { url: BASE }); await sleep(300);
+  const t0 = Date.now();
+  while (Date.now() - t0 < 10000 && !(await ev("(() => { const a = document.getElementById('app'); return !!a && a.dataset.screen === 'home' && a.dataset.ready === '1'; })()").catch(() => false))) await sleep(30);
+  await sleep(1800);
+}
+// Runs action() under a screencast, waits for the transition it causes, and checks the 300 ms after it settled: (a) per frame, from the page, the wipe slab and the flash cover
+// nothing; (b) from the screencast, the picture takes no step above 7 (the splash gate's stepMax) and no frame is more than 7 away from the median luminance.
+async function settleCheck(label, action) {
+  const frames = [];
+  const onf = (d) => { if (d.sessionId === sessionId && d.method === 'Page.screencastFrame') { frames.push({ ts: d.params.metadata.timestamp * 1000, img: pngDecode(Buffer.from(d.params.data, 'base64')) }); cdp('Page.screencastFrameAck', { sessionId: d.params.sessionId }).catch(() => {}); } };
+  listeners.push(onf);
+  await cdp('Page.startScreencast', { format: 'png', maxWidth: 245, maxHeight: 160, everyNthFrame: 1 }); await sleep(150);
+  let tl, rec, origin0;
+  try {
+    const n = await tlen();
+    await action();
+    tl = await waitTl(n, 6000);
+    await sleep(400);
+    rec = await ev(`window.__post[${n}] || null`);
+    origin0 = await ev('performance.timeOrigin');
+  } finally { await cdp('Page.stopScreencast').catch(() => {}); listeners.splice(listeners.indexOf(onf), 1); }
+  const tSettle = origin0 + tl.t;
+  check(`settle ${label}: no frame within 300 ms shows the wipe slab or a flash (max coverage ${rec ? rec.maxCov : '?'}, ${rec ? rec.frames : 0} frames sampled)`, !!rec && rec.frames >= 2 && rec.bad === 0, JSON.stringify(rec));
+  const post = frames.filter((f) => f.ts >= tSettle && f.ts <= tSettle + 300);
+  const sg = post.map((f) => signature(f.img)), lum = sg.map((x) => x.reduce((a, v) => a + v, 0) / x.length);
+  // The picture must ARRIVE at its settled look within 3 screencast frames of the report (a skip jumps to the end state in one step; the paint of the report lands a frame or two
+  // later), and then stay there: after arrival no frame is more than 7 away in mean luminance, and no step between frames is above 20 (a wipe slab or flash steps by 50 or more;
+  // the home scene's own loops step by up to 8).
+  const fin = lum.length ? lum.slice(-4).sort((x, y) => x - y)[2] : 0;
+  const arrived = lum.findIndex((l) => Math.abs(l - fin) <= 7);
+  let maxStep = 0, spike = 0;
+  if (arrived >= 0) { for (let k = arrived; k < lum.length; k++) spike = Math.max(spike, Math.abs(lum[k] - fin)); for (let k = arrived + 1; k < sg.length; k++) maxStep = Math.max(maxStep, sigDist(sg[k], sg[k - 1])); }
+  check(`settle ${label}: no luminance or picture spike after settle (${post.length} screencast frames, arrived at frame ${arrived}, luminance spike ${spike.toFixed(1)} must be <= 7, picture step ${maxStep.toFixed(1)} must be <= 20)`, frames.length >= 3 && (post.length === 0 || (arrived >= 0 && arrived <= 3 && spike <= 7 && maxStep <= 20)), `${frames.length} frames in all, ${post.length} after settle, luminance ${lum.map((l) => l.toFixed(0)).join(',')}`);
+  return { tl, rec };
+}
+const BOXES = "(() => { document.getAnimations().forEach((a) => a.cancel()); const scr = document.getElementById('s-' + document.getElementById('app').dataset.screen); return [...scr.querySelectorAll('h1,h2,h3,.ttl,.mi,.card,button,.btn,.panel,textarea,input,#recap,#pz')].filter((e) => e.offsetParent !== null).map((e, i) => { const r = e.getBoundingClientRect(); return { k: i + ':' + e.tagName + '#' + e.id + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').split(' ')[0], x: r.left, y: r.top, w: r.width, h: r.height }; }); })()";
+async function measureMode(m) {
+  await freshHome(m);
+  const out = { mode: await ev("document.getElementById('app').dataset.motion"), home: await ev(BOXES) };
+  let n = await tlen(); await click('#menuPlay'); await waitTl(n); await sleep(800); out.dash = await ev(BOXES);
+  n = await tlen(); await click('[data-go="call"]'); await waitTl(n); await sleep(800); out.call = await ev(BOXES);
+  return out;
+}
+async function settleAndNeutrality() {
+  const mainPost = (await ev('window.__post || []').catch(() => [])) || [];
+  check(`after every transition of the run (${mainPost.length}), no frame within 300 ms shows the wipe slab or a flash`, mainPost.length > 0 && mainPost.every((r) => r.bad === 0), JSON.stringify(mainPost.filter((r) => r.bad).slice(0, 3)));
+  if (!FULL_RUN) return;
+  await freshHome('full');
+  await settleCheck('home>dash', () => click('#menuPlay'));
+  await settleCheck('dash>home', () => click('#homeBtn'));
+  const sk = await settleCheck('home>dash with a second input during it (skip path)', async () => { await click('#menuPlay'); await sleep(120); await key('Enter'); });
+  check('the skip path was a skip', sk.tl.skipped === true, JSON.stringify(sk.tl));
+  await settleCheck('dash>home (after the skip)', () => click('#homeBtn'));
+  // timeout path: every animation reports it never finishes and cannot be finished, so the sequence ends by its timeout or the router guard
+  await ev("(() => { if (!window.__realAnimate) { window.__realAnimate = Element.prototype.animate; Element.prototype.animate = function (kf, o) { const a = window.__realAnimate.call(this, kf, o); if (window.__hang) { try { Object.defineProperty(a, 'finished', { value: new Promise(() => {}) }); a.finish = () => {}; } catch (e) { /* kept */ } } return a; }; } window.__hang = true; })()");
+  let to; try { to = await settleCheck('home>dash with animations that never finish (timeout path)', () => click('#menuPlay')); } finally { await ev('window.__hang = false; 0'); }
+  check('the timeout path ended by a fallback or by the hang guard, not by finishing (ms ' + to.tl.ms + ', ' + (to.tl.fallback || 'no fallback') + ')', to.tl.fallback !== null || to.tl.ms >= 400, JSON.stringify(to.tl));
+  // layout neutrality: Lite only hides decorations. Title, menu, buttons and case panels must sit in the same place in Full and Lite (all animations cancelled first: boxes at rest).
+  const full = await measureMode('full'), lite = await measureMode('lite');
+  check(`layout neutrality: the Full run was Full and the Lite run was Lite (${full.mode}, ${lite.mode})`, full.mode === 'full' && lite.mode === 'lite', '');
+  for (const sc of ['home', 'dash', 'call']) {
+    const a = full[sc], b = lite[sc]; let worst = 0, who = '';
+    for (let i = 0; i < Math.min(a.length, b.length); i++) for (const f of ['x', 'y', 'w', 'h']) { const d = Math.abs(a[i][f] - b[i][f]); if (d > worst) { worst = d; who = a[i].k + ' ' + f; } }
+    check(`layout neutrality ${sc} at ${W}x${H}: ${a.length} boxes (title, menu, buttons, case panels) match between Full and Lite within 1 px (worst ${worst.toFixed(2)} px ${who})`, a.length > 0 && a.length === b.length && worst <= 1, `${a.length} vs ${b.length} boxes`);
+  }
+}
 // ---- results ----
 const splashMs = (await ev('window.__splashes.map((s) => (s.t1 === null ? -1 : Math.round(s.t1 - s.t0)))').catch(() => [])) || [];
 await harvest();
+try { await settleAndNeutrality(); } catch (e) { check('settle and layout-neutrality checks completed', false, String(e && e.message || e)); }
 const rows = allRows, cspv = allCsp;
 const ent = rows.find((r) => r.edge === '->home' && r.used === 'entrance');
 if (ent) check(`home entrance (skyline, title slam, menu stagger) settles within the 600 ms budget (SANITY under load)`, ent.ms <= 600, `${ent.ms} ms`);
