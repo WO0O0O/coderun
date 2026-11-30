@@ -158,6 +158,20 @@
 .card.hit .cn,.card.miss .cn,.card.hit .stamp,.card.miss .stamp{color:var(--black)}
 .card.hit .badge.wr{background:var(--black);color:var(--hue);border-color:var(--black)}
 .card.hit .meter i.on,.card.miss .meter i.on{background:var(--black);border-color:var(--black)}
+/* two-case day (S17): two big cards, EASIER then HARDER, that fill the column instead of leaving it empty */
+.dos:has(>.cases.two){grid-template-rows:auto minmax(0,1fr);align-content:stretch}
+.cases.two{grid-template-rows:repeat(2,minmax(0,1fr));gap:clamp(14px,2.4vh,24px)}
+.cases.two .card{--ch:0px;height:100%;padding:clamp(14px,2.6vh,30px) clamp(22px,3vw,48px);gap:0 clamp(16px,2.4vw,36px);margin-left:calc(var(--i,0) * clamp(18px,3.4vw,52px))}
+.cases.two .card dd{gap:10px 16px;align-content:center}
+.cases.two .cno{flex-direction:column;align-items:flex-start;gap:0;min-width:96px}
+.cases.two .cno .cn{font-size:clamp(64px,13vh,120px);line-height:.95}
+.tier{flex:0 0 100%;font-family:var(--f-disp);font-size:clamp(30px,5.4vh,52px);line-height:1;letter-spacing:.1em;text-transform:uppercase;color:var(--w70)}
+.tier.t-harder{color:var(--hue)}
+.cases.two .badge{font-size:clamp(20px,3vh,28px)}
+.cases.two .lv{font-size:clamp(18px,2.6vh,24px)}
+.cases.two .card .meter i{width:clamp(16px,2.6vh,24px);height:clamp(15px,2.4vh,22px)}
+.cases.two .stamp{font-size:clamp(16px,2.4vh,22px)}
+.card.hit .tier,.card.miss .tier{color:var(--black)}
 .tgt{--shear:4deg;padding:18px 44px 20px;display:grid;gap:12px;grid-template-rows:auto auto minmax(0,1fr) auto;align-self:stretch;min-width:0}
 .tgt{position:relative}
 .tg-seal{position:absolute;top:14px;right:30px;font-size:62px;--ic-acc:var(--hue);color:var(--black)}

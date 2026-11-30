@@ -35,7 +35,7 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
 ${NAV}
 <h1>${esc(h1)}</h1>
 ${body}
-<a class="back" href="/">Play today's five cases</a>
+<a class="back" href="/">Play today's cases</a>
 </main>
 </body>
 </html>
@@ -49,13 +49,13 @@ const article = (path, title, desc, type = 'Article') => ({
   publisher: { '@type': 'Organization', name: SITE_NAME, url: ORIGIN + '/' },
 });
 
-// opts: { launchIso, pool, now, lessons }. Throws if a lesson is dated before the last use of its concept.
-export function renderSite({ launchIso, pool, now, lessons = LESSONS, staticPages = STATIC }) {
+// opts: { launchIso, pool, now, lessons, reserve }. Throws if a lesson is dated before the last use of its concept, or teaches a concept of an unscheduled reserve case.
+export function renderSite({ launchIso, pool, now, lessons = LESSONS, staticPages = STATIC, reserve = [] }) {
   const sp = staticProblems(staticPages, FAQ_INTRO);
   if (sp.length) throw new Error('refusing to build: ' + sp.join('; '));
   // A pool without any case (a test fixture) cannot vouch for any lesson date, so no lesson is published from it.
   if (!(pool || []).some((p) => p.cases && p.cases.length)) lessons = [];
-  const problems = checkLessons(lessons, pool);
+  const problems = checkLessons(lessons, pool, reserve);
   if (problems.length) throw new Error('refusing to build: lesson problems: ' + problems.join('; '));
   const bd = buildDay(now, launchIso);
   const due = lessons.filter((l) => l.day < bd);
@@ -85,7 +85,7 @@ export function renderSite({ launchIso, pool, now, lessons = LESSONS, staticPage
     urls.push('/sql-lessons/');
     for (const l of due) {
       const path = `/sql-lessons/${l.slug}/`;
-      add(path, { title: l.title, desc: l.summary, h1: l.title, body: l.body + `\n<p>Practice it: <a href="/">play today's five QUIPU cases</a>, or read the other <a href="/sql-lessons/">SQL lessons</a>.</p>`, jsonld: article(path, l.title, l.summary, 'TechArticle') });
+      add(path, { title: l.title, desc: l.summary, h1: l.title, body: l.body + `\n<p>Practice it: <a href="/">play today's QUIPU cases</a>, or read the other <a href="/sql-lessons/">SQL lessons</a>.</p>`, jsonld: article(path, l.title, l.summary, 'TechArticle') });
       urls.push(path);
     }
   }
@@ -95,10 +95,10 @@ export function renderSite({ launchIso, pool, now, lessons = LESSONS, staticPage
   const L = (u, t, d) => `- [${t}](${ORIGIN}${u}): ${d}`;
   const llms = [
     '# QUIPU', '',
-    '> QUIPU is a free daily SQL game for data analysts, data scientists and data engineers. Each day has five cases, from easy to hard, in two kinds: WRITE a query or READ one and give its result. It runs a real SQLite engine in the browser, needs no account, and every case is verified on two SQLite builds.', '',
+    '> QUIPU is a free daily SQL game for data analysts, data scientists and data engineers. Each day has two cases, an easier one and a harder one, in two kinds: WRITE a query or READ one and give its result. It runs a real SQLite engine in the browser, needs no account, and every case is verified on two SQLite builds.', '',
     'QUIPU is a game and practice tool, not a course. All data in it is made up.', '',
     '## Pages', '',
-    L('/', 'Play today', 'the five cases of the day (needs JavaScript)'),
+    L('/', 'Play today', 'the cases of the day (needs JavaScript)'),
     L('/how-to-play/', 'How to play', 'rules, READ and WRITE cases, scoring, streaks'),
     L('/about/', 'About', 'what a quipu is, who the game is for, how cases are checked'),
     L('/faq/', 'FAQ', 'short answers on cost, accounts, SQL dialect, judging'),

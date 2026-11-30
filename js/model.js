@@ -1,6 +1,5 @@
 // Pure game model: day numbers, puzzle choice, result view model, streak. No DOM, no storage, runs in Node and the browser.
 // The scorer is engine/score.mjs itself (the page runs the same file the tests run).
-import { RUN_SIZE } from '../engine/score.mjs';
 import { schemaSql } from '../engine/schema.mjs';
 
 // LAUNCH_DAY: day 0 of the puzzle calendar, as YYYY-MM-DD in the player's local calendar. THE ONLY PLACE the launch date is written.
@@ -9,7 +8,7 @@ export const LAUNCH_DAY = '2026-11-26';
 export const LAUNCH_DAY_IS_PLACEHOLDER = false;
 const [LY, LM, LD] = LAUNCH_DAY.split('-').map(Number);
 export const LAUNCH = { y: LY, m: LM - 1, d: LD }; // m is a JS month index (0 to 11)
-export const BACKLOG_DAYS = 2; // days -2 and -1 are published before launch so a new player has something in the archive (S9: 10 days in all, days -2 to 7, 5 cases a day)
+export const BACKLOG_DAYS = 2; // days -2 and -1 are published before launch so a new player has something in the archive (S9, S17: 12 days in all, days -2 to 9; 5-case days -2 to 4, 2-case days 5 to 9)
 
 const MS_DAY = 86400000;
 const utcDay = (y, m, d) => Math.floor(Date.UTC(y, m, d) / MS_DAY);
@@ -51,7 +50,9 @@ export function calendarState(n, today, entry) {
 }
 
 // Field-by-field check of a puzzle record before the page uses it. A bad record is dropped, never repaired.
-// Case record: one question of a run. A day record holds RUN_SIZE of them, easy to hard.
+// Case record: one question of a run. A day record holds its own number of them (a DAY_SIZES count), easy to hard.
+// The case counts a day record may have: 5 (days -2 to 4, played before the cut-over) and 2 (from day 5, S17). A truncated or padded record (3, 4, 6) is refused.
+export const DAY_SIZES = [2, 5];
 const isStr = (x) => typeof x === 'string' && x.length > 0;
 const isResult = (r) => !!r && Array.isArray(r.columns) && r.columns.length > 0 && Array.isArray(r.rows) && r.rows.every((row) => Array.isArray(row) && row.length === r.columns.length);
 export function validCase(c) {
@@ -66,15 +67,15 @@ export function validCase(c) {
   }
 }
 
-// Day record. A placeholder day has no cases. A real day has exactly RUN_SIZE valid cases with levels that never fall and end higher than they start.
+// Day record. A placeholder day has no cases. A real day has a DAY_SIZES number of valid cases (its run size is that count) with levels that never fall and end higher than they start.
 export function validDay(d) {
   try {
     if (!d || !Number.isInteger(d.day) || !isStr(d.id) || !isStr(d.lang)) return false;
     if (d.placeholder === true) return !('cases' in d);
     if (d.placeholder !== undefined) return false;
-    if (!Array.isArray(d.cases) || d.cases.length !== RUN_SIZE || !d.cases.every(validCase)) return false;
+    if (!Array.isArray(d.cases) || !DAY_SIZES.includes(d.cases.length) || !d.cases.every(validCase)) return false;
     const lv = d.cases.map((c) => c.level);
-    return lv.every((x, i) => i === 0 || x >= lv[i - 1]) && lv[RUN_SIZE - 1] > lv[0];
+    return lv.every((x, i) => i === 0 || x >= lv[i - 1]) && lv[lv.length - 1] > lv[0];
   } catch (e) {
     return false;
   }
@@ -94,13 +95,13 @@ export function tablesIn(day) {
 // Language-neutral, no answers.
 const FLAVOUR = [
   'The vault opens at midnight. Take only the rows you need.',
-  'Quiet building, loud data. Five jobs, no witnesses.',
+  'Quiet building, loud data. Two jobs, no witnesses.',
   'Nobody counts the rows until they are gone.',
   'Read the room, then read the table. Then move.',
   'The crew is in. The tables are left unlocked.',
   'A clean job leaves no stray rows behind.',
   'Tonight the ledger talks. Make it say what you need.',
-  'Five doors. One of them is a trap.',
+  'Two doors. One of them is a trap.',
 ];
 export function flavourFor(day, dayN) {
   if (day && isStr(day.flavour) && day.flavour.length >= 20 && day.flavour.length <= 90) return day.flavour;
@@ -111,7 +112,7 @@ export const nowMs = () => (typeof globalThis.__quipuNow === 'number' ? globalTh
 
 // Everything the result screen shows, from the player's stored day entry.
 export function buildResult(entry) {
-  return { score: entry.score, total: RUN_SIZE, results: entry.results.slice() };
+  return { score: entry.score, total: entry.results.length, results: entry.results.slice() };
 }
 
 // Streak from the stored days: consecutive day numbers played on their own day, not archive plays.

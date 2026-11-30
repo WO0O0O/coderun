@@ -21,7 +21,7 @@ const MODE = arg('mode', 'full'), PRM = !!arg('prm', false), BLOCK_MOTION = !!ar
 const HANG_MOTION = !!arg('hang-motion', false), BREAK_BOOT = !!arg('break-boot', false);
 const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (backlog day -2 played from the archive, -1 left open, days 0 and 1 played on their own day)
 const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), CASES = !!arg('cases', false), DATE = arg('date', dayIso(arg('cases', false) ? 1 : 2)), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
-const DAYN = [2, 3, 4, 5, 6, 7].find((n) => dayIso(n) === DATE) || 0; // authored pool day played by --cases (0 when the date is another day)
+const DAYN = [2, 3, 4, 5, 6, 7, 8, 9].find((n) => dayIso(n) === DATE) || 0; // authored pool day played by --cases (0 when the date is another day)
 const TAG = arg('tag', `${W}x${H}-${MODE}${DATE !== dayIso(2) ? '-' + DATE : ''}${HISTORY ? '-hist' : ''}${BLOCK_MOTION ? '-nomotion' : ''}${STUB ? '-stub' + STUB : ''}${BLOCK_FONTS ? '-nofonts' : ''}${BLOCK_STORAGE ? '-nostorage' : ''}${HANG_MOTION ? '-hangmotion' : ''}${BREAK_BOOT ? '-breakboot' : ''}`);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -132,7 +132,7 @@ async function state(name, wantShot = true) {
   check(`${name}: text 16px or more`, m.minFont >= 16, `min ${m.minFont}px (${m.who})`);
   if (m.screen === 'call' && W > 1000) check(`${name}: no vertical page scroll on the case screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
   if (m.screen === 'dash' && W > 1000) check(`${name}: no vertical page scroll on the briefing screen at ${W}x${H}`, m.h <= H + 1, `document height ${m.h} against viewport ${H}`);
-  if (m.screen === 'dash' && W > 1000) { const hs = await ev("[...document.querySelectorAll('#ctxDl .card')].map((c) => Math.round(c.getBoundingClientRect().height))"); const played = await ev("!!document.querySelector('#dashActions .played-band')"); if (!played) { const want = 5; /* every pool day is real since B4; a placeholder day would show no cards */ check(`${name}: the briefing shows exactly ${want} case cards at ${W}x${H}`, hs.length === want, `${hs.length} cards`); } if (hs.length) check(`${name}: every case card stays on one row (equal heights) at ${W}x${H}`, Math.max(...hs) - Math.min(...hs) <= 2, hs.join(',')); }
+  if (m.screen === 'dash' && W > 1000) { const hs = await ev("[...document.querySelectorAll('#ctxDl .card')].map((c) => Math.round(c.getBoundingClientRect().height))"); const played = await ev("!!document.querySelector('#dashActions .played-band')"); if (!played) { const dn = Number((await ev("document.getElementById('dashNo').textContent")).replace('#', '')) - 3; const want = dn >= 5 ? 2 : 5; /* every pool day is real; S17: days 5 and up have two cases, days before have five (puzzle number = day + 3) */ check(`${name}: the briefing shows exactly ${want} case cards at ${W}x${H}`, hs.length === want, `${hs.length} cards`); } if (hs.length) check(`${name}: every case card stays on one row (equal heights) at ${W}x${H}`, Math.max(...hs) - Math.min(...hs) <= 2, hs.join(',')); }
   if (m.screen === 'home' || m.screen === 'dash') {
     // Round 3: every infinite animation is an ambient loop from motion.js. Calm and reduced motion: none running. Full: the loops are alive (so the Calm check is not vacuous).
     const inf = await ev("document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations === Infinity).length");
@@ -242,7 +242,7 @@ const DAY1 = [
   { kind: 'write', text: "SELECT c.name FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.status = 'paid')", want: 'hit' },
   { kind: 'read', text: '50', want: 'hit' },
 ];
-const waitCase = (i) => ev("new Promise((res) => { const t0 = Date.now(); const iv = setInterval(() => { const ok = document.getElementById('app').dataset.screen === 'call' && document.getElementById('recap').textContent.includes('Case " + (i + 1) + " of 5') && !document.getElementById('pzSubmit').disabled; if (ok || Date.now() - t0 > 8000) { clearInterval(iv); res(ok); } }, 30); })");
+const waitCase = (i) => ev("new Promise((res) => { const t0 = Date.now(); const iv = setInterval(() => { const ok = document.getElementById('app').dataset.screen === 'call' && document.getElementById('recap').textContent.includes('Case " + (i + 1) + " of ') && !document.getElementById('pzSubmit').disabled; if (ok || Date.now() - t0 > 8000) { clearInterval(iv); res(ok); } }, 30); })");
 const setField = async (kind, text) => {
   const id = kind === 'write' ? 'pzEditor' : 'pzAnswer';
   await ev(`(() => { const e = document.getElementById('${id}'); e.focus(); e.value = ''; })()`);
@@ -443,17 +443,17 @@ try {
   } else if (DATE < dayIso(0)) {
     check('before launch day shows the launches-soon screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")) === 'Launches soon', first);
     await state('err-soon');
-  } else if (DATE > dayIso(7) && !BLOCK_DATA) {
-    // after day 7 the pool is used up: Play says so (never a wrapped repeat), the archive still lists and plays all 10
-    check('after day 7 the game boots to Home', first === 'home', first);
+  } else if (DATE > dayIso(9) && !BLOCK_DATA) {
+    // after the last day (day 9) the pool is used up: Play says so (never a wrapped repeat), the archive still lists and plays all 12
+    check('after day 9 the game boots to Home', first === 'home', first);
     await state('home-later');
     let n = await tlen(); await key('Enter'); await waitTl(n); await state('err-later');
-    check('after day 7 Play shows the no-puzzle-today screen', (await ev("document.getElementById('errTitle').textContent")) === 'No puzzle today', await ev("document.getElementById('errTitle').textContent"));
+    check('after day 9 Play shows the no-puzzle-today screen', (await ev("document.getElementById('errTitle').textContent")) === 'No puzzle today', await ev("document.getElementById('errTitle').textContent"));
     n = await tlen(); await click('#errBtn'); await waitTl(n);
     n = await tlen(); await click('[data-go="arch"]'); await waitTl(n); await state('archive-later');
     const cells = await ev("document.querySelectorAll('[data-day]').length");
-    check('after day 7 the archive lists all 10 published days', cells === 10, String(cells));
-    check('after day 7 the archive highlights no day and the detail says no puzzle today', await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length === 0 && document.getElementById('dtl').textContent.includes('No puzzle today')"), await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length + ' pressed, ' + document.getElementById('dtl').textContent.slice(0, 60)"));
+    check('after day 9 the archive lists all 12 published days', cells === 12, String(cells));
+    check('after day 9 the archive highlights no day and the detail says no puzzle today', await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length === 0 && document.getElementById('dtl').textContent.includes('No puzzle today')"), await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length + ' pressed, ' + document.getElementById('dtl').textContent.slice(0, 60)"));
   } else if (BLOCK_DATA) {
     check('failed data load shows the error screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")).startsWith('Could not load'), first);
     await state('err-load');
@@ -462,25 +462,30 @@ try {
     const day = DAYS.find((d) => d.day === DAYN);
     const txt = (id) => ev(`document.getElementById('${id}').textContent`);
     check('app boots (data-ready)', ready === '1', ready);
-    check('the authoring source has day ' + DAYN + ' with five cases', !!day && day.cases.length === 5, String(!!day));
+    check('the authoring source has day ' + DAYN + ' with ' + (DAYN < 5 ? 5 : 2) + ' cases', !!day && day.cases.length === (DAYN < 5 ? 5 : 2), String(!!day));
     const missAt = day.cases.findIndex((c, i) => i > 0 && c.kind === 'read');
     const script = day.cases.map((c, i) => ({ kind: c.kind, text: c.kind === 'write' ? c.reference : String(i === missAt ? c.trap : c.answer), want: i === missAt ? 'miss' : 'hit' }));
     const hits = script.filter((s) => s.want === 'hit').length;
     const no = DAYN + 3;
+    const N = day.cases.length;
     await sleep(700); await state('home'); await pace('home');
     let n = await tlen(); await key('Enter'); await waitTl(n); await state('dash-day' + DAYN); await pace('briefing');
-    check('dash lists the five cases as case-file cards, not a placeholder', await ev("document.querySelectorAll('#ctxDl .card').length === 5 && /Case 1/.test(document.getElementById('ctxDl').textContent) && !/Placeholder/i.test(document.getElementById('ctxQ').textContent)"), await txt('ctxDl'));
+    check('dash lists the ' + N + ' cases as case-file cards, not a placeholder', await ev("document.querySelectorAll('#ctxDl .card').length === " + N + " && /Case 1/.test(document.getElementById('ctxDl').textContent) && !/Placeholder/i.test(document.getElementById('ctxQ').textContent)"), await txt('ctxDl'));
+    if (N === 2) {
+      check('briefing: two cards labelled EASIER and HARDER', await ev("[...document.querySelectorAll('#ctxDl .card .tier')].map((e) => e.textContent).join() === 'EASIER,HARDER'"), await ev("[...document.querySelectorAll('#ctxDl .tier')].map((e) => e.textContent).join()"));
+      check('briefing: the two cards fill the case column (no big empty gap under them)', await ev("(() => { const l = document.getElementById('ctxDl').getBoundingClientRect(), c = [...document.querySelectorAll('#ctxDl .card')].map((e) => e.getBoundingClientRect()); return c.length === 2 && c[1].bottom >= l.bottom - 4 && c[0].height >= 110 && c[1].height >= 110 && Math.abs(c[0].height - c[1].height) < 8; })()"), await ev("JSON.stringify([...document.querySelectorAll('#ctxDl .card')].map((e) => Math.round(e.getBoundingClientRect().height)))"));
+    }
     check("the targets panel shows the day's own flavour line", (await txt('tgtFlavour')) === day.flavour, await txt('tgtFlavour'));
     check('the puzzle number is #' + no, (await txt('dashNo')).includes('#' + no), await txt('dashNo'));
     n = await tlen(); await click('[data-go="call"]'); await waitTl(n);
     await playRun(script, 'day ' + DAYN, true);
     await sleep(500);
     const statuses = await ev("[...document.querySelectorAll('#revList .rv-st')].map((e) => e.textContent).join()");
-    check('the calling card shows ' + hits + ' of 5 and one row per case', (await txt('scoreNum')) === String(hits) && statuses === script.map((s) => (s.want === 'hit' ? 'Cracked' : 'Busted')).join(), statuses);
+    check('the calling card shows ' + hits + ' of ' + N + ' and one row per case', (await txt('scoreNum')) === String(hits) && statuses === script.map((s) => (s.want === 'hit' ? 'Cracked' : 'Busted')).join(), statuses);
     await state('reveal-day' + DAYN);
     n = await tlen(); await click('[data-go="share"]'); await waitTl(n); await state('share-day' + DAYN);
     const share = await txt('shareTxt');
-    check('share line is spoiler-free: QUIPU SQL #' + no + ', ' + hits + '/5 and five tiles', share.startsWith('QUIPU SQL #' + no + '  ' + hits + '/5\n') && /^[■□]{5}$/.test(share.split('\n')[1]), share.replace(/\n/g, ' | '));
+    check('share line is spoiler-free: QUIPU SQL #' + no + ', ' + hits + '/' + N + ' and ' + N + ' tiles', share.startsWith('QUIPU SQL #' + no + '  ' + hits + '/' + N + '\n') && new RegExp('^[■□]{' + N + '}$').test(share.split('\n')[1]), share.replace(/\n/g, ' | '));
   } else if (CASES) {
     // The ten real cases through real input: today is day 1 (READ, WRITE, READ, WRITE, READ); day 0 is played from the archive.
     const val = (id) => ev(`document.getElementById('${id}').value`);
@@ -607,12 +612,12 @@ try {
     n = await tlen(); await click('[data-go="share"]'); r = await waitTl(n); await state('share');
     await click('#shareBtn'); await sleep(300);
     check('copy gives feedback', (await ev("!!document.querySelector('.copied')")), '');
-    check('share text under 100 characters, names QUIPU SQL and ends in n/5 with five tiles', await ev("(() => { const t = document.getElementById('shareTxt').textContent; return t.length < 100 && /^QUIPU SQL #\\d+  \\d\\/5\\n[■□]{5}\\n/.test(t); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
+    check('share text under 100 characters, names QUIPU SQL and ends in n/N with N tiles (2 or 5)', await ev("(() => { const t = document.getElementById('shareTxt').textContent; return t.length < 100 && /^QUIPU SQL #\\d+  \\d\\/(2|5)\\n[■□]{2,5}\\n/.test(t); })()"), await ev("document.getElementById('shareTxt').textContent.replace(/\\n/g, ' | ')"));
     // share -> archive -> play an earlier day -> dash (archive banner)
     n = await tlen(); await click('[data-go="arch"]'); r = await waitTl(n); await state('archive');
     const tiles = await ev("[...document.querySelectorAll('[data-day]')].map((b) => b.dataset.day + ':' + b.className.includes('un')).join()");
     const dayNow = Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(LY, LM - 1, LD)) / 86400000);
-    check('archive offers every published day from -2 to today (backlog included)', tiles.split(',').length === Math.min(dayNow, 7) + 3 && tiles.startsWith('-2:'), tiles);
+    check('archive offers every published day from -2 to today (backlog included)', tiles.split(',').length === Math.min(dayNow, 9) + 3 && tiles.startsWith('-2:'), tiles);
     check('archive shows the played days with a score and the others as open', HISTORY ? (await ev("[...document.querySelectorAll('[data-day]')].filter((b) => !b.className.includes('un')).length")) >= 3 : true, '');
     const archN = Number(await ev("document.querySelector('.day.un').dataset.day")); // the first open archive day (-2, or -1 once -2 is played)
     await click('.day.un'); await sleep(200); await state('archive-detail');
@@ -621,7 +626,7 @@ try {
     n = await tlen(); await click('[data-go="call"]'); r = await waitTl(n);
     // The archive day is real (B4 filled -2 and -1): play it from the authoring source, as for today.
     const archSrc = DAYS.find((d) => d.day === archN);
-    check('the authoring source has the archive day ' + archN, !!archSrc && archSrc.cases.length === 5, String(archN));
+    check('the authoring source has the archive day ' + archN, !!archSrc && archSrc.cases.length === (archN < 5 ? 5 : 2), String(archN));
     await playRun(archSrc.cases.map((c, i) => ({ kind: c.kind, text: c.kind === 'write' ? c.reference : String(i === 3 && c.kind === 'read' ? c.trap : c.answer), want: i === 3 && c.kind === 'read' ? 'miss' : 'hit' })), 'archive day ' + archN, false);
     n = await tlen() - 1; r = await waitTl(n); await sleep(500); await state('archive-reveal');
     // Home via the bar -> how -> home -> settings -> home
@@ -660,7 +665,7 @@ try {
 } catch (e) { fatal = e; }
 
 // ---- After-settle, skip, timeout and Full-vs-Lite checks (Droideka review 2026-11-28, findings 1 and 5). Run once after the main flow, on a fresh page. ----
-const FULL_RUN = MODE === 'full' && !PRM && !BLOCK_MOTION && !STUB && !HANG_MOTION && !BREAK_BOOT && !BLOCK_STORAGE && !BLOCK_DATA && DATE >= dayIso(0) && DATE <= dayIso(7);
+const FULL_RUN = MODE === 'full' && !PRM && !BLOCK_MOTION && !STUB && !HANG_MOTION && !BREAK_BOOT && !BLOCK_STORAGE && !BLOCK_DATA && DATE >= dayIso(0) && DATE <= dayIso(9);
 async function freshHome(m) {
   await ev("localStorage.setItem('quipu.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: " + JSON.stringify(m) + ", sound: 'off' }, langs: { sql: { days: {} } } })); 0");
   await cdp('Page.navigate', { url: BASE }); await sleep(300);
@@ -738,7 +743,7 @@ const ent = rows.find((r) => r.edge === '->home' && r.used === 'entrance');
 if (ent) check(`home entrance (skyline, title slam, menu stagger) settles within the 600 ms budget (SANITY under load)`, ent.ms <= 600, `${ent.ms} ms`);
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
 if (BLOCK_STORAGE === false && DATE >= dayIso(0)) { /* storage is exercised by the reload check above */ }
-check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run and the launch-day run are exempt, they run a query; so is any run that plays a pool day, and since B4 every pool day is real)', CASES || (DATE >= dayIso(0) && DATE <= dayIso(7)) || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
+check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run and the launch-day run are exempt, they run a query; so is any run that plays a pool day, and since B4 every pool day is real)', CASES || (DATE >= dayIso(0) && DATE <= dayIso(9)) || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' || '));
 check('no CSP violations', cspv.length === 0, cspv.slice(0, 4).join(' || '));
 check('no request to a foreign origin', foreign.length === 0, foreign.slice(0, 4).join(' '));

@@ -1,7 +1,6 @@
 // Screen renderers. Markup is built from strings with every value escaped; no inline style attributes (the CSP forbids them):
 // a value that CSS needs (a width, a position) travels as data-css="prop:value;prop:value" and applyCss() sets it through the CSSOM.
 import { dateOfDay, langName, puzzleNumber, archiveDays, calendarDays, calendarState, tablesIn, flavourFor } from './model.js';
-import { RUN_SIZE } from '../engine/score.mjs';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const ico = (id, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="icons.svg#' + id + '"/></svg>';
@@ -204,10 +203,14 @@ export function setEcho(doc, text) {
   return a;
 }
 
+const CASE_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
+const caseWord = (n) => CASE_WORDS[n] || String(n);
+
 export function fillHome(doc, v) {
   const out = v.today > v.last; // past the last published day: no puzzle today, the archive still works
-  $(doc, '#homeSub').textContent = out ? 'Steal the right rows. Five cases a day.' : 'Five cases a day. Run #' + puzzleNumber(v.today);
-  $(doc, '#playNo').textContent = v.played ? 'played ' + v.played.score + '/' + RUN_SIZE : v.started ? 'continue' : out ? 'none today' : '#' + puzzleNumber(v.today);
+  const sz = Number.isInteger(v.size) ? v.size : 2; // today's case count; the days played before the cut-over (S17) had five
+  $(doc, '#homeSub').textContent = out ? 'Steal the right rows. Two cases a day.' : sz === 2 ? 'Two cases a day. Run #' + puzzleNumber(v.today) : caseWord(sz) + ' cases today. Run #' + puzzleNumber(v.today);
+  $(doc, '#playNo').textContent = v.played ? 'played ' + v.played.score + '/' + v.played.results.length : v.started ? 'continue' : out ? 'none today' : '#' + puzzleNumber(v.today);
   const note = $(doc, '#homeNote');
   const msg = v.notice === 'corrupt' ? 'Saved progress on this device could not be read and was reset.' : !v.persistent ? 'Progress is not being saved on this device (storage is blocked). You can still play.' : '';
   note.textContent = msg;
@@ -216,10 +219,10 @@ export function fillHome(doc, v) {
 
 function banners(doc, arch) { $$(doc, '[data-banner]').forEach((b) => { b.hidden = !arch; }); }
 
-// The briefing (the screen after Play today): a heist dossier. Left, the five cases of the run as case-file cards (kind and level only: nothing about the
+// The briefing (the screen after Play today): a heist dossier. Left, the cases of the run (two or five) as case-file cards (kind and level only: nothing about the
 // answers); right, the targets panel (run, date, language, tables, streak, a flavour line); below, the call to action. Every value from data goes in with textContent.
 const STAMP = { hit: 'Cracked', miss: 'Busted', cur: 'Next', '': 'Classified' };
-function caseCard(doc, c, i, state) {
+function caseCard(doc, c, i, state, tier) {
   const card = doc.createElement('div');
   card.className = 'slab card k ' + state + (state === 'cur' ? ' lay' : '');
   card.dataset.card = String(i);
@@ -235,6 +238,8 @@ function caseCard(doc, c, i, state) {
   badge.textContent = c.kind === 'write' ? 'Write' : 'Read';
   const lv = doc.createElement('span');
   lv.className = 'lv'; lv.textContent = 'Level ' + c.level;
+  const tg = doc.createElement('span'); // two-case days only: slot 1 is the easier case, slot 2 the harder one
+  if (tier) { tg.className = 'tier t-' + tier.toLowerCase(); tg.textContent = tier; }
   const meter = doc.createElement('span');
   meter.className = 'meter lvl';
   meter.setAttribute('role', 'img');
@@ -242,6 +247,7 @@ function caseCard(doc, c, i, state) {
   for (let k = 0; k < 5; k++) { const seg = doc.createElement('i'); seg.className = k < c.level ? 'on' : ''; meter.appendChild(seg); }
   const stamp = doc.createElement('span');
   stamp.className = 'stamp'; stamp.textContent = STAMP[state];
+  if (tier) dd.appendChild(tg);
   dd.appendChild(badge); dd.appendChild(lv); dd.appendChild(meter); dd.appendChild(stamp);
   card.appendChild(dt); card.appendChild(dd);
   return card;
@@ -258,21 +264,23 @@ export function fillDash(doc, v) {
   $(doc, '#tgtTables').textContent = String(tablesIn(day));
   $(doc, '#tgtFlavour').textContent = flavourFor(day, dayN);
   const real = day.placeholder !== true;
-  $(doc, '#ctxQ').textContent = real ? 'Five cases, easy to hard. Each one is right or wrong.' : 'Placeholder day: this run has no cases yet.';
+  const n = real ? day.cases.length : 0;
+  $(doc, '#ctxQ').textContent = real ? (n === 2 ? 'Two cases: an easier one, then a harder one. Each is right or wrong.' : caseWord(n) + ' cases, easy to hard. Each one is right or wrong.') : 'Placeholder day: this run has no cases yet.';
   const dl = $(doc, '#ctxDl');
   dl.textContent = '';
+  dl.className = (dl.className || '').replace(/\s*\btwo\b/g, '') + (n === 2 ? ' two' : '');
   const results = entry ? entry.results : (v.run && v.run.results) || [];
   (real ? day.cases : []).forEach((c, i) => {
     const r = results[i];
-    dl.appendChild(caseCard(doc, c, i, r === 'hit' ? 'hit' : r === 'miss' ? 'miss' : i === results.length && !entry ? 'cur' : ''));
+    dl.appendChild(caseCard(doc, c, i, r === 'hit' ? 'hit' : r === 'miss' ? 'miss' : i === results.length && !entry ? 'cur' : '', n === 2 ? (i === 0 ? 'EASIER' : 'HARDER') : null));
   });
   const act = $(doc, '#dashActions');
   if (entry) {
-    act.innerHTML = '<div class="slab h played-band" role="status"><span class="big disp num">' + Number(entry.score) + '</span><span><b>' + (v.arch ? 'Played: ' : 'Today: played, ') + Number(entry.score) + ' of ' + RUN_SIZE + ' cracked</b><br>Your result is saved on this device.</span></div>' +
+    act.innerHTML = '<div class="slab h played-band" role="status"><span class="big disp num">' + Number(entry.score) + '</span><span><b>' + (v.arch ? 'Played: ' : 'Today: played, ') + Number(entry.score) + ' of ' + Number(entry.results.length) + ' cracked</b><br>Your result is saved on this device.</span></div>' +
       '<button class="slab h btn" data-view="' + Number(dayN) + '"><span class="sk">See your result<span class="ar" aria-hidden="true">&rarr;</span></span></button>' +
       '<button class="slab k btn" data-go="arch"><span class="sk">Play an earlier day</span></button>';
   } else {
-    const label = v.done > 0 ? 'Continue the run (' + Number(v.done) + ' of ' + RUN_SIZE + ' done)' : 'Start the run';
+    const label = v.done > 0 ? 'Continue the run (' + Number(v.done) + ' of ' + n + ' done)' : 'Start the run';
     act.innerHTML = '<button class="slab h btn cta" data-go="call"><i class="ping" aria-hidden="true"></i><span class="sk">' + label + '<span class="ar" aria-hidden="true">&rarr;</span></span></button><p class="hint">' + (real ? 'Write a query or read one. Submit once per case.' : 'Placeholder day: the real cases arrive later.') + '</p>';
   }
 }
@@ -318,14 +326,15 @@ export function fillCall(doc, v) {
   const { day, idx } = v;
   banners(doc, v.arch);
   const placeholder = day.placeholder === true;
+  const size = placeholder ? 0 : day.cases.length;
   const cs = placeholder ? null : day.cases[idx];
   const rc = $(doc, '#recap');
   rc.textContent = '';
-  const bits = placeholder ? [['Run ', '#' + puzzleNumber(v.dayN)]] : [['Case ', (idx + 1) + ' of ' + RUN_SIZE], ['Level ', String(cs.level)], ['', cs.kind === 'write' ? 'Write' : 'Read']];
+  const bits = placeholder ? [['Run ', '#' + puzzleNumber(v.dayN)]] : [['Case ', (idx + 1) + ' of ' + size], ['Level ', String(cs.level)], ['', cs.kind === 'write' ? 'Write' : 'Read']];
   bits.forEach(([a, b]) => { const sp = doc.createElement('span'); sp.appendChild(doc.createTextNode(a)); const bb = doc.createElement('b'); bb.textContent = b; sp.appendChild(bb); rc.appendChild(sp); });
   const pips = $(doc, '#pips');
   pips.textContent = '';
-  for (let i = 0; i < RUN_SIZE; i++) { const li = doc.createElement('li'); li.className = v.results[i] || (i === idx && !placeholder ? 'cur' : ''); li.setAttribute('aria-label', 'Case ' + (i + 1) + ': ' + (v.results[i] === 'hit' ? 'cracked' : v.results[i] === 'miss' ? 'busted' : i === idx ? 'now' : 'to come')); pips.appendChild(li); }
+  for (let i = 0; i < size; i++) { const li = doc.createElement('li'); li.className = v.results[i] || (i === idx && !placeholder ? 'cur' : ''); li.setAttribute('aria-label', 'Case ' + (i + 1) + ': ' + (v.results[i] === 'hit' ? 'cracked' : v.results[i] === 'miss' ? 'busted' : i === idx ? 'now' : 'to come')); pips.appendChild(li); }
   $(doc, '#pz').hidden = placeholder;
   $(doc, '#pzPlaceholder').hidden = !placeholder;
   if (placeholder) return;
@@ -437,14 +446,14 @@ export function fillArch(doc, v) {
     const dom = dateOfDay(n).getDate();
     if (list.indexOf(n) < 0) { g += '<div class="mt" aria-hidden="true">' + dom + '</div>'; continue; }
     const e = days[n];
-    g += '<button class="slab day' + (e ? '' : ' un') + '" data-day="' + n + '" aria-pressed="' + (n === sel) + '" aria-label="Run ' + puzzleNumber(n) + ', ' + esc(fmtDateShort(n)) + ', ' + (e ? Number(e.score) + ' of ' + RUN_SIZE + ' cracked' : 'not played') + '">' +
-      '<span class="dn">' + dom + (dom === 1 || n === first ? ' ' + mon(n, { month: 'short' }) : '') + '</span>' + (e ? '<span class="sc disp num">' + Number(e.score) + '/' + RUN_SIZE + '</span>' + ico(e.score === RUN_SIZE ? 'i-tick' : 'i-flag', 'gl') : '<span class="un">open</span>') + '</button>';
+    g += '<button class="slab day' + (e ? '' : ' un') + '" data-day="' + n + '" aria-pressed="' + (n === sel) + '" aria-label="Run ' + puzzleNumber(n) + ', ' + esc(fmtDateShort(n)) + ', ' + (e ? Number(e.score) + ' of ' + e.results.length + ' cracked' : 'not played') + '">' +
+      '<span class="dn">' + dom + (dom === 1 || n === first ? ' ' + mon(n, { month: 'short' }) : '') + '</span>' + (e ? '<span class="sc disp num">' + Number(e.score) + '/' + e.results.length + '</span>' + ico(e.score === e.results.length ? 'i-tick' : 'i-flag', 'gl') : '<span class="un">open</span>') + '</button>';
   }
   const e = days[sel];
   const isToday = sel === today;
   let dt;
   if (sel === null || sel === undefined) dt = '<span class="big disp">No puzzle today</span><p>The next batch is not out yet. Pick an earlier day to play it.</p>';
-  else if (e) dt = '<span class="big disp num">' + Number(e.score) + '/' + RUN_SIZE + '</span><p><b>Run #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '<br>' + Number(e.score) + ' of ' + RUN_SIZE + ' cracked</p><button class="slab h btn small" data-view="' + sel + '"><span class="sk">See result</span></button>';
+  else if (e) dt = '<span class="big disp num">' + Number(e.score) + '/' + e.results.length + '</span><p><b>Run #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '<br>' + Number(e.score) + ' of ' + e.results.length + ' cracked</p><button class="slab h btn small" data-view="' + sel + '"><span class="sk">See result</span></button>';
   else dt = '<span class="big disp">' + (isToday ? 'Today' : 'Not played') + '</span><p><b>Run #' + puzzleNumber(sel) + '</b>, ' + esc(fmtDate(sel)) + '</p>' + (isToday ? '' : '<p class="banner slab h">Does not count for your streak</p>') +
     '<button class="slab h btn small" data-play="' + sel + '"><span class="sk">' + (isToday ? 'Play today' : 'Play this day') + '</span></button>';
   g += '</div></div><div class="slab w dtl" id="dtl">' + dt + '</div>';

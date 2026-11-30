@@ -4,7 +4,6 @@ import { shareLine } from '../engine/share.mjs';
 import { createRouter, SCREENS } from './router.js';
 import { createStore } from './store.js';
 import { langLabel, buildResult, streakInfo, dayNumberOf, puzzleFor, validDay, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
-import { RUN_SIZE } from '../engine/score.mjs';
 import { createSqlClient } from './sqlclient.js';
 import { newRun, answerCase, noteRun, canRun, isDone, skipCase, entryFrom, judgeSubmit, checkRead, splashFor, createPhase, createPeakBuild } from './play.js';
 import { weakSignals, judgeFrames, resolveMode, sampleFrames } from './quality.js';
@@ -32,7 +31,6 @@ async function loadMotion() {
   }
 }
 
-const store = createStore();
 const S = {
   today: dayNumberOf(new Date(nowMs())),
   puzzles: [],
@@ -50,6 +48,11 @@ const mq = (q) => { try { return typeof matchMedia === 'function' && matchMedia(
 // Hardware hints (few cores, little memory, a small touch screen) only make the frame-budget test stricter; Auto starts in Full and Lite comes from measured frames only.
 const SIG = weakSignals({ cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, coarse: mq('(pointer: coarse)'), small: mq('(max-width: 700px)') });
 const modeFor = (pref) => resolveMode(pref, { reduced: mq('(prefers-reduced-motion: reduce)') });
+// The case count of a day record (the run size of that day), or null when the data has no such day.
+const sizeOfDay = (n) => { const d = puzzleFor(S.puzzles, n); return d && Array.isArray(d.cases) ? d.cases.length : null; };
+const store = createStore(undefined, undefined, sizeOfDay); // the store is read before the puzzles load: it then accepts the sizes that ever existed, and the app re-checks against the day
+// A played day only counts when its results are as many as the day's cases (a stale or edited save is ignored, not shown).
+const playedOf = (n) => { const e = store.played(n), z = sizeOfDay(n); return e && (z === null || z === e.results.length) ? e : null; };
 S.pref = store.state.prefs.motion;
 S.mode = modeFor(S.pref);
 $('#app').dataset.motion = S.mode;
@@ -60,9 +63,9 @@ SCREENS.forEach((id) => { els[id] = $('#s-' + id); });
 
 function openDay(n) {
   const day = puzzleFor(S.puzzles, n);
-  const entry = store.played(n);
+  const entry = playedOf(n);
   const results = entry ? entry.results : store.open(n) || [];
-  S.view = { dayN: n, arch: n !== S.today, day, entry, res: null, run: newRun(results) };
+  S.view = { dayN: n, arch: n !== S.today, day, entry, res: null, run: newRun(results, sizeOfDay(n) || 2) };
   S.running = false;
 }
 const streakNow = () => streakInfo(store.days(), S.today);
@@ -78,16 +81,16 @@ function warmDash() {
     if ($('#app').dataset.screen !== 'home') return; // the idle callback can fire after the player has left home
     const day = S.today >= 0 && S.puzzles.length ? puzzleFor(S.puzzles, S.today) : null;
     if (!day) return;
-    const entry = store.played(S.today);
-    warmView = { dayN: S.today, arch: false, day, entry, res: null, run: newRun(entry ? entry.results : store.open(S.today) || []) };
+    const entry = playedOf(S.today);
+    warmView = { dayN: S.today, arch: false, day, entry, res: null, run: newRun(entry ? entry.results : store.open(S.today) || [], sizeOfDay(S.today) || 2) };
     warmer.warm(dashKey(warmView));
   } catch (e) { /* a nicety */ }
 }
 
 function prep(to) {
-  if (to === 'home') { S.today = dayNumberOf(new Date(nowMs())); fillHome(doc, { today: S.today, last: S.last, played: store.played(S.today), started: store.open(S.today) !== null, notice: store.notice, persistent: store.persistent }); }
+  if (to === 'home') { S.today = dayNumberOf(new Date(nowMs())); fillHome(doc, { today: S.today, last: S.last, played: playedOf(S.today), size: sizeOfDay(S.today) || undefined, started: store.open(S.today) !== null, notice: store.notice, persistent: store.persistent }); }
   else if (to === 'dash') { if (!warmer.take(dashKey(S.view))) { warmer.drop(); fillDash(doc, dashArgs(S.view)); } }
-  else if (to === 'call') fillCall(doc, Object.assign({ idx: Math.min(S.view.run.results.length, RUN_SIZE - 1), results: S.view.run.results }, S.view));
+  else if (to === 'call') fillCall(doc, Object.assign({ idx: Math.min(S.view.run.results.length, S.view.run.size - 1), results: S.view.run.results }, S.view));
   else if (to === 'reveal') fillReveal(doc, S.view);
   else if (to === 'share') {
     const v = S.view;
@@ -138,7 +141,7 @@ function finishPlaceholder() {
   const v = S.view;
   if (!v || v.entry) return;
   let run = v.run;
-  for (const r of ['hit', 'miss', 'hit', 'hit', 'miss']) run = noteRun(answerCase(run, r));
+  for (let i = 0; i < run.size; i++) run = noteRun(answerCase(run, ['hit', 'miss', 'hit', 'hit', 'miss'][i % 5]));
   v.run = run;
   v.entry = entryFrom(run, puzzleNumber(v.dayN), v.arch, Math.floor(nowMs() / 1000));
   store.recordPlay(v.dayN, v.entry);
@@ -148,7 +151,7 @@ function finishPlaceholder() {
 // ---- real play: a run of cases. WRITE: free Run (in the engine worker) and ONE Submit. READ: one answer. Right or wrong, no points per case. ----
 // The SQL client is created at once but starts no worker until the first run, so the engine is never requested by the shell.
 const sql = createSqlClient({ onStatus: (s) => { if (S.view && s === 'loading') setStatus('Loading the engine...'); } });
-const currentCase = () => (S.view && S.view.day && S.view.day.placeholder !== true ? S.view.day.cases[Math.min(S.view.run.results.length, RUN_SIZE - 1)] : null);
+const currentCase = () => (S.view && S.view.day && S.view.day.placeholder !== true ? S.view.day.cases[Math.min(S.view.run.results.length, S.view.run.size - 1)] : null);
 const caseInput = () => (currentCase() && currentCase().kind === 'write' ? $('#pzEditor') : $('#pzAnswer'));
 function setStatus(text, bad) { const el = $('#pzStatus'); el.textContent = text; el.className = 'pz-status' + (bad ? ' bad' : ''); }
 function lockInputs(on) { ['#pzRun', '#pzSubmit', '#pzEditor', '#pzAnswer', '#pzSkip', '#pzSkipYes', '#pzSkipNo'].forEach((q) => { $(q).disabled = on; }); }
@@ -164,7 +167,7 @@ async function afterAnswer(v, verdict, skipped) {
   setStatus(verdict === 'hit' ? 'Cracked.' : 'Busted.', verdict !== 'hit');
   // The next case is built ONCE, when the slab lands (under the dimmed screen, before the hold), never in the frame the splash ends. Inputs stay locked until the end.
   const done = isDone(v.run);
-  const pb = createPeakBuild({ lock: () => lockInputs(true), skip: () => S.view !== v || done, fill: () => fillCall(doc, Object.assign({ idx: Math.min(v.run.results.length, RUN_SIZE - 1), results: v.run.results }, v)) });
+  const pb = createPeakBuild({ lock: () => lockInputs(true), skip: () => S.view !== v || done, fill: () => fillCall(doc, Object.assign({ idx: Math.min(v.run.results.length, v.run.size - 1), results: v.run.results }, v)) });
   const build = () => pb.build();
   try { if (S.motion && S.motion.splash) await S.motion.splash(sp.tone, sp.word, { onPeak: build }); } catch (e) { /* the splash is a nicety */ }
   S.splashing = false;

@@ -1,16 +1,17 @@
 // Play logic for a daily run, pure (no DOM, no engine). Each case is right or wrong; the day score is the number right.
 // A query that errors, or text that is not a number, never uses the one submit or the one answer.
-import { RUN_SIZE, RESULTS, dayScore } from '../engine/score.mjs';
+import { RESULTS, dayScore } from '../engine/score.mjs';
 import { compareResults } from '../engine/resultset.mjs';
 
 export const RUN_CAP = 60; // free runs per case in one visit; a safety cap, not a game rule
 
-// results: the cases already answered (resume after a reload). Throws on anything but hit or miss.
-export function newRun(results = []) {
-  if (!Array.isArray(results) || results.length > RUN_SIZE || !results.every((r) => RESULTS.includes(r))) throw new Error('results must be a list of hit or miss');
-  return { results: results.slice(), caseRuns: 0, runs: 0 };
+// results: the cases already answered (resume after a reload). size: the case count of the DAY (2 from day 5, 5 before). Throws on anything but hit or miss.
+export function newRun(results = [], size) {
+  if (!Number.isInteger(size) || size < 1) throw new Error('a run needs its size (the case count of the day)');
+  if (!Array.isArray(results) || results.length > size || !results.every((r) => RESULTS.includes(r))) throw new Error('results must be a list of hit or miss, no longer than the run');
+  return { results: results.slice(), size, caseRuns: 0, runs: 0 };
 }
-export const isDone = (run) => run.results.length >= RUN_SIZE;
+export const isDone = (run) => run.results.length >= run.size;
 export const canRun = (run) => run.caseRuns < RUN_CAP;
 export const noteRun = (run) => ({ ...run, caseRuns: run.caseRuns + 1, runs: run.runs + 1 });
 

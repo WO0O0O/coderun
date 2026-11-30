@@ -1,13 +1,15 @@
 # QUIPU
 
-Steal the right rows. Five cases a day. A daily SQL puzzle game that runs in the browser.
+Steal the right rows. Two cases a day. A daily SQL puzzle game that runs in the browser.
 
-Each day has five cases of rising level, a mix of two formats:
+Each day has two cases: an easier one (slot 1) and a harder one (slot 2), and the formats alternate from day to day. Days -2 to 4 were played with five cases and stay five-case in the archive (S17 in the project's `spec/decisions-log.md`). The run size is per day: the case count of the day record.
+
+The two formats:
 
 - **WRITE:** write a query. Run it as often as you like, then submit once. The result must match the expected one.
 - **READ:** read a query and type the number it returns. One answer.
 
-Every case is right (CRACKED) or wrong (BUSTED). The day score is the number right out of five. A case you do not know can be skipped (after an in-page "Skip this case?" Yes or No); a skip counts as BUSTED and shows the model answer. Progress, streak and results live in the browser (`localStorage`, key `quipu.v1`). No account, no server, no runtime dependencies.
+Every case is right (CRACKED) or wrong (BUSTED). The day score is the number right out of the day's cases (two; five on the old days). A case you do not know can be skipped (after an in-page "Skip this case?" Yes or No); a skip counts as BUSTED and shows the model answer. Progress, streak and results live in the browser (`localStorage`, key `quipu.v1`). No account, no server, no runtime dependencies.
 
 The SQL engine is sql.js (SQLite compiled to WebAssembly), run in a Web Worker. It loads only when the first query runs. Case data is made up.
 
@@ -57,7 +59,7 @@ Step by step, with checks and rollback, in `DEPLOY.md` next to this repo's folde
 
 ## Content window
 
-The pool in `data/puzzles.json` holds 10 days (-2 to 7, five cases each). **It ends on day 7, 2026-12-03.** From 2026-12-04 Play shows "No puzzle today" and the archive still opens all 10 days. New case batches must be added before then; a push redeploys by itself. Cases are authored in `dev/cases-source.mjs` and written with `node dev/make-cases.mjs`, which checks every query on two SQLite builds before it writes anything.
+The pool in `data/puzzles.json` holds 12 days (-2 to 4 with five cases each, 5 to 9 with two). **It ends on day 9, 2026-12-05.** From 2026-12-06 Play shows "No puzzle today" and the archive still opens all 12 days. Five authored cases wait in `RESERVE` in `dev/cases-source.mjs` (not shipped; they need hard partners). Their concept tags are in `tools/reserve-concepts.json` so a lesson cannot spoil them. New case batches must be added before then; a push redeploys by itself. Cases are authored in `dev/cases-source.mjs` and written with `node dev/make-cases.mjs`, which checks every query on two SQLite builds before it writes anything.
 
 ## Layout
 

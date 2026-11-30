@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "QUIPU: steal the right rows, five cases a day. No runtime dependencies.",
+  "description": "QUIPU: steal the right rows, two cases a day. No runtime dependencies.",
   "scripts": {
     "test": "node --test"
   },

@@ -4339,150 +4339,65 @@
   "id": "run-0008",
   "lang": "sql",
   "day": 5,
-  "flavour": "Clocks drift. Midnight is a matter of opinion.",
+  "flavour": "Every night leaves a gap. Find it.",
   "cases": [
    {
     "v": 1,
-    "id": "sql-0012-1",
-    "kind": "read",
+    "id": "sql-0013-1",
+    "kind": "write",
     "level": 1,
     "concepts": [
-     "like",
-     "wildcard",
-     "count"
+     "trim",
+     "lower",
+     "distinct"
     ],
-    "title": "The file hunt",
-    "question": "What number does this query return in column n?",
+    "title": "The name tangle",
+    "question": "Which crews appear in the log? Names that differ only in capital letters or stray spaces at either end are the same crew. Show each crew once, in lower case with no stray spaces, named crew.",
     "tables": [
      {
-      "name": "files",
+      "name": "sightings",
       "columns": [
        {
         "name": "id",
         "type": "INTEGER"
        },
        {
-        "name": "name",
+        "name": "crew",
         "type": "TEXT"
        }
       ],
       "rows": [
        [
         1,
-        "sales_2026.csv"
+        "Red"
        ],
        [
         2,
-        "sales-2026.csv"
+        " red"
        ],
        [
         3,
-        "salesQ2026.csv"
+        "BLUE"
        ],
        [
         4,
-        "sales2026.csv"
+        "blue "
        ],
        [
         5,
-        "sales_2025.csv"
+        "green"
        ],
        [
         6,
-        "notes_2026.txt"
-       ]
-      ]
-     }
-    ],
-    "query": "SELECT COUNT(*) AS n\nFROM files\nWHERE name LIKE 'sales_2026%'",
-    "check": {
-     "kind": "answer",
-     "type": "number",
-     "answer": 3,
-     "result": {
-      "columns": [
-       "n"
-      ],
-      "rows": [
-       [
-        3
-       ]
-      ]
-     }
-    },
-    "reveal": {
-     "idea": "In LIKE, _ matches any single character and % matches any run of characters. So sales_2026 also matches sales-2026 and salesQ2026. To match a literal underscore, escape it."
-    }
-   },
-   {
-    "v": 1,
-    "id": "sql-0012-2",
-    "kind": "write",
-    "level": 2,
-    "concepts": [
-     "avg",
-     "integer-division",
-     "rate"
-    ],
-    "title": "The buy rate",
-    "question": "What share of the sessions ended in a purchase (bought = 1)? Show one number between 0 and 1, named rate.",
-    "tables": [
-     {
-      "name": "sessions",
-      "columns": [
-       {
-        "name": "id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "channel",
-        "type": "TEXT"
-       },
-       {
-        "name": "bought",
-        "type": "INTEGER"
-       }
-      ],
-      "rows": [
-       [
-        1,
-        "search",
-        1
-       ],
-       [
-        2,
-        "search",
-        1
-       ],
-       [
-        3,
-        "email",
-        1
-       ],
-       [
-        4,
-        "email",
-        0
-       ],
-       [
-        5,
-        "social",
-        1
-       ],
-       [
-        6,
-        "social",
-        1
+        "Green"
        ],
        [
         7,
-        "search",
-        0
+        "Gold "
        ],
        [
         8,
-        "email",
-        1
+        "red"
        ]
       ]
      }
@@ -4491,232 +4406,32 @@
      "kind": "resultset",
      "ordered": false,
      "needAlias": [
-      "rate"
+      "crew"
      ],
      "allowEmpty": false,
      "expected": {
       "columns": [
-       "rate"
+       "crew"
       ],
       "rows": [
        [
-        0.75
+        "red"
+       ],
+       [
+        "blue"
+       ],
+       [
+        "green"
+       ],
+       [
+        "gold"
        ]
       ]
      }
     },
-    "reference": "SELECT AVG(bought) AS rate FROM sessions",
+    "reference": "SELECT DISTINCT LOWER(TRIM(crew)) AS crew FROM sightings",
     "reveal": {
-     "idea": "Dividing one integer by another gives an integer in many engines, so 6 / 8 becomes 0. Make one side a decimal (1.0 * x, CAST ... AS REAL) or use AVG over a 0/1 column, which is the share of ones."
-    }
-   },
-   {
-    "v": 1,
-    "id": "sql-0012-3",
-    "kind": "read",
-    "level": 3,
-    "concepts": [
-     "median",
-     "limit-offset",
-     "subquery"
-    ],
-    "title": "The middle ping",
-    "question": "What number does this query return in column median?",
-    "tables": [
-     {
-      "name": "pings",
-      "columns": [
-       {
-        "name": "id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "host",
-        "type": "TEXT"
-       },
-       {
-        "name": "ms",
-        "type": "INTEGER"
-       }
-      ],
-      "rows": [
-       [
-        1,
-        "web",
-        22
-       ],
-       [
-        2,
-        "db",
-        95
-       ],
-       [
-        3,
-        "web",
-        12
-       ],
-       [
-        4,
-        "api",
-        30
-       ],
-       [
-        5,
-        "db",
-        15
-       ],
-       [
-        6,
-        "api",
-        18
-       ]
-      ]
-     }
-    ],
-    "query": "SELECT ms AS median\nFROM pings\nORDER BY ms\nLIMIT 1\nOFFSET (SELECT COUNT(*) / 2 FROM pings)",
-    "check": {
-     "kind": "answer",
-     "type": "number",
-     "answer": 22,
-     "result": {
-      "columns": [
-       "median"
-      ],
-      "rows": [
-       [
-        22
-       ]
-      ]
-     }
-    },
-    "reveal": {
-     "idea": "With six values there is no single middle row. OFFSET 3 skips three rows and returns the fourth (22), the upper middle one. The median of an even count is the average of the two middle values, here (18 + 22) / 2 = 20."
-    }
-   },
-   {
-    "v": 1,
-    "id": "sql-0012-4",
-    "kind": "write",
-    "level": 3,
-    "concepts": [
-     "dates",
-     "timestamps",
-     "group-by",
-     "strftime"
-    ],
-    "title": "The monthly take",
-    "question": "What is the total paid in each calendar month? Show the month as year and month, for example 2026-01, named month, and the total named total.",
-    "tables": [
-     {
-      "name": "payments",
-      "columns": [
-       {
-        "name": "id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "paid_at",
-        "type": "TEXT"
-       },
-       {
-        "name": "amount",
-        "type": "INTEGER"
-       }
-      ],
-      "rows": [
-       [
-        1,
-        "2025-12-31 23:59:59",
-        10
-       ],
-       [
-        2,
-        "2026-01-01 00:00:00",
-        20
-       ],
-       [
-        3,
-        "2026-01-15 12:30:00",
-        30
-       ],
-       [
-        4,
-        "2026-01-31 23:59:59",
-        5
-       ],
-       [
-        5,
-        "2026-02-01 00:00:00",
-        40
-       ],
-       [
-        6,
-        "2026-02-14 09:00:00",
-        15
-       ],
-       [
-        7,
-        "2026-02-28 18:45:00",
-        25
-       ],
-       [
-        8,
-        "2025-02-10 08:00:00",
-        50
-       ],
-       [
-        9,
-        "2025-12-05 10:00:00",
-        60
-       ],
-       [
-        10,
-        "2026-03-01 00:00:00",
-        35
-       ]
-      ]
-     }
-    ],
-    "check": {
-     "kind": "resultset",
-     "ordered": false,
-     "needAlias": [
-      "month",
-      "total"
-     ],
-     "allowEmpty": false,
-     "expected": {
-      "columns": [
-       "month",
-       "total"
-      ],
-      "rows": [
-       [
-        "2025-02",
-        50
-       ],
-       [
-        "2025-12",
-        70
-       ],
-       [
-        "2026-01",
-        55
-       ],
-       [
-        "2026-02",
-        80
-       ],
-       [
-        "2026-03",
-        35
-       ]
-      ]
-     }
-    },
-    "reference": "SELECT strftime('%Y-%m', paid_at) AS month, SUM(amount) AS total FROM payments GROUP BY strftime('%Y-%m', paid_at)",
-    "reveal": {
-     "idea": "Bucket by year and month together: grouping on the month number alone would merge February 2025 into February 2026. Truncate the timestamp (strftime or the first seven characters) and group by that. A payment at 23:59:59 belongs to its own month, and midnight starts the next."
+     "idea": "Text that looks the same to a person is different to a database: \"Red\", \" red\" and \"red\" are three values. Clean each value first (TRIM for the ends, LOWER for the case), then collapse repeats with DISTINCT. Cleaning only one of the two leaves duplicates behind."
     }
    },
    {
@@ -4828,65 +4543,287 @@
   "id": "run-0009",
   "lang": "sql",
   "day": 6,
+  "flavour": "Blanks hide in plain sight. So do the twins.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0014-1",
+    "kind": "read",
+    "level": 2,
+    "concepts": [
+     "coalesce",
+     "null",
+     "sum"
+    ],
+    "title": "The override",
+    "question": "What number does this query return in column total?",
+    "tables": [
+     {
+      "name": "rates",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       },
+       {
+        "name": "base",
+        "type": "INTEGER"
+       },
+       {
+        "name": "override",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ember",
+        100,
+        null
+       ],
+       [
+        2,
+        "flint",
+        100,
+        80
+       ],
+       [
+        3,
+        "gale",
+        60,
+        null
+       ],
+       [
+        4,
+        "haze",
+        null,
+        null
+       ],
+       [
+        5,
+        "iron",
+        null,
+        70
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT SUM(COALESCE(override, base, 0)) AS total\nFROM rates",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 310,
+     "result": {
+      "columns": [
+       "total"
+      ],
+      "rows": [
+       [
+        310
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "COALESCE returns its first argument that is not NULL, so the order is the rule. Here the override wins over the base: 100 + 80 + 60 + 0 + 70 = 310. Swapping the order (base first) lets the old base beat the override on flint and gives 330."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0014-4",
+    "kind": "write",
+    "level": 4,
+    "concepts": [
+     "dedup",
+     "row-number",
+     "window",
+     "earliest"
+    ],
+    "title": "The first signup",
+    "question": "Some people signed up more than once. For each email keep only the earliest signup (by created_at; no email has two signups at the same moment). Show id, email and created_at.",
+    "tables": [
+     {
+      "name": "applicants",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "email",
+        "type": "TEXT"
+       },
+       {
+        "name": "created_at",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada@x.io",
+        "2026-03-05 09:00"
+       ],
+       [
+        2,
+        "ben@x.io",
+        "2026-03-01 10:00"
+       ],
+       [
+        3,
+        "ada@x.io",
+        "2026-03-02 08:30"
+       ],
+       [
+        4,
+        "cy@x.io",
+        "2026-03-07 12:00"
+       ],
+       [
+        5,
+        "ben@x.io",
+        "2026-03-06 18:00"
+       ],
+       [
+        6,
+        "ada@x.io",
+        "2026-03-09 07:45"
+       ],
+       [
+        7,
+        "dee@x.io",
+        "2026-03-04 14:20"
+       ],
+       [
+        8,
+        "cy@x.io",
+        "2026-03-03 16:10"
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "id",
+       "email",
+       "created_at"
+      ],
+      "rows": [
+       [
+        3,
+        "ada@x.io",
+        "2026-03-02 08:30"
+       ],
+       [
+        2,
+        "ben@x.io",
+        "2026-03-01 10:00"
+       ],
+       [
+        8,
+        "cy@x.io",
+        "2026-03-03 16:10"
+       ],
+       [
+        7,
+        "dee@x.io",
+        "2026-03-04 14:20"
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT id, email, created_at FROM (SELECT id, email, created_at, ROW_NUMBER() OVER (PARTITION BY email ORDER BY created_at) AS rn FROM applicants) AS r WHERE rn = 1",
+    "reveal": {
+     "idea": "First means first in time, not lowest id: the rows were saved out of order, so ada's earliest signup is id 3 and cy's is id 8. Number each email's rows by created_at (ROW_NUMBER with PARTITION BY email) and keep number 1. Taking MIN(id) per email picks the wrong row."
+    }
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "run-0010",
+  "lang": "sql",
+  "day": 7,
   "flavour": "Count the take, then count it again, honestly.",
   "cases": [
    {
     "v": 1,
-    "id": "sql-0013-1",
+    "id": "sql-0012-2",
     "kind": "write",
-    "level": 1,
+    "level": 2,
     "concepts": [
-     "trim",
-     "lower",
-     "distinct"
+     "avg",
+     "integer-division",
+     "rate"
     ],
-    "title": "The name tangle",
-    "question": "Which crews appear in the log? Names that differ only in capital letters or stray spaces at either end are the same crew. Show each crew once, in lower case with no stray spaces, named crew.",
+    "title": "The buy rate",
+    "question": "What share of the sessions ended in a purchase (bought = 1)? Show one number between 0 and 1, named rate.",
     "tables": [
      {
-      "name": "sightings",
+      "name": "sessions",
       "columns": [
        {
         "name": "id",
         "type": "INTEGER"
        },
        {
-        "name": "crew",
+        "name": "channel",
         "type": "TEXT"
+       },
+       {
+        "name": "bought",
+        "type": "INTEGER"
        }
       ],
       "rows": [
        [
         1,
-        "Red"
+        "search",
+        1
        ],
        [
         2,
-        " red"
+        "search",
+        1
        ],
        [
         3,
-        "BLUE"
+        "email",
+        1
        ],
        [
         4,
-        "blue "
+        "email",
+        0
        ],
        [
         5,
-        "green"
+        "social",
+        1
        ],
        [
         6,
-        "Green"
+        "social",
+        1
        ],
        [
         7,
-        "Gold "
+        "search",
+        0
        ],
        [
         8,
-        "red"
+        "email",
+        1
        ]
       ]
      }
@@ -4895,225 +4832,23 @@
      "kind": "resultset",
      "ordered": false,
      "needAlias": [
-      "crew"
+      "rate"
      ],
      "allowEmpty": false,
      "expected": {
       "columns": [
-       "crew"
+       "rate"
       ],
       "rows": [
        [
-        "red"
-       ],
-       [
-        "blue"
-       ],
-       [
-        "green"
-       ],
-       [
-        "gold"
+        0.75
        ]
       ]
      }
     },
-    "reference": "SELECT DISTINCT LOWER(TRIM(crew)) AS crew FROM sightings",
+    "reference": "SELECT AVG(bought) AS rate FROM sessions",
     "reveal": {
-     "idea": "Text that looks the same to a person is different to a database: \"Red\", \" red\" and \"red\" are three values. Clean each value first (TRIM for the ends, LOWER for the case), then collapse repeats with DISTINCT. Cleaning only one of the two leaves duplicates behind."
-    }
-   },
-   {
-    "v": 1,
-    "id": "sql-0013-2",
-    "kind": "read",
-    "level": 2,
-    "concepts": [
-     "union",
-     "union-all",
-     "count",
-     "subquery"
-    ],
-    "title": "The two ledgers",
-    "question": "What number does this query return in column n?",
-    "tables": [
-     {
-      "name": "north_crew",
-      "columns": [
-       {
-        "name": "id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "name",
-        "type": "TEXT"
-       }
-      ],
-      "rows": [
-       [
-        1,
-        "ada"
-       ],
-       [
-        2,
-        "ben"
-       ],
-       [
-        3,
-        "cy"
-       ],
-       [
-        4,
-        "dee"
-       ],
-       [
-        5,
-        "eli"
-       ]
-      ]
-     },
-     {
-      "name": "south_crew",
-      "columns": [
-       {
-        "name": "id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "name",
-        "type": "TEXT"
-       }
-      ],
-      "rows": [
-       [
-        1,
-        "cy"
-       ],
-       [
-        2,
-        "dee"
-       ],
-       [
-        3,
-        "fay"
-       ],
-       [
-        4,
-        "gus"
-       ]
-      ]
-     }
-    ],
-    "query": "SELECT COUNT(*) AS n\nFROM (\n  SELECT name FROM north_crew\n  UNION\n  SELECT name FROM south_crew\n)",
-    "check": {
-     "kind": "answer",
-     "type": "number",
-     "answer": 7,
-     "result": {
-      "columns": [
-       "n"
-      ],
-      "rows": [
-       [
-        7
-       ]
-      ]
-     }
-    },
-    "reveal": {
-     "idea": "UNION stacks two lists and then drops repeated rows, so cy and dee are counted once: 5 + 4 - 2 = 7 names. UNION ALL keeps every row and would give 9. Pick UNION when \"how many different\" is the question, UNION ALL when every row counts."
-    }
-   },
-   {
-    "v": 1,
-    "id": "sql-0013-3",
-    "kind": "write",
-    "level": 3,
-    "concepts": [
-     "percent-of-total",
-     "group-by",
-     "subquery",
-     "grand-total"
-    ],
-    "title": "Each crew's slice",
-    "question": "What share of the whole take did each crew bring in? Show the crew and its share as a number between 0 and 1, named share.",
-    "tables": [
-     {
-      "name": "takes",
-      "columns": [
-       {
-        "name": "id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "crew",
-        "type": "TEXT"
-       },
-       {
-        "name": "amount",
-        "type": "INTEGER"
-       }
-      ],
-      "rows": [
-       [
-        1,
-        "red",
-        60
-       ],
-       [
-        2,
-        "red",
-        40
-       ],
-       [
-        3,
-        "blue",
-        25
-       ],
-       [
-        4,
-        "blue",
-        35
-       ],
-       [
-        5,
-        "green",
-        40
-       ]
-      ]
-     }
-    ],
-    "check": {
-     "kind": "resultset",
-     "ordered": false,
-     "needAlias": [
-      "share"
-     ],
-     "allowEmpty": false,
-     "expected": {
-      "columns": [
-       "crew",
-       "share"
-      ],
-      "rows": [
-       [
-        "blue",
-        0.3
-       ],
-       [
-        "green",
-        0.2
-       ],
-       [
-        "red",
-        0.5
-       ]
-      ]
-     }
-    },
-    "reference": "SELECT crew, SUM(amount) * 1.0 / (SELECT SUM(amount) FROM takes) AS share FROM takes GROUP BY crew",
-    "reveal": {
-     "idea": "Divide by the grand total: a share is the crew total on top and the total of everyone below. Compute the grand total once, with a scalar subquery or SUM(SUM(amount)) OVER (), and divide the crew total by it. Dividing a single row by the grand total gives a slice of a row, not of a crew; and make one side a decimal first, or the result is rounded down to 0."
+     "idea": "Dividing one integer by another gives an integer in many engines, so 6 / 8 becomes 0. Make one side a decimal (1.0 * x, CAST ... AS REAL) or use AVG over a 0/1 column, which is the share of ones."
     }
    },
    {
@@ -5220,6 +4955,115 @@
     },
     "reveal": {
      "idea": "With only ORDER BY, the default frame runs up to the current row AND every row that ties with it on the ordering column. Drops b and c share a day, so both see 10 + 20 + 5 = 35, not 30 for b. To count row by row, add ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, or order by a unique column."
+    }
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "run-0011",
+  "lang": "sql",
+  "day": 8,
+  "flavour": "Who came back? Follow the crew to the next night.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0014-3",
+    "kind": "read",
+    "level": 3,
+    "concepts": [
+     "self-join",
+     "join",
+     "comparison",
+     "ties"
+    ],
+    "title": "The boss problem",
+    "question": "What number does this query return in column n?",
+    "tables": [
+     {
+      "name": "staff",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       },
+       {
+        "name": "boss_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "pay",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada",
+        null,
+        90
+       ],
+       [
+        2,
+        "ben",
+        1,
+        70
+       ],
+       [
+        3,
+        "cy",
+        1,
+        95
+       ],
+       [
+        4,
+        "dee",
+        2,
+        70
+       ],
+       [
+        5,
+        "eli",
+        2,
+        75
+       ],
+       [
+        6,
+        "fay",
+        3,
+        50
+       ],
+       [
+        7,
+        "gus",
+        null,
+        80
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT COUNT(*) AS n\nFROM staff e\nJOIN staff b ON b.id = e.boss_id\nWHERE e.pay >= b.pay",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 3,
+     "result": {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        3
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "A self-join reads the same table twice under two names: e is the worker, b is that worker's boss, matched on boss_id. Ada and gus have no boss, so they drop out of the join. Of the five pairs left, cy, eli and dee earn at least their boss, and dee ties exactly with ben, so >= keeps dee where > would not."
     }
    },
    {
@@ -5365,121 +5209,34 @@
  },
  {
   "v": 1,
-  "id": "run-0010",
+  "id": "run-0012",
   "lang": "sql",
-  "day": 7,
-  "flavour": "The last night. No easy doors.",
+  "day": 9,
+  "flavour": "Clocks drift. Midnight is a matter of opinion.",
   "cases": [
    {
     "v": 1,
-    "id": "sql-0014-1",
-    "kind": "read",
-    "level": 2,
-    "concepts": [
-     "coalesce",
-     "null",
-     "sum"
-    ],
-    "title": "The override",
-    "question": "What number does this query return in column total?",
-    "tables": [
-     {
-      "name": "rates",
-      "columns": [
-       {
-        "name": "id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "name",
-        "type": "TEXT"
-       },
-       {
-        "name": "base",
-        "type": "INTEGER"
-       },
-       {
-        "name": "override",
-        "type": "INTEGER"
-       }
-      ],
-      "rows": [
-       [
-        1,
-        "ember",
-        100,
-        null
-       ],
-       [
-        2,
-        "flint",
-        100,
-        80
-       ],
-       [
-        3,
-        "gale",
-        60,
-        null
-       ],
-       [
-        4,
-        "haze",
-        null,
-        null
-       ],
-       [
-        5,
-        "iron",
-        null,
-        70
-       ]
-      ]
-     }
-    ],
-    "query": "SELECT SUM(COALESCE(override, base, 0)) AS total\nFROM rates",
-    "check": {
-     "kind": "answer",
-     "type": "number",
-     "answer": 310,
-     "result": {
-      "columns": [
-       "total"
-      ],
-      "rows": [
-       [
-        310
-       ]
-      ]
-     }
-    },
-    "reveal": {
-     "idea": "COALESCE returns its first argument that is not NULL, so the order is the rule. Here the override wins over the base: 100 + 80 + 60 + 0 + 70 = 310. Swapping the order (base first) lets the old base beat the override on flint and gives 330."
-    }
-   },
-   {
-    "v": 1,
-    "id": "sql-0014-2",
+    "id": "sql-0012-4",
     "kind": "write",
     "level": 3,
     "concepts": [
-     "case",
-     "bucketing",
+     "dates",
+     "timestamps",
      "group-by",
-     "boundary"
+     "strftime"
     ],
-    "title": "The size bands",
-    "question": "Sort the bids into bands by amount: small is under 50, medium is 50 up to 99, large is 100 or more. Show each band and how many bids fall in it, named band and n.",
+    "title": "The monthly take",
+    "question": "What is the total paid in each calendar month? Show the month as year and month, for example 2026-01, named month, and the total named total.",
     "tables": [
      {
-      "name": "bids",
+      "name": "payments",
       "columns": [
        {
         "name": "id",
         "type": "INTEGER"
        },
        {
-        "name": "crew",
+        "name": "paid_at",
         "type": "TEXT"
        },
        {
@@ -5490,48 +5247,53 @@
       "rows": [
        [
         1,
-        "red",
-        20
-       ],
-       [
-        2,
-        "blue",
-        100
-       ],
-       [
-        3,
-        "red",
-        49
-       ],
-       [
-        4,
-        "gold",
-        60
-       ],
-       [
-        5,
-        "green",
-        130
-       ],
-       [
-        6,
-        "blue",
-        50
-       ],
-       [
-        7,
-        "gold",
+        "2025-12-31 23:59:59",
         10
        ],
        [
+        2,
+        "2026-01-01 00:00:00",
+        20
+       ],
+       [
+        3,
+        "2026-01-15 12:30:00",
+        30
+       ],
+       [
+        4,
+        "2026-01-31 23:59:59",
+        5
+       ],
+       [
+        5,
+        "2026-02-01 00:00:00",
+        40
+       ],
+       [
+        6,
+        "2026-02-14 09:00:00",
+        15
+       ],
+       [
+        7,
+        "2026-02-28 18:45:00",
+        25
+       ],
+       [
         8,
-        "green",
-        99
+        "2025-02-10 08:00:00",
+        50
        ],
        [
         9,
-        "red",
-        75
+        "2025-12-05 10:00:00",
+        60
+       ],
+       [
+        10,
+        "2026-03-01 00:00:00",
+        35
        ]
       ]
      }
@@ -5540,248 +5302,42 @@
      "kind": "resultset",
      "ordered": false,
      "needAlias": [
-      "band",
-      "n"
+      "month",
+      "total"
      ],
      "allowEmpty": false,
      "expected": {
       "columns": [
-       "band",
-       "n"
+       "month",
+       "total"
       ],
       "rows": [
        [
-        "large",
-        2
-       ],
-       [
-        "medium",
-        4
-       ],
-       [
-        "small",
-        3
-       ]
-      ]
-     }
-    },
-    "reference": "SELECT CASE WHEN amount < 50 THEN 'small' WHEN amount < 100 THEN 'medium' ELSE 'large' END AS band, COUNT(*) AS n FROM bids GROUP BY CASE WHEN amount < 50 THEN 'small' WHEN amount < 100 THEN 'medium' ELSE 'large' END",
-    "reveal": {
-     "idea": "CASE turns a number into a label, and the rows are checked top to bottom: the first WHEN that is true wins. Write each boundary exactly as the question words it: \"under 50\" is < 50, so 50 itself is medium; \"100 or more\" starts at 100. Then GROUP BY the same label and COUNT."
-    }
-   },
-   {
-    "v": 1,
-    "id": "sql-0014-3",
-    "kind": "read",
-    "level": 3,
-    "concepts": [
-     "self-join",
-     "join",
-     "comparison",
-     "ties"
-    ],
-    "title": "The boss problem",
-    "question": "What number does this query return in column n?",
-    "tables": [
-     {
-      "name": "staff",
-      "columns": [
-       {
-        "name": "id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "name",
-        "type": "TEXT"
-       },
-       {
-        "name": "boss_id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "pay",
-        "type": "INTEGER"
-       }
-      ],
-      "rows": [
-       [
-        1,
-        "ada",
-        null,
-        90
-       ],
-       [
-        2,
-        "ben",
-        1,
-        70
-       ],
-       [
-        3,
-        "cy",
-        1,
-        95
-       ],
-       [
-        4,
-        "dee",
-        2,
-        70
-       ],
-       [
-        5,
-        "eli",
-        2,
-        75
-       ],
-       [
-        6,
-        "fay",
-        3,
+        "2025-02",
         50
        ],
        [
-        7,
-        "gus",
-        null,
+        "2025-12",
+        70
+       ],
+       [
+        "2026-01",
+        55
+       ],
+       [
+        "2026-02",
         80
-       ]
-      ]
-     }
-    ],
-    "query": "SELECT COUNT(*) AS n\nFROM staff e\nJOIN staff b ON b.id = e.boss_id\nWHERE e.pay >= b.pay",
-    "check": {
-     "kind": "answer",
-     "type": "number",
-     "answer": 3,
-     "result": {
-      "columns": [
-       "n"
-      ],
-      "rows": [
+       ],
        [
-        3
+        "2026-03",
+        35
        ]
       ]
      }
     },
+    "reference": "SELECT strftime('%Y-%m', paid_at) AS month, SUM(amount) AS total FROM payments GROUP BY strftime('%Y-%m', paid_at)",
     "reveal": {
-     "idea": "A self-join reads the same table twice under two names: e is the worker, b is that worker's boss, matched on boss_id. Ada and gus have no boss, so they drop out of the join. Of the five pairs left, cy, eli and dee earn at least their boss, and dee ties exactly with ben, so >= keeps dee where > would not."
-    }
-   },
-   {
-    "v": 1,
-    "id": "sql-0014-4",
-    "kind": "write",
-    "level": 4,
-    "concepts": [
-     "dedup",
-     "row-number",
-     "window",
-     "earliest"
-    ],
-    "title": "The first signup",
-    "question": "Some people signed up more than once. For each email keep only the earliest signup (by created_at; no email has two signups at the same moment). Show id, email and created_at.",
-    "tables": [
-     {
-      "name": "applicants",
-      "columns": [
-       {
-        "name": "id",
-        "type": "INTEGER"
-       },
-       {
-        "name": "email",
-        "type": "TEXT"
-       },
-       {
-        "name": "created_at",
-        "type": "TEXT"
-       }
-      ],
-      "rows": [
-       [
-        1,
-        "ada@x.io",
-        "2026-03-05 09:00"
-       ],
-       [
-        2,
-        "ben@x.io",
-        "2026-03-01 10:00"
-       ],
-       [
-        3,
-        "ada@x.io",
-        "2026-03-02 08:30"
-       ],
-       [
-        4,
-        "cy@x.io",
-        "2026-03-07 12:00"
-       ],
-       [
-        5,
-        "ben@x.io",
-        "2026-03-06 18:00"
-       ],
-       [
-        6,
-        "ada@x.io",
-        "2026-03-09 07:45"
-       ],
-       [
-        7,
-        "dee@x.io",
-        "2026-03-04 14:20"
-       ],
-       [
-        8,
-        "cy@x.io",
-        "2026-03-03 16:10"
-       ]
-      ]
-     }
-    ],
-    "check": {
-     "kind": "resultset",
-     "ordered": false,
-     "needAlias": [],
-     "allowEmpty": false,
-     "expected": {
-      "columns": [
-       "id",
-       "email",
-       "created_at"
-      ],
-      "rows": [
-       [
-        3,
-        "ada@x.io",
-        "2026-03-02 08:30"
-       ],
-       [
-        2,
-        "ben@x.io",
-        "2026-03-01 10:00"
-       ],
-       [
-        8,
-        "cy@x.io",
-        "2026-03-03 16:10"
-       ],
-       [
-        7,
-        "dee@x.io",
-        "2026-03-04 14:20"
-       ]
-      ]
-     }
-    },
-    "reference": "SELECT id, email, created_at FROM (SELECT id, email, created_at, ROW_NUMBER() OVER (PARTITION BY email ORDER BY created_at) AS rn FROM applicants) AS r WHERE rn = 1",
-    "reveal": {
-     "idea": "First means first in time, not lowest id: the rows were saved out of order, so ada's earliest signup is id 3 and cy's is id 8. Number each email's rows by created_at (ROW_NUMBER with PARTITION BY email) and keep number 1. Taking MIN(id) per email picks the wrong row."
+     "idea": "Bucket by year and month together: grouping on the month number alone would merge February 2025 into February 2026. Truncate the timestamp (strftime or the first seven characters) and group by that. A payment at 23:59:59 belongs to its own month, and midnight starts the next."
     }
    },
    {

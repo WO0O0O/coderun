@@ -117,7 +117,7 @@ export function readAnswer(c, res) {
   throw new Error('unknown rule ' + c.rule);
 }
 
-export const DAYS = [
+const SOURCE_DAYS = [
   { day: 0, cases: [
     { id: 'sql-0007-1', kind: 'write', level: 1, concepts: ['select', 'where'], title: 'The inside crew',
       question: 'Which customers are on the team plan? Show the customer name only.',
@@ -484,3 +484,19 @@ export const DAYS = [
       idea: 'RANK gives tied rows the same position and then skips: ben and cy share position 2, so the next player, dee, is at position 4, not 3. DENSE_RANK would not skip and would give dee 3. Use RANK when a tie should use up the places behind it, and DENSE_RANK when it should not.' },
   ] },
 ];
+
+// ---- S17 (Daniel, 2026-11-30): two cases a day from day 5. Days -2 to 4 were played with five cases and stay as authored. The 15 unplayed cases of the old
+// days 5, 6 and 7 are re-packed: slot 1 EASIER (level 3 or less), slot 2 HARDER (level 4 or 5), the kinds alternate across days. Case ids do not change.
+// Five cases are left over (the old pool had five easy, five middle and five hard; only five are hard). They are authored and checked, but NOT shipped and not
+// on any day: RESERVE waits for hard partners. dev/make-cases.mjs writes their concept tags to tools/reserve-concepts.json so a lesson cannot spoil them.
+const BY_ID = new Map(SOURCE_DAYS.flatMap((d) => d.cases).map((c) => [c.id, c]));
+const caseOf = (id) => { const c = BY_ID.get(id); if (!c) throw new Error('no such case ' + id); return c; };
+const REPACK = [
+  { day: 5, flavour: 'Every night leaves a gap. Find it.', ids: ['sql-0013-1', 'sql-0012-5'] },
+  { day: 6, flavour: 'Blanks hide in plain sight. So do the twins.', ids: ['sql-0014-1', 'sql-0014-4'] },
+  { day: 7, flavour: 'Count the take, then count it again, honestly.', ids: ['sql-0012-2', 'sql-0013-4'] },
+  { day: 8, flavour: 'Who came back? Follow the crew to the next night.', ids: ['sql-0014-3', 'sql-0013-5'] },
+  { day: 9, flavour: 'Clocks drift. Midnight is a matter of opinion.', ids: ['sql-0012-4', 'sql-0014-5'] },
+];
+export const DAYS = [...SOURCE_DAYS.filter((d) => d.day < 5), ...REPACK.map((r) => ({ day: r.day, flavour: r.flavour, cases: r.ids.map(caseOf) }))];
+export const RESERVE = ['sql-0012-1', 'sql-0013-2', 'sql-0012-3', 'sql-0013-3', 'sql-0014-2'].map(caseOf);

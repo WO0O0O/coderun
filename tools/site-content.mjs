@@ -10,9 +10,9 @@
 
 export const ORIGIN = 'https://quipu.wo0.dev';
 export const SITE_NAME = 'QUIPU';
-export const TAGLINE = 'Steal the right rows. Five cases a day.';
+export const TAGLINE = 'Steal the right rows. Two cases a day.';
 export const HOME_TITLE = 'QUIPU: the daily SQL game for data analysts';
-export const HOME_DESC = 'Steal the right rows. Five cases a day. A free daily SQL game for data analysts and engineers: read and write real queries in your browser.';
+export const HOME_DESC = 'Steal the right rows. Two cases a day. A free daily SQL game for data analysts and engineers: read and write real queries in your browser.';
 
 const MS = 86400000;
 // Build day number: whole days from the launch date to the calendar date it is at UTC-12 right now (the last timezone to reach a new date).
@@ -66,8 +66,12 @@ export function staticProblems(pages, faqIntro = '') {
 export const conceptsMentioned = (l) => Object.entries(CONCEPT_KEYWORDS).filter(([, re]) => re.test([l.title, l.summary, l.body].join('\n'))).map(([k]) => k);
 
 // Problems (strings) with a lesson list against the puzzle pool; [] when fine.
-export function checkLessons(lessons, pool) {
+// reserve: authored cases that are NOT scheduled on any day yet ([{ id, concepts }], tools/reserve-concepts.json). They will be played later, so a lesson that
+// teaches one of their concepts cannot ship until a pool day uses that concept (then it is dated by that day like any other).
+export function checkLessons(lessons, pool, reserve = []) {
   const out = [], seen = new Set();
+  const held = new Map(); // concept tag -> id of a reserve case that uses it
+  for (const r of reserve || []) for (const k of r.concepts || []) if (!held.has(k)) held.set(k, r.id);
   const lastUse = new Map(); // concept tag -> last day it appears in any case
   for (const p of pool || []) for (const c of p.cases || []) for (const k of c.concepts || []) lastUse.set(k, Math.max(lastUse.has(k) ? lastUse.get(k) : -Infinity, p.day));
   for (const l of lessons) {
@@ -77,10 +81,13 @@ export function checkLessons(lessons, pool) {
     if (!Number.isInteger(l.day)) out.push('lesson ' + l.slug + ' has no integer day');
     if (!l.concepts || !l.concepts.length) out.push('lesson ' + l.slug + ' names no concept');
     for (const k of l.concepts || []) {
+      if (held.has(k) && !lastUse.has(k)) { out.push('lesson ' + l.slug + ': concept ' + k + ' is used only by the unscheduled reserve case ' + held.get(k)); continue; }
+      if (held.has(k)) out.push('lesson ' + l.slug + ': concept ' + k + ' is also used by the unscheduled reserve case ' + held.get(k) + ', so it cannot ship yet');
       if (!lastUse.has(k)) out.push('lesson ' + l.slug + ': unknown concept tag ' + k);
       else if (l.day < lastUse.get(k)) out.push('lesson ' + l.slug + ': concept ' + k + ' is used on day ' + lastUse.get(k) + ' but the lesson is dated day ' + l.day);
     }
     for (const k of conceptsMentioned(l)) { // what the prose teaches, whatever was declared
+      if (held.has(k) && !(l.concepts || []).includes(k)) out.push('lesson ' + l.slug + ': the text names ' + k + ', used by the unscheduled reserve case ' + held.get(k));
       if (!(l.concepts || []).includes(k)) out.push('lesson ' + l.slug + ': the text names concept ' + k + ' but the lesson does not list it');
       if (lastUse.has(k) && l.day < lastUse.get(k)) out.push('lesson ' + l.slug + ': the text names ' + k + ', used on day ' + lastUse.get(k) + ' but the lesson is dated day ' + l.day);
     }
@@ -102,7 +109,7 @@ const SEL = 'https://www.sqlite.org/lang_select.html';
 
 export const LESSONS = [
   {
-    slug: 'rank-vs-dense-rank', day: 7, concepts: ['rank', 'dense-rank', 'row-number', 'ties', 'cte'], // ROW_NUMBER is used on days 4 and 7, ties on 3, 6 and 7, CTE on 2, 4, 6 and 7
+    slug: 'rank-vs-dense-rank', day: 9, concepts: ['rank', 'dense-rank', 'row-number', 'ties', 'cte'], // ROW_NUMBER is used on days 4 and 6, ties on 3, 7 and 8, CTE on 2, 4, 8 and 9 (S17 day map)
     title: 'RANK vs DENSE_RANK vs ROW_NUMBER in SQL',
     summary: 'RANK leaves gaps after a tie, DENSE_RANK does not, ROW_NUMBER never ties. A worked example on a small table, and which one to use for the Nth place.',
     body: `<p><strong>RANK</strong> and <strong>DENSE_RANK</strong> are SQL window functions that number rows in a sorted order and give tied rows the same number. They differ in what happens after a tie: RANK skips numbers, DENSE_RANK does not. <strong>ROW_NUMBER</strong> never gives two rows the same number.</p>
@@ -142,7 +149,7 @@ ${T('result', ['guest', 'nights'], [['ada', 3], ['ben', 1], ['cy', 3]])}
 <p>Other databases use other names (<code>DATEDIFF</code> in SQL Server and MySQL, plain date subtraction in PostgreSQL). The idea is the same: convert both ends to one numeric scale, then subtract. The reference is the ${SRC(DATE, 'SQLite date and time functions page')}.</p>`,
   },
   {
-    slug: 'sql-alias-and-computed-columns', day: 7, concepts: ['alias', 'arithmetic', 'integer-division', 'coalesce', 'null'], // integer division is used on day 5, COALESCE on days 2 and 7
+    slug: 'sql-alias-and-computed-columns', day: 7, concepts: ['alias', 'arithmetic', 'integer-division', 'coalesce', 'null'], // integer division is used on day 7, COALESCE on days 2 and 6 (S17 day map)
     title: 'SQL column aliases and computed columns, with NULL traps',
     summary: 'Compute a total with qty * price AS total, name it with AS, and avoid the two classic traps: NULL arithmetic and integer division. Worked example.',
     body: `<p>A <strong>computed column</strong> is an expression in the SELECT list, such as <code>qty * price</code>. An <strong>alias</strong> (<code>AS total</code>) gives that column a name, which matters because the name is what a report, a chart or an automatic checker reads.</p>
@@ -162,7 +169,7 @@ ${Q('All operators generally evaluate to NULL when any operand is NULL, with spe
 <p>SQLite lets you use an alias in WHERE and ORDER BY, but standard SQL and PostgreSQL only allow it in ORDER BY. For portable code, repeat the expression in WHERE, or compute it in a subquery first. The full SELECT grammar is in the ${SRC(SEL, 'SQLite SELECT documentation')}.</p>`,
   },
   {
-    slug: 'not-in-with-null', day: 7, concepts: ['not-in', 'not-exists', 'anti-join', 'null'], // NOT EXISTS and anti-joins are used on days 1 and 3, NULL logic on days 1, 3, 4 and 7
+    slug: 'not-in-with-null', day: 6, concepts: ['not-in', 'not-exists', 'anti-join', 'null'], // NOT EXISTS and anti-joins are used on days 1 and 3, NULL logic on days 1, 3, 4 and 6 (S17 day map)
     title: 'Why NOT IN returns no rows when the list has a NULL',
     summary: 'If the subquery behind NOT IN contains a single NULL, the whole condition is never true and you get zero rows. Worked example and two fixes.',
     body: `<p><code>x NOT IN (subquery)</code> returns <strong>no rows at all</strong> if the subquery returns even one NULL. This is the single most common reason an "everyone who is not on the list" query comes back empty.</p>
@@ -186,7 +193,7 @@ ${T('both return', ['name'], [['ada'], ['cy'], ['dee']])}
 <p>Prefer NOT EXISTS for anti-joins: it is correct when the key can be NULL and the optimizer handles it well. The same trap exists in PostgreSQL, MySQL and SQL Server, because it comes from three-valued logic in the SQL standard, not from one engine.</p>`,
   },
   {
-    slug: 'fan-out-joins', day: 7, concepts: ['fan-out', 'coalesce'], // fan-out is used on days 0 and 2, COALESCE on days 2 and 7
+    slug: 'fan-out-joins', day: 6, concepts: ['fan-out', 'coalesce'], // fan-out is used on days 0 and 2, COALESCE on days 2 and 6 (S17 day map)
     title: 'Fan-out joins: why SUM doubles after a JOIN',
     summary: 'Joining two child tables to one parent multiplies rows, so SUM and COUNT overcount. Worked example with shops, sales and staff, and the fix.',
     body: `<p>A <strong>fan-out</strong> happens when you join a table to two others that both have many rows per parent row. Every pair of child rows is combined, so each value is repeated, and <code>SUM</code> and <code>COUNT</code> over the repeated rows are too big. It is the usual cause of "my totals are exactly double".</p>
@@ -215,16 +222,16 @@ ${T('right result', ['name', 'total', 'people'], [['north', 150, 2], ['south', 8
 export const STATIC = {
   'how-to-play': {
     title: 'How to play QUIPU, the daily SQL game',
-    desc: 'Five SQL cases a day, easy to hard. Write a query or read one and give the answer. Run as often as you like, submit once, share a spoiler-free score.',
+    desc: 'Two SQL cases a day, one easier and one harder. Write a query or read one and give the answer. Run as often as you like, submit once, share a spoiler-free score.',
     h1: 'How to play QUIPU',
-    body: `<p>QUIPU is a free daily SQL game. Every day brings a run of <strong>five cases</strong>, ordered from easy to hard. Each case gives you a small made-up dataset and a question. You answer with SQL, and the page checks your answer the moment you submit it.</p>
+    body: `<p>QUIPU is a free daily SQL game. Every day brings <strong>two cases</strong>, an easier one and a harder one. Some earlier days in the archive have five. Each case gives you a small made-up dataset and a question. You answer with SQL, and the page checks your answer the moment you submit it.</p>
 <h2>The two kinds of case</h2>
 <ul>
 <li><strong>WRITE.</strong> You get a question and the tables. Type a query in the editor. Press Run as many times as you like to look at your result table, then press Submit once. Your result is compared with the expected one: the same columns, the same rows, in any order unless the case asks for an order.</li>
 <li><strong>READ.</strong> You get a query that already exists and the tables it runs on. You work out what it returns and type the one value the case asks for. This trains the skill of reading someone else's SQL, which is most of the real job.</li>
 </ul>
 <h2>Scoring and streaks</h2>
-<p>Each case is right or wrong; there is no partial credit and no timer. Your day score is how many of the five you cracked. A case you cannot do can be skipped: it counts as wrong and shows the model answer, so you always learn something. Play on consecutive days to build a streak.</p>
+<p>Each case is right or wrong; there is no partial credit and no timer. Your day score is how many of the day's cases you cracked. A case you cannot do can be skipped: it counts as wrong and shows the model answer, so you always learn something. Play on consecutive days to build a streak.</p>
 <h2>Difficulty</h2>
 <p>Cases run from level 1 (one SELECT with a WHERE) to level 5 (the hardest case of the day). The topics are the ones data analysts, data scientists and engineers meet at work: joins, aggregation, NULL surprises, window functions and date handling.</p>
 <h2>Sharing</h2>
@@ -240,7 +247,7 @@ export const STATIC = {
     title: 'About QUIPU: a daily SQL game and how it is checked',
     desc: 'QUIPU is a free daily SQL game for data analysts, scientists and engineers. What a quipu is, who the game is for, and how each case is verified on two SQLite builds.',
     h1: 'About QUIPU',
-    body: `<p>QUIPU is a free daily puzzle game about SQL. It is made for people who work with data: analysts, data scientists and data engineers, and for anyone learning to become one. It takes about five to ten minutes a day.</p>
+    body: `<p>QUIPU is a free daily puzzle game about SQL. It is made for people who work with data: analysts, data scientists and data engineers, and for anyone learning to become one. It takes a few minutes a day.</p>
 <h2>What is a quipu?</h2>
 <p>A quipu (also spelled khipu) is the knotted-cord record the Inca used to keep counts, ledgers and other numbers. It is among the oldest known data tables, built from cords, knots and positions instead of rows and columns. The game borrows the name because every case is a small ledger you have to read correctly.</p>
 <h2>Who it is for</h2>
@@ -252,14 +259,14 @@ export const STATIC = {
 <h2>Privacy</h2>
 <p>There are no accounts. Your progress stays in your browser. See the <a href="/privacy.html">privacy page</a> for exactly what is stored.</p>
 <h2>More</h2>
-<p>Read <a href="/how-to-play/">how to play</a>, the <a href="/faq/">FAQ</a>, or go straight to <a href="/">today's five cases</a>.</p>`,
+<p>Read <a href="/how-to-play/">how to play</a>, the <a href="/faq/">FAQ</a>, or go straight to <a href="/">today's cases</a>.</p>`,
   },
   faq: {
     title: 'QUIPU FAQ: the daily SQL game, answered',
     desc: 'Answers about QUIPU, the free daily SQL game: cost, accounts, which SQL dialect, how answers are judged, streaks, skipping, and where your progress is stored.',
     h1: 'QUIPU: frequently asked questions',
     qa: [
-      ['What is QUIPU?', 'QUIPU is a free daily SQL game for data analysts, data scientists and data engineers. Each day has five cases, from easy to hard, played in the browser.'],
+      ['What is QUIPU?', 'QUIPU is a free daily SQL game for data analysts, data scientists and data engineers. Each day has two cases, an easier one and a harder one, played in the browser.'],
       ['Is it free? Do I need an account?', 'It is free and there is no account, no sign-up and no email address. Your progress is saved on your own device.'],
       ['Which SQL dialect does it use?', 'SQLite, running in your browser as WebAssembly. The core of the language (SELECT, JOIN, GROUP BY, window functions, CTEs) is the same in PostgreSQL, MySQL and SQL Server. Where SQLite differs, such as in its date functions, the lessons say so.'],
       ['How are my answers judged?', 'Your query runs on the case data and its result table is compared with the expected result. Column count and values must match. Row order only matters when the case asks for an order. Column names only matter when the case asks you to name a column. A case is either right or wrong, with no partial credit.'],
@@ -270,7 +277,7 @@ export const STATIC = {
       ['Where is my progress stored?', 'In your browser, in localStorage on your device. Clearing site data removes it. Your progress and answers are never sent to a server. The site does use anonymous page-view analytics from its host, Vercel, with no cookies and no personal data; see the privacy page.'],
       ['Are the datasets real?', 'No. Every table is made up for the game. It is a game, not advice.'],
       ['Can I learn SQL from it?', 'It is practice, not a course. The SQL lessons explain single ideas with small worked examples, and the answers to finished days are in the archive.'],
-      ['Is it good practice for data interviews?', 'The cases target topics interviewers like: joins that multiply rows, NULL surprises, window functions and date handling. Five cases a day is a light habit that adds up.'],
+      ['Is it good practice for data interviews?', 'The cases target topics interviewers like: joins that multiply rows, NULL surprises, window functions and date handling. Two cases a day is a light habit that adds up.'],
     ],
   },
 };
