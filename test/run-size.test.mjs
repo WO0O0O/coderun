@@ -207,7 +207,7 @@ test('the build refuses a lesson whose concept sits in the reserve, and the repo
   assert.throws(() => renderSite({ launchIso: '2026-11-26', pool: [day(5, ['coalesce'])], now: new Date('2026-12-20T00:00:00Z'), lessons: [lesson()], reserve: [{ id: 'r1', concepts: ['coalesce'] }] }), /reserve/);
   assert.ok(existsSync(join(root, 'tools', 'reserve-concepts.json')), 'tools/reserve-concepts.json (written by dev/make-cases.mjs)');
   const res = JSON.parse(read('tools/reserve-concepts.json'));
-  assert.deepEqual(res.map((r) => r.id).sort(), ['sql-0012-1', 'sql-0012-3', 'sql-0013-2', 'sql-0013-3', 'sql-0014-2']);
+  assert.deepEqual(res, [], 'the reserve is empty: all five cases are scheduled on days 10 to 12');
   assert.ok(res.every((r) => Array.isArray(r.concepts) && r.concepts.length && Object.keys(r).length === 2), 'ids and concept tags only: no answer text');
 });
 

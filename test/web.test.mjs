@@ -101,14 +101,14 @@ test('the result splash is short: in, hold and out add up to at most 700 ms, and
   assert.ok(/prefers-reduced-motion|mode === 'calm'/.test(read('js/motion.js')), 'a calm path exists');
 });
 
-test('pool: 12 day records (S17: five cases on days -2 to 4, two cases on days 5 to 9), unique ids, no placeholders', () => {
-  assert.equal(pool.length, 12);
+test('pool: 18 day records (S17: five cases on days -2 to 4, two cases on days 5 to 15), unique ids, no placeholders', () => {
+  assert.equal(pool.length, 18);
   assert.ok(pool.every(validDay));
-  assert.equal(new Set(pool.map((d) => d.id)).size, 12);
-  assert.deepEqual(pool.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(new Set(pool.map((d) => d.id)).size, 18);
+  assert.deepEqual(pool.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   assert.ok(pool.every((d) => d.lang === 'sql'));
   const real = pool.filter((d) => d.placeholder !== true);
-  assert.deepEqual(real.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(real.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   for (const d of real) {
     assert.equal(d.cases.length, d.day < 5 ? 5 : 2);
     assert.ok(d.cases.every(validCase));
@@ -118,7 +118,7 @@ test('pool: 12 day records (S17: five cases on days -2 to 4, two cases on days 5
     assert.deepEqual([...new Set(d.cases.map((c) => c.kind))].sort(), ['read', 'write']);
     assert.ok(d.cases.every((c) => !('hint' in c)), 'no hint');
   }
-  assert.equal(new Set(real.flatMap((d) => d.cases.map((c) => c.id))).size, 45);
+  assert.equal(new Set(real.flatMap((d) => d.cases.map((c) => c.id))).size, 57);
   assert.ok(pool.filter((d) => d.placeholder === true).every((d) => !('cases' in d)));
 });
 
@@ -326,9 +326,9 @@ test('day selection: date to day number, day record by day (no wrap), archive da
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld + 2, 23, 55)), 2);
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld - 1, 12)), -1);
   assert.equal(BACKLOG_DAYS, 2);
-  assert.equal(lastDayOf(pool), 9);
+  assert.equal(lastDayOf(pool), 15);
   for (let n = -2; n <= 7; n++) assert.equal(puzzleFor(pool, n).day, n);
-  assert.equal(puzzleFor(pool, 10), null, 'no wrapped repeat after day 9');
+  assert.equal(puzzleFor(pool, 16), null, 'no wrapped repeat after day 15');
   assert.equal(puzzleFor(pool, -3), null);
   assert.equal(puzzleFor([], 0), null);
   assert.deepEqual(archiveDays(0, 9), [-2, -1, 0]);
