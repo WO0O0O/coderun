@@ -10,10 +10,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { schemaSql } from '../engine/schema.mjs';
 import { compareResults } from '../engine/resultset.mjs';
-import { RUN_SIZE } from '../engine/score.mjs';
-import { DAYS, readAnswer } from '../dev/cases-source.mjs';
+import * as SRC from '../dev/cases-source.mjs';
 import { validDay } from '../js/model.js';
 
+const { DAYS, readAnswer } = SRC;
+const RESERVE = SRC.RESERVE || []; // authored, checked, NOT shipped: waiting for a hard partner
+const ALL = [...DAYS.flatMap((d) => d.cases), ...RESERVE];
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const vdir = join(root, 'vendor', 'sql.js');
 const pool = JSON.parse(readFileSync(join(root, 'data', 'puzzles.json'), 'utf8'));
@@ -41,20 +43,40 @@ function engine2(tables, sql) {
   return { columns: cols, rows };
 }
 
-test('the source holds days -2 to 7, five cases each, levels rising, a mix of READ and WRITE', () => {
-  assert.deepEqual(DAYS.map((d) => d.day).sort((a, b) => a - b), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7]);
+test('the source holds days -2 to 9: five cases on the played days -2 to 4, two cases (easier, harder) from day 5', () => {
+  assert.deepEqual(DAYS.map((d) => d.day).sort((a, b) => a - b), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   for (const d of DAYS) {
-    assert.equal(d.cases.length, RUN_SIZE);
+    assert.equal(d.cases.length, d.day < 5 ? 5 : 2, 'day ' + d.day);
     const levels = d.cases.map((c) => c.level);
     assert.deepEqual(levels, [...levels].sort((a, b) => a - b), 'levels never fall');
-    assert.ok(levels[RUN_SIZE - 1] > levels[0], 'the run ends harder than it starts');
+    assert.ok(levels[levels.length - 1] > levels[0], 'the run ends harder than it starts');
     assert.ok(d.cases.some((c) => c.kind === 'read') && d.cases.some((c) => c.kind === 'write'));
   }
+  for (const d of DAYS.filter((x) => x.day >= 5)) {
+    assert.ok(d.cases[0].level <= 3 && d.cases[1].level >= 4, 'day ' + d.day + ': slot 1 easier (level 3 or less), slot 2 harder (level 4 or 5)');
+  }
+});
+
+// Daniel 2026-11-30 (S17): two cases a day. The unplayed cases of old days 5, 6 and 7 are re-packed; ids stay.
+const NEW_DAYS = { 5: ['sql-0013-1', 'sql-0012-5'], 6: ['sql-0014-1', 'sql-0014-4'], 7: ['sql-0012-2', 'sql-0013-4'], 8: ['sql-0014-3', 'sql-0013-5'], 9: ['sql-0012-4', 'sql-0014-5'] };
+test('re-pack: days 5 to 9 hold exactly these ids (easy then hard), the kinds alternate day by day, five cases wait in reserve and are not shipped', () => {
+  for (const [dn, ids] of Object.entries(NEW_DAYS)) {
+    const d = DAYS.find((x) => x.day === Number(dn));
+    assert.deepEqual(d.cases.map((c) => c.id), ids, 'day ' + dn);
+    assert.ok(typeof d.flavour === 'string' && d.flavour.length >= 20 && d.flavour.length <= 90 && !/sql/i.test(d.flavour), 'day ' + dn + ' flavour');
+    assert.equal(pool.find((x) => x.day === Number(dn)).cases.length, 2);
+    assert.notEqual(d.cases[0].kind, d.cases[1].kind, 'day ' + dn + ' has both formats');
+  }
+  const first = [5, 6, 7, 8, 9].map((n) => DAYS.find((x) => x.day === n).cases[0].kind);
+  first.forEach((k, i) => i && assert.notEqual(k, first[i - 1], 'the easy slot alternates across days'));
+  assert.deepEqual(RESERVE.map((c) => c.id).sort(), ['sql-0012-1', 'sql-0012-3', 'sql-0013-2', 'sql-0013-3', 'sql-0014-2']);
+  const shipped = new Set(pool.flatMap((d) => (d.cases || []).map((c) => c.id)));
+  for (const c of RESERVE) assert.ok(!shipped.has(c.id), c.id + ' is in the reserve and must not be in data/puzzles.json');
 });
 
 test('every WRITE case: reference and alternatives give the stored expected result on both engines; every mutant and SELECT * fail', () => {
   let n = 0;
-  for (const d of DAYS) for (const c of d.cases.filter((x) => x.kind === 'write')) {
+  for (const c of ALL.filter((x) => x.kind === 'write')) {
     const opts = { ordered: c.ordered === true, needAlias: c.needAlias || [] };
     for (const sql of [c.reference, ...(c.alternatives || [])]) {
       assert.equal(compareResults(c.expected, engine1(c.tables, sql), opts).verdict, 'hit', c.id + ' engine 1: ' + sql);
@@ -70,7 +92,7 @@ test('every WRITE case: reference and alternatives give the stored expected resu
 
 test('every READ case: the shown query gives the stored result on both engines, the answer follows the stated rule, and the trap answer differs', () => {
   let n = 0;
-  for (const d of DAYS) for (const c of d.cases.filter((x) => x.kind === 'read')) {
+  for (const c of ALL.filter((x) => x.kind === 'read')) {
     const a = engine1(c.tables, c.query), b = engine2(c.tables, c.query);
     assert.equal(compareResults(a, b, { ordered: true }).verdict, 'hit', c.id + ' engines agree');
     assert.equal(compareResults(c.result, a, { ordered: true }).verdict, 'hit', c.id + ' equals the hand-derived result');
@@ -85,7 +107,7 @@ test('the shipped file equals the source: ids, questions, tables, expected resul
   for (const d of DAYS) {
     const shipped = pool.find((x) => x.day === d.day);
     assert.ok(validDay(shipped), 'day ' + d.day + ' is valid');
-    assert.equal(shipped.cases.length, RUN_SIZE);
+    assert.equal(shipped.cases.length, d.cases.length);
     d.cases.forEach((c, i) => {
       const s = shipped.cases[i];
       assert.equal(s.id, c.id); assert.equal(s.kind, c.kind); assert.equal(s.level, c.level); assert.equal(s.question, c.question);
@@ -100,10 +122,10 @@ test('the shipped file equals the source: ids, questions, tables, expected resul
 
 // Authoring plan (spec/authoring-plan.md) rules for batch B1 (authoring days A2 and A3 = pool days 2 and 3).
 const PLAN = { 2: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 3: { levels: [1, 2, 3, 3, 4], kinds: 'rwrwr' },
-  4: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 5: { levels: [1, 2, 3, 3, 4], kinds: 'rwrwr' },
-  6: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' }, 7: { levels: [2, 3, 3, 4, 5], kinds: 'rwrwr' },
+  4: { levels: [1, 2, 3, 4, 5], kinds: 'wrwrw' },
+  5: { levels: [1, 4], kinds: 'wr' }, 6: { levels: [2, 4], kinds: 'rw' }, 7: { levels: [2, 4], kinds: 'wr' }, 8: { levels: [3, 5], kinds: 'rw' }, 9: { levels: [3, 5], kinds: 'wr' },
   '-2': { levels: [1, 1, 2, 3, 4], kinds: 'wrwrw' }, '-1': { levels: [1, 1, 2, 3, 4], kinds: 'rwrwr' } }; // days 4 and 5 = B2, 6 and 7 = B3, -2 and -1 = B4 (gentle back days)
-test('batches B1 to B4: pool days -2 to 7 follow the plan curve and the READ/WRITE mix, carry their flavour line, and are language-neutral', () => {
+test('batches B1 to B4: pool days -2 to 9 follow the plan curve and the READ/WRITE mix, carry their flavour line, and are language-neutral', () => {
   for (const [dn, p] of Object.entries(PLAN)) {
     const d = DAYS.find((x) => x.day === Number(dn));
     assert.ok(d, 'day ' + dn + ' is authored');
@@ -119,7 +141,7 @@ test('batches B1 to B4: pool days -2 to 7 follow the plan curve and the READ/WRI
       assert.ok(c.mutants === undefined || c.mutants.length >= 2);
     }
   }
-  assert.equal(new Set(DAYS.flatMap((d) => d.cases.map((c) => c.id))).size, 10 * RUN_SIZE, 'unique case ids');
+  assert.equal(new Set(ALL.map((c) => c.id)).size, 50, 'unique case ids (45 shipped plus 5 reserve)');
 });
 
 test('release: no placeholder is left anywhere, make-dist names no problem', async () => {
@@ -137,7 +159,7 @@ test('batch B4: RANK vs DENSE_RANK is covered; integer division and NULL are not
     assert.ok(!c.concepts.includes('integer-division') && !c.concepts.includes('null'), c.id + ' repeats a used lesson');
     assert.ok(!JSON.stringify(c.tables).includes('null'), c.id + ' has no NULL data');
   }
-  const slice = DAYS.flatMap((d) => d.cases).find((c) => c.id === 'sql-0013-3');
+  const slice = ALL.find((c) => c.id === 'sql-0013-3');
   assert.ok(!slice.concepts.includes('integer-division'), 'integer division is taught once (The buy rate)');
   assert.ok(/^Divide by the grand total/.test(slice.idea), 'the slice idea leads with the grand total');
 });

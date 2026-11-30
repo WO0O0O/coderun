@@ -213,9 +213,9 @@ test('the NOT IN lesson quotes the NULL rule, not the empty-set rule, as its ope
 test('lesson tagging is complete: every concept the prose names is listed in the lesson, and a lesson naming a later-day concept is dated after it', () => {
   for (const l of LESSONS) for (const t of conceptsMentioned(l)) assert.ok(l.concepts.includes(t), l.slug + ' teaches ' + t + ' but does not list it');
   const day = Object.fromEntries(LESSONS.map((l) => [l.slug, l.day]));
-  assert.equal(day['sql-alias-and-computed-columns'], 7, 'integer division (day 5) and COALESCE (day 7)');
-  assert.equal(day['rank-vs-dense-rank'], 7, 'ROW_NUMBER (4, 7), ties (3, 6, 7), CTE (7)');
-  assert.equal(day['not-in-with-null'], 7, 'NULL logic is used on days 1, 3, 4 and 7; NOT EXISTS and anti-join on day 3');
+  assert.equal(day['sql-alias-and-computed-columns'], 7, 'integer division (day 7) and COALESCE and NULL (day 6)');
+  assert.equal(day['rank-vs-dense-rank'], 9, 'ROW_NUMBER (4, 6), ties (3, 7, 8), CTE (8, 9)');
+  assert.equal(day['not-in-with-null'], 6, 'NULL logic is used on days 1, 3, 4 and 6; NOT EXISTS and anti-join on day 3');
   // days-between teaches julianday differences only. The pool's "dates" cases are a range with an exclusive end (day 2) and strftime month buckets (day 5); this lesson names neither, so the overlap is not a spoiler.
   const dbl = LESSONS.find((l) => l.slug === 'days-between-dates-sqlite');
   assert.equal(dbl.day, -1);

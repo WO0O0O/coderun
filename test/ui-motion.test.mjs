@@ -189,16 +189,16 @@ test('motion: skyline layers animate as their own elements (HTML-level svg), not
 });
 
 // ---------- copy: five cases a day ----------
-test('home title box says five cases a day (S9), not one case a day; S12 tagline approved, so meta, og and twitter match', () => {
+test('home title box says two cases a day (S17, proposed tagline pending Daniel), not one case a day; meta, og and twitter match', () => {
   const doc = (() => { const els = { '#homeSub': {}, '#playNo': {}, '#homeNote': { hidden: true, textContent: '' } }; return { els, querySelector: (s) => els[s] }; })();
   fillHome(doc, { today: 3, last: 30, played: null, started: false, persistent: true });
   assert.ok(!/one case/i.test(doc.els['#homeSub'].textContent), doc.els['#homeSub'].textContent);
-  assert.match(doc.els['#homeSub'].textContent, /Five cases a day/);
+  assert.match(doc.els['#homeSub'].textContent, /Two cases a day/);
   fillHome(doc, { today: 99, last: 30, played: null, started: false, persistent: true });
   assert.ok(!/one case/i.test(doc.els['#homeSub'].textContent), 'the out-of-puzzles line too: ' + doc.els['#homeSub'].textContent);
   const html = read('index.html');
   // The tagline stays the first sentences of every description; the rest now names SQL and the audience (SEO brief).
-  for (const re of [/<meta name="description" content="Steal the right rows\. Five cases a day\. [^"]*SQL[^"]*">/, /<meta property="og:description" content="Steal the right rows\. Five cases a day\. [^"]*SQL[^"]*">/, /<meta name="twitter:description" content="Steal the right rows\. Five cases a day\. [^"]*SQL[^"]*">/]) assert.match(html, re);
+  for (const re of [/<meta name="description" content="Steal the right rows\. Two cases a day\. [^"]*SQL[^"]*">/, /<meta property="og:description" content="Steal the right rows\. Two cases a day\. [^"]*SQL[^"]*">/, /<meta name="twitter:description" content="Steal the right rows\. Two cases a day\. [^"]*SQL[^"]*">/]) assert.match(html, re);
   assert.ok(!/One case a day/.test(html) && !/One case a day/.test(read('README.md')), 'no stale tagline');
 });
 

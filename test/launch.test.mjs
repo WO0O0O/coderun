@@ -38,7 +38,7 @@ test('dateOfDay is the inverse of dayNumberOf and day 0 is LAUNCH_DAY', () => {
 
 test('the shipped pool is addressed by day number only, so it moves with LAUNCH_DAY', () => {
   const pool = JSON.parse(readFileSync(join(here, '..', 'data', 'puzzles.json'), 'utf8'));
-  assert.equal(lastDayOf(pool), 7);
+  assert.equal(lastDayOf(pool), 9);
   assert.equal(dayNumberOf(at(0)), puzzleFor(pool, 0).day);
   assert.ok(!JSON.stringify(pool).includes(LAUNCH_DAY), 'no calendar date inside the data');
 });
@@ -49,18 +49,18 @@ import { LAUNCH_DAY_IS_PLACEHOLDER, archiveDays } from '../js/model.js';
 import { fillErr, fillHome } from '../js/screens.js';
 const iso = (n) => { const t = dateOfDay(n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
 
-test('release: launch day is 2026-11-26 and not a placeholder; back days are 11-24 and 11-25; the pool ends 2026-12-03', () => {
+test('release: launch day is 2026-11-26 and not a placeholder; back days are 11-24 and 11-25; the pool ends 2026-12-05 (S17: two cases a day from day 5)', () => {
   assert.equal(LAUNCH_DAY, '2026-11-26');
   assert.equal(LAUNCH_DAY_IS_PLACEHOLDER, false);
-  assert.deepEqual([iso(-2), iso(-1), iso(0), iso(7), iso(8)], ['2026-11-24', '2026-11-25', '2026-11-26', '2026-12-03', '2026-12-04']);
+  assert.deepEqual([iso(-2), iso(-1), iso(0), iso(9), iso(10)], ['2026-11-24', '2026-11-25', '2026-11-26', '2026-12-05', '2026-12-06']);
 });
 
-test('release: a day later or any day after the pool ends, nothing breaks: day 8+ has no puzzle, a graceful screen, and the archive still lists all 10', () => {
+test('release: a day later or any day after the pool ends, nothing breaks: day 10+ has no puzzle, a graceful screen, and the archive still lists all 12', () => {
   const pool = JSON.parse(readFileSync(join(here, '..', 'data', 'puzzles.json'), 'utf8'));
-  for (const n of [1, 2, 7]) assert.ok(puzzleFor(pool, n), 'day ' + n + ' has a puzzle (a deploy one day late makes day 0 an archive day, not a hole)');
-  for (const n of [8, 9, 30, 400]) {
+  for (const n of [1, 2, 7, 9]) assert.ok(puzzleFor(pool, n), 'day ' + n + ' has a puzzle (a deploy one day late makes day 0 an archive day, not a hole)');
+  for (const n of [10, 11, 30, 400]) {
     assert.equal(puzzleFor(pool, n), null, 'day ' + n + ': no wrapped repeat');
-    assert.equal(archiveDays(n, lastDayOf(pool)).length, 10, 'day ' + n + ': archive lists all 10');
+    assert.equal(archiveDays(n, lastDayOf(pool)).length, 12, 'day ' + n + ': archive lists all 12');
   }
   const els = {};
   const doc = { querySelector: (s) => (els[s] = els[s] || { dataset: {}, hidden: false, textContent: '' }) };

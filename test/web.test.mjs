@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createRouter, kindFor, SCREENS, KINDS } from '../js/router.js';
 import { buildResult, streakInfo, dayNumberOf, puzzleFor, validDay, validCase, archiveDays, puzzleNumber, calendarDays, calendarState, lastDayOf, BACKLOG_DAYS, LAUNCH_DAY, langLabel } from '../js/model.js';
 import { createStore, parseState, KEY } from '../js/store.js';
-import { RUN_SIZE, dayScore } from '../engine/score.mjs';
+import { dayScore } from '../engine/score.mjs';
 import { shareLine } from '../engine/share.mjs';
 import { MOTION, BUDGET } from '../js/motion.js';
 import { buildScene, fillHome } from '../js/screens.js';
@@ -101,25 +101,24 @@ test('the result splash is short: in, hold and out add up to at most 700 ms, and
   assert.ok(/prefers-reduced-motion|mode === 'calm'/.test(read('js/motion.js')), 'a calm path exists');
 });
 
-test('pool: 10 day records (S9: 5 cases x 10 days), day -2 to 7, unique ids, ten real days (-2 to 7) of RUN_SIZE cases, no placeholders', () => {
-  assert.equal(RUN_SIZE, 5);
-  assert.equal(pool.length, 10);
+test('pool: 12 day records (S17: five cases on days -2 to 4, two cases on days 5 to 9), unique ids, no placeholders', () => {
+  assert.equal(pool.length, 12);
   assert.ok(pool.every(validDay));
-  assert.equal(new Set(pool.map((d) => d.id)).size, 10);
-  assert.deepEqual(pool.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(new Set(pool.map((d) => d.id)).size, 12);
+  assert.deepEqual(pool.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.ok(pool.every((d) => d.lang === 'sql'));
   const real = pool.filter((d) => d.placeholder !== true);
-  assert.deepEqual(real.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(real.map((d) => d.day), [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   for (const d of real) {
-    assert.equal(d.cases.length, RUN_SIZE);
+    assert.equal(d.cases.length, d.day < 5 ? 5 : 2);
     assert.ok(d.cases.every(validCase));
     const lv = d.cases.map((c) => c.level);
     assert.deepEqual(lv, [...lv].sort((a, b) => a - b));
-    assert.ok(lv[RUN_SIZE - 1] > lv[0]);
+    assert.ok(lv[lv.length - 1] > lv[0]);
     assert.deepEqual([...new Set(d.cases.map((c) => c.kind))].sort(), ['read', 'write']);
     assert.ok(d.cases.every((c) => !('hint' in c)), 'no hint');
   }
-  assert.equal(new Set(real.flatMap((d) => d.cases.map((c) => c.id))).size, 10 * RUN_SIZE);
+  assert.equal(new Set(real.flatMap((d) => d.cases.map((c) => c.id))).size, 45);
   assert.ok(pool.filter((d) => d.placeholder === true).every((d) => !('cases' in d)));
 });
 
@@ -139,14 +138,14 @@ test('validDay and validCase: a bad record is refused, never repaired', () => {
     { ...r, query: '' }, { ...r, check: { ...r.check, type: 'essay' } }, { ...r, check: { ...r.check, answer: 'four' } }, { ...r, check: { ...r.check, result: undefined } }, { ...c, level: 0 }, { ...c, level: 8 }]) assert.equal(validCase(b), false);
 });
 
-test('scorer: day score is the number of right cases out of RUN_SIZE (no per-attempt points)', () => {
+test('scorer: day score is the number of right cases (no per-attempt points)', () => {
   assert.equal(dayScore(['hit', 'miss', 'hit', 'hit', 'miss']), 3);
-  assert.throws(() => dayScore(['hit']), /results/i);
+  assert.throws(() => dayScore([]), /results/i);
 });
 
 test('buildResult: a played day gives score, total and the results', () => {
   const r = buildResult({ results: ['hit', 'miss', 'hit', 'hit', 'hit'], score: 4, runs: 9 });
-  assert.deepEqual(r, { score: 4, total: RUN_SIZE, results: ['hit', 'miss', 'hit', 'hit', 'hit'] });
+  assert.deepEqual(r, { score: 4, total: 5, results: ['hit', 'miss', 'hit', 'hit', 'hit'] });
 });
 
 test('share line: under 100 characters, no query text, one tile per case, names the language and number', () => {
@@ -158,7 +157,7 @@ test('share line: under 100 characters, no query text, one tile per case, names 
   assert.ok(l.length < 100);
   assert.equal(shareLine(3, ['miss', 'miss', 'miss', 'miss', 'miss'], 'PY').split('\n')[0], 'QUIPU PY #3  0/5', 'the language is a label');
   assert.equal(shareLine(3, ['hit', 'hit', 'hit', 'hit', 'hit']).split('\n')[0], 'QUIPU SQL #3  5/5');
-  assert.throws(() => shareLine(3, ['hit']), /results/i);
+  assert.throws(() => shareLine(3, []), /results/i);
 });
 
 const play = (o = {}) => ({ results: ['hit', 'hit', 'miss', 'hit', 'miss'], score: 3, runs: 7, puzzle: 7, arch: false, ts: 1, ...o });
@@ -327,17 +326,17 @@ test('day selection: date to day number, day record by day (no wrap), archive da
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld + 2, 23, 55)), 2);
   assert.equal(dayNumberOf(new Date(ly, lm - 1, ld - 1, 12)), -1);
   assert.equal(BACKLOG_DAYS, 2);
-  assert.equal(lastDayOf(pool), 7);
+  assert.equal(lastDayOf(pool), 9);
   for (let n = -2; n <= 7; n++) assert.equal(puzzleFor(pool, n).day, n);
-  assert.equal(puzzleFor(pool, 8), null, 'no wrapped repeat after day 7');
+  assert.equal(puzzleFor(pool, 10), null, 'no wrapped repeat after day 9');
   assert.equal(puzzleFor(pool, -3), null);
   assert.equal(puzzleFor([], 0), null);
-  assert.deepEqual(archiveDays(0, 7), [-2, -1, 0]);
-  assert.equal(archiveDays(2, 7).length, 5);
-  assert.equal(archiveDays(7, 7).length, 10);
-  assert.deepEqual(archiveDays(45, 7), archiveDays(7, 7), 'capped at the last published day');
-  assert.deepEqual(archiveDays(-1, 7), [-2, -1]);
-  assert.deepEqual(archiveDays(-3, 7), []);
+  assert.deepEqual(archiveDays(0, 9), [-2, -1, 0]);
+  assert.equal(archiveDays(2, 9).length, 5);
+  assert.equal(archiveDays(9, 9).length, 12);
+  assert.deepEqual(archiveDays(45, 9), archiveDays(9, 9), 'capped at the last published day');
+  assert.deepEqual(archiveDays(-1, 9), [-2, -1]);
+  assert.deepEqual(archiveDays(-3, 9), []);
 });
 
 test('streak calendar covers the backlog and labels unplayed backlog days as open, not missed', () => {
@@ -424,7 +423,7 @@ test('store: stored score, results and runs are coerced: markup, wrong types and
   assert.deepEqual(Object.keys(r.state.langs.sql.days), ['4']);
   assert.equal(r.corrupt, true);
   const e = r.state.langs.sql.days[4];
-  assert.ok(Number.isInteger(e.score) && e.score >= 0 && e.score <= RUN_SIZE && e.results.length === RUN_SIZE && Number.isInteger(e.runs));
+  assert.ok(Number.isInteger(e.score) && e.score >= 0 && e.score <= e.results.length && e.results.length === 5 && Number.isInteger(e.runs));
 });
 
 test('store: storage that throws on access, read or write keeps the game working from memory', () => {
@@ -470,7 +469,7 @@ test('brand-level copy is language-neutral: SQL appears only as a language label
   const metas = [...html.matchAll(/<title>([^<]*)<|<meta [^>]*content="([^"]*)"/g)].map((m) => m[1] || m[2]).join(' | ');
   // Changed on purpose (SEO brief, see research/seo-geo-audit.md): the title and descriptions now name SQL, daily, game and the audience, because a search or answer engine cannot match a query it cannot read. The in-game lines below stay language-neutral.
   assert.ok(/SQL/.test(metas) && /daily/i.test(metas), 'title and meta name SQL and daily: ' + metas);
-  assert.ok(/Steal the right rows\. Five cases a day\./.test(metas), 'tagline (S12, approved)');
+  assert.ok(/Steal the right rows\. Two cases a day\./.test(metas), 'tagline (S12, approved)');
   const homeSub = read('js/screens.js').match(/#homeSub'\)\.textContent = ([^\n]*)/)[1];
   assert.ok(!/SQL/i.test(homeSub), homeSub);
   assert.ok(!/SQL/i.test(read('privacy.html').split('<h2>')[0]), 'privacy intro names a language');
@@ -584,7 +583,7 @@ test('store: a valid current-format store never raises the corrupt notice, whate
   const io = () => ({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } });
   const a = createStore(io);
   const combos = [];
-  for (let n = 0; n < 12; n++) combos.push(Array.from({ length: RUN_SIZE }, (_, i) => ((n >> i) & 1 ? 'hit' : 'miss')));
+  for (let n = 0; n < 12; n++) combos.push(Array.from({ length: 5 }, (_, i) => ((n >> i) & 1 ? 'hit' : 'miss')));
   combos.forEach((results, n) => assert.equal(a.recordPlay(n, play({ results, score: dayScore(results), arch: n % 3 === 0, puzzle: n })), true));
   a.setOpen(12, ['hit', 'miss']);
   a.setPref('motion', 'calm');
