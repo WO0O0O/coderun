@@ -59,7 +59,7 @@ Step by step, with checks and rollback, in `DEPLOY.md` next to this repo's folde
 
 ## Content window
 
-The pool in `data/puzzles.json` holds 12 days (-2 to 4 with five cases each, 5 to 9 with two). **It ends on day 9, 2026-12-05.** From 2026-12-06 Play shows "No puzzle today" and the archive still opens all 12 days. Five authored cases wait in `RESERVE` in `dev/cases-source.mjs` (not shipped; they need hard partners). Their concept tags are in `tools/reserve-concepts.json` so a lesson cannot spoil them. New case batches must be added before then; a push redeploys by itself. Cases are authored in `dev/cases-source.mjs` and written with `node dev/make-cases.mjs`, which checks every query on two SQLite builds before it writes anything.
+The pool in `data/puzzles.json` holds 18 days (-2 to 4 with five cases each, 5 to 15 with two). **It ends on day 15, 2026-12-11.** From 2026-12-12 Play shows "No puzzle today" and the archive still opens all 18 days. `RESERVE` in `dev/cases-source.mjs` is empty (the five old reserve cases are on days 10 to 12); the reserve guard stays: an authored but unscheduled case lists its concept tags in `tools/reserve-concepts.json` so a lesson cannot spoil them. New case batches must be added before then; a push redeploys by itself. Cases are authored in `dev/cases-source.mjs` and written with `node dev/make-cases.mjs`, which checks every query on two SQLite builds before it writes anything.
 
 ## Layout
 

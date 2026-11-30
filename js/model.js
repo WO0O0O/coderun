@@ -3,12 +3,12 @@
 import { schemaSql } from '../engine/schema.mjs';
 
 // LAUNCH_DAY: day 0 of the puzzle calendar, as YYYY-MM-DD in the player's local calendar. THE ONLY PLACE the launch date is written.
-// Set 2026-11-26 (launch as soon as the game is finished): day 0 is that day, days -2 and -1 are the archive back days, the pool ends on day 9 (2026-12-05; S17 two cases a day from day 5).
+// Set 2026-11-26 (launch as soon as the game is finished): day 0 is that day, days -2 and -1 are the archive back days, the pool ends on day 15 (2026-12-11; S17 two cases a day from day 5, the backlog spread over days 10 to 15).
 export const LAUNCH_DAY = '2026-11-26';
 export const LAUNCH_DAY_IS_PLACEHOLDER = false;
 const [LY, LM, LD] = LAUNCH_DAY.split('-').map(Number);
 export const LAUNCH = { y: LY, m: LM - 1, d: LD }; // m is a JS month index (0 to 11)
-export const BACKLOG_DAYS = 2; // days -2 and -1 are published before launch so a new player has something in the archive (S9, S17: 12 days in all, days -2 to 9; 5-case days -2 to 4, 2-case days 5 to 9)
+export const BACKLOG_DAYS = 2; // days -2 and -1 are published before launch so a new player has something in the archive (S9, S17: 18 days in all, days -2 to 15; 5-case days -2 to 4, 2-case days 5 to 15)
 
 const MS_DAY = 86400000;
 const utcDay = (y, m, d) => Math.floor(Date.UTC(y, m, d) / MS_DAY);
@@ -20,7 +20,7 @@ export function dayNumberOf(date) {
 export function dateOfDay(n) {
   return new Date(LAUNCH.y, LAUNCH.m, LAUNCH.d + n, 12, 0, 0);
 }
-// Shown to the player: day -2 is puzzle #1, launch day 0 is #3, day 9 is #12 (one number per published day, offset by the backlog).
+// Shown to the player: day -2 is puzzle #1, launch day 0 is #3, day 15 is #18 (one number per published day, offset by the backlog).
 export const puzzleNumber = (n) => n + BACKLOG_DAYS + 1;
 
 // The puzzle published for a day number, or null (before day -2, after the last day, or no data). No wrapping: a day is never repeated.

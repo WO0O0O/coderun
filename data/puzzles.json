@@ -5451,5 +5451,1426 @@
     }
    }
   ]
+ },
+ {
+  "v": 1,
+  "id": "run-0013",
+  "lang": "sql",
+  "day": 10,
+  "flavour": "Names slip, bands blur. Draw the line with care.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0012-1",
+    "kind": "read",
+    "level": 1,
+    "concepts": [
+     "like",
+     "wildcard",
+     "count"
+    ],
+    "title": "The file hunt",
+    "question": "What number does this query return in column n?",
+    "tables": [
+     {
+      "name": "files",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "sales_2026.csv"
+       ],
+       [
+        2,
+        "sales-2026.csv"
+       ],
+       [
+        3,
+        "salesQ2026.csv"
+       ],
+       [
+        4,
+        "sales2026.csv"
+       ],
+       [
+        5,
+        "sales_2025.csv"
+       ],
+       [
+        6,
+        "notes_2026.txt"
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT COUNT(*) AS n\nFROM files\nWHERE name LIKE 'sales_2026%'",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 3,
+     "result": {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        3
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "In LIKE, _ matches any single character and % matches any run of characters. So sales_2026 also matches sales-2026 and salesQ2026. To match a literal underscore, escape it."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0014-2",
+    "kind": "write",
+    "level": 3,
+    "concepts": [
+     "case",
+     "bucketing",
+     "group-by",
+     "boundary"
+    ],
+    "title": "The size bands",
+    "question": "Sort the bids into bands by amount: small is under 50, medium is 50 up to 99, large is 100 or more. Show each band and how many bids fall in it, named band and n.",
+    "tables": [
+     {
+      "name": "bids",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "crew",
+        "type": "TEXT"
+       },
+       {
+        "name": "amount",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "red",
+        20
+       ],
+       [
+        2,
+        "blue",
+        100
+       ],
+       [
+        3,
+        "red",
+        49
+       ],
+       [
+        4,
+        "gold",
+        60
+       ],
+       [
+        5,
+        "green",
+        130
+       ],
+       [
+        6,
+        "blue",
+        50
+       ],
+       [
+        7,
+        "gold",
+        10
+       ],
+       [
+        8,
+        "green",
+        99
+       ],
+       [
+        9,
+        "red",
+        75
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "band",
+      "n"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "band",
+       "n"
+      ],
+      "rows": [
+       [
+        "large",
+        2
+       ],
+       [
+        "medium",
+        4
+       ],
+       [
+        "small",
+        3
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT CASE WHEN amount < 50 THEN 'small' WHEN amount < 100 THEN 'medium' ELSE 'large' END AS band, COUNT(*) AS n FROM bids GROUP BY CASE WHEN amount < 50 THEN 'small' WHEN amount < 100 THEN 'medium' ELSE 'large' END",
+    "reveal": {
+     "idea": "CASE turns a number into a label, and the rows are checked top to bottom: the first WHEN that is true wins. Write each boundary exactly as the question words it: \"under 50\" is < 50, so 50 itself is medium; \"100 or more\" starts at 100. Then GROUP BY the same label and COUNT."
+    }
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "run-0014",
+  "lang": "sql",
+  "day": 11,
+  "flavour": "Two ledgers, one total. Check the books twice.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0013-2",
+    "kind": "read",
+    "level": 2,
+    "concepts": [
+     "union",
+     "union-all",
+     "count",
+     "subquery"
+    ],
+    "title": "The two ledgers",
+    "question": "What number does this query return in column n?",
+    "tables": [
+     {
+      "name": "north_crew",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada"
+       ],
+       [
+        2,
+        "ben"
+       ],
+       [
+        3,
+        "cy"
+       ],
+       [
+        4,
+        "dee"
+       ],
+       [
+        5,
+        "eli"
+       ]
+      ]
+     },
+     {
+      "name": "south_crew",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "cy"
+       ],
+       [
+        2,
+        "dee"
+       ],
+       [
+        3,
+        "fay"
+       ],
+       [
+        4,
+        "gus"
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT COUNT(*) AS n\nFROM (\n  SELECT name FROM north_crew\n  UNION\n  SELECT name FROM south_crew\n)",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 7,
+     "result": {
+      "columns": [
+       "n"
+      ],
+      "rows": [
+       [
+        7
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "UNION stacks two lists and then drops repeated rows, so cy and dee are counted once: 5 + 4 - 2 = 7 names. UNION ALL keeps every row and would give 9. Pick UNION when \"how many different\" is the question, UNION ALL when every row counts."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0013-3",
+    "kind": "write",
+    "level": 3,
+    "concepts": [
+     "percent-of-total",
+     "group-by",
+     "subquery",
+     "grand-total"
+    ],
+    "title": "Each crew's slice",
+    "question": "What share of the whole take did each crew bring in? Show the crew and its share as a number between 0 and 1, named share.",
+    "tables": [
+     {
+      "name": "takes",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "crew",
+        "type": "TEXT"
+       },
+       {
+        "name": "amount",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "red",
+        60
+       ],
+       [
+        2,
+        "red",
+        40
+       ],
+       [
+        3,
+        "blue",
+        25
+       ],
+       [
+        4,
+        "blue",
+        35
+       ],
+       [
+        5,
+        "green",
+        40
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "share"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "crew",
+       "share"
+      ],
+      "rows": [
+       [
+        "blue",
+        0.3
+       ],
+       [
+        "green",
+        0.2
+       ],
+       [
+        "red",
+        0.5
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT crew, SUM(amount) * 1.0 / (SELECT SUM(amount) FROM takes) AS share FROM takes GROUP BY crew",
+    "reveal": {
+     "idea": "Divide by the grand total: a share is the crew total on top and the total of everyone below. Compute the grand total once, with a scalar subquery or SUM(SUM(amount)) OVER (), and divide the crew total by it. Dividing a single row by the grand total gives a slice of a row, not of a crew; and make one side a decimal first, or the result is rounded down to 0."
+    }
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "run-0015",
+  "lang": "sql",
+  "day": 12,
+  "flavour": "The middle is not always where you left it.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0012-3",
+    "kind": "read",
+    "level": 3,
+    "concepts": [
+     "median",
+     "limit-offset",
+     "subquery"
+    ],
+    "title": "The middle ping",
+    "question": "What number does this query return in column median?",
+    "tables": [
+     {
+      "name": "pings",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "host",
+        "type": "TEXT"
+       },
+       {
+        "name": "ms",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "web",
+        22
+       ],
+       [
+        2,
+        "db",
+        95
+       ],
+       [
+        3,
+        "web",
+        12
+       ],
+       [
+        4,
+        "api",
+        30
+       ],
+       [
+        5,
+        "db",
+        15
+       ],
+       [
+        6,
+        "api",
+        18
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT ms AS median\nFROM pings\nORDER BY ms\nLIMIT 1\nOFFSET (SELECT COUNT(*) / 2 FROM pings)",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 22,
+     "result": {
+      "columns": [
+       "median"
+      ],
+      "rows": [
+       [
+        22
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "With six values there is no single middle row. OFFSET 3 skips three rows and returns the fourth (22), the upper middle one. The median of an even count is the average of the two middle values, here (18 + 22) / 2 = 20."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0015-1",
+    "kind": "write",
+    "level": 4,
+    "concepts": [
+     "set-operations",
+     "intersect",
+     "except"
+    ],
+    "title": "The full kit",
+    "question": "Which customers bought both rope and a torch, but never a drill? Show each such customer once, in a column named customer.",
+    "tables": [
+     {
+      "name": "buys",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "customer",
+        "type": "TEXT"
+       },
+       {
+        "name": "item",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada",
+        "rope"
+       ],
+       [
+        2,
+        "ada",
+        "torch"
+       ],
+       [
+        3,
+        "ben",
+        "rope"
+       ],
+       [
+        4,
+        "ben",
+        "torch"
+       ],
+       [
+        5,
+        "ben",
+        "drill"
+       ],
+       [
+        6,
+        "cy",
+        "rope"
+       ],
+       [
+        7,
+        "cy",
+        "rope"
+       ],
+       [
+        8,
+        "dee",
+        "torch"
+       ],
+       [
+        9,
+        "dee",
+        "mask"
+       ],
+       [
+        10,
+        "eli",
+        "rope"
+       ],
+       [
+        11,
+        "eli",
+        "torch"
+       ],
+       [
+        12,
+        "eli",
+        "tape"
+       ],
+       [
+        13,
+        "fay",
+        "drill"
+       ],
+       [
+        14,
+        "gus",
+        "rope"
+       ],
+       [
+        15,
+        "gus",
+        "torch"
+       ],
+       [
+        16,
+        "gus",
+        "torch"
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "customer"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "customer"
+      ],
+      "rows": [
+       [
+        "ada"
+       ],
+       [
+        "eli"
+       ],
+       [
+        "gus"
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT customer FROM buys WHERE item = 'rope' INTERSECT SELECT customer FROM buys WHERE item = 'torch' EXCEPT SELECT customer FROM buys WHERE item = 'drill'",
+    "reveal": {
+     "idea": "INTERSECT keeps the customers found in both lists (rope and torch), and EXCEPT then removes the ones found in the drill list. Set operations also remove duplicates, so cy (rope twice) and gus (torch twice) appear at most once. Counting rows instead (HAVING COUNT(*) = 2) is the trap: cy bought rope twice and would pass without ever buying a torch. Ben has rope and torch but also a drill, so EXCEPT drops him."
+    }
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "run-0016",
+  "lang": "sql",
+  "day": 13,
+  "flavour": "Streaks end quietly. Count the days that held.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0015-2",
+    "kind": "write",
+    "level": 2,
+    "concepts": [
+     "conditional-aggregation",
+     "case",
+     "avg",
+     "null-else"
+    ],
+    "title": "Urgent minutes",
+    "question": "How long do calls take? Show the average minutes of the urgent calls and the average minutes of all calls, named urgent_avg and all_avg.",
+    "tables": [
+     {
+      "name": "calls",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "agent",
+        "type": "TEXT"
+       },
+       {
+        "name": "priority",
+        "type": "TEXT"
+       },
+       {
+        "name": "minutes",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ann",
+        "urgent",
+        10
+       ],
+       [
+        2,
+        "ann",
+        "normal",
+        30
+       ],
+       [
+        3,
+        "bob",
+        "normal",
+        20
+       ],
+       [
+        4,
+        "bob",
+        "urgent",
+        20
+       ],
+       [
+        5,
+        "cy",
+        "normal",
+        40
+       ],
+       [
+        6,
+        "cy",
+        "normal",
+        10
+       ],
+       [
+        7,
+        "dee",
+        "urgent",
+        30
+       ],
+       [
+        8,
+        "dee",
+        "normal",
+        20
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "urgent_avg",
+      "all_avg"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "urgent_avg",
+       "all_avg"
+      ],
+      "rows": [
+       [
+        20,
+        22.5
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT AVG(CASE WHEN priority = 'urgent' THEN minutes END) AS urgent_avg, AVG(minutes) AS all_avg FROM calls",
+    "reveal": {
+     "idea": "A CASE with no ELSE gives a missing value for the rows that do not match, and AVG skips missing values, so AVG(CASE WHEN priority = 'urgent' THEN minutes END) averages only the three urgent calls: (10 + 20 + 30) / 3 = 20. Writing ELSE 0 is the trap: the five other calls then count as zero minutes and drag the average down to 7.5."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0015-3",
+    "kind": "read",
+    "level": 4,
+    "concepts": [
+     "gaps-and-islands",
+     "streak",
+     "window"
+    ],
+    "title": "The longest streak",
+    "question": "What is the longest value for ben?",
+    "tables": [
+     {
+      "name": "checkins",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "member",
+        "type": "TEXT"
+       },
+       {
+        "name": "day",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada",
+        "2026-03-01"
+       ],
+       [
+        2,
+        "ben",
+        "2026-03-04"
+       ],
+       [
+        3,
+        "ada",
+        "2026-03-02"
+       ],
+       [
+        4,
+        "cy",
+        "2026-03-03"
+       ],
+       [
+        5,
+        "dee",
+        "2026-03-01"
+       ],
+       [
+        6,
+        "ada",
+        "2026-03-03"
+       ],
+       [
+        7,
+        "ben",
+        "2026-03-02"
+       ],
+       [
+        8,
+        "ben",
+        "2026-03-05"
+       ],
+       [
+        9,
+        "cy",
+        "2026-03-01"
+       ],
+       [
+        10,
+        "ada",
+        "2026-03-05"
+       ],
+       [
+        11,
+        "dee",
+        "2026-02-28"
+       ],
+       [
+        12,
+        "ben",
+        "2026-03-06"
+       ],
+       [
+        13,
+        "ada",
+        "2026-03-06"
+       ],
+       [
+        14,
+        "ben",
+        "2026-03-07"
+       ],
+       [
+        15,
+        "cy",
+        "2026-03-05"
+       ],
+       [
+        16,
+        "dee",
+        "2026-03-02"
+       ],
+       [
+        17,
+        "ben",
+        "2026-03-09"
+       ]
+      ]
+     }
+    ],
+    "query": "WITH d AS (\n  SELECT member, day,\n         date(day, '-' || ROW_NUMBER() OVER (PARTITION BY member ORDER BY day) || ' days') AS grp\n  FROM checkins\n),\nstreaks AS (\n  SELECT member, grp, COUNT(*) AS n\n  FROM d\n  GROUP BY member, grp\n)\nSELECT member, MAX(n) AS longest\nFROM streaks\nGROUP BY member\nORDER BY member",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 4,
+     "result": {
+      "columns": [
+       "member",
+       "longest"
+      ],
+      "rows": [
+       [
+        "ada",
+        3
+       ],
+       [
+        "ben",
+        4
+       ],
+       [
+        "cy",
+        1
+       ],
+       [
+        "dee",
+        3
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "Number each member's check-in days 1, 2, 3 in date order and subtract that number of days from the date. Days in an unbroken run all land on the same date; a gap makes the date jump to a new group. Ben's days are 2, 4, 5, 6, 7 and 9 March: 4 to 7 share one group (4 days), while the 2nd and the 9th stand alone. So the longest streak is 4, not his 6 check-ins in all."
+    }
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "run-0017",
+  "lang": "sql",
+  "day": 14,
+  "flavour": "Same hour, different day. Cut the list in four.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0015-4",
+    "kind": "read",
+    "level": 2,
+    "concepts": [
+     "group-by-alias",
+     "having-alias",
+     "group-by"
+    ],
+    "title": "The busy hours",
+    "question": "What is the n value for hour 09?",
+    "tables": [
+     {
+      "name": "support_tickets",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "opened_at",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "2026-03-02 09:05"
+       ],
+       [
+        2,
+        "2026-03-02 09:50"
+       ],
+       [
+        3,
+        "2026-03-03 09:15"
+       ],
+       [
+        4,
+        "2026-03-02 10:20"
+       ],
+       [
+        5,
+        "2026-03-03 10:45"
+       ],
+       [
+        6,
+        "2026-03-04 14:00"
+       ],
+       [
+        7,
+        "2026-03-04 16:30"
+       ],
+       [
+        8,
+        "2026-03-05 16:59"
+       ],
+       [
+        9,
+        "2026-03-05 09:00"
+       ],
+       [
+        10,
+        "2026-03-06 17:10"
+       ],
+       [
+        11,
+        "2026-03-06 16:05"
+       ]
+      ]
+     }
+    ],
+    "query": "SELECT strftime('%H', opened_at) AS hour, COUNT(*) AS n\nFROM support_tickets\nWHERE opened_at >= '2026-03-03'\nGROUP BY hour\nHAVING n >= 2\nORDER BY hour",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 2,
+     "result": {
+      "columns": [
+       "hour",
+       "n"
+      ],
+      "rows": [
+       [
+        "09",
+        2
+       ],
+       [
+        "16",
+        3
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "SQLite lets GROUP BY and HAVING use the names from the SELECT list (hour and n); other databases may refuse that. The order is: WHERE first drops everything before 3 March (three tickets, two of them from the 09 hour), then GROUP BY hour counts what is left. Hour 09 has 2 tickets from 3 March on (4 over all days, which is the trap), hour 10 has only 1 and is cut by HAVING."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0015-5",
+    "kind": "write",
+    "level": 4,
+    "concepts": [
+     "ntile",
+     "window",
+     "partition",
+     "quantile"
+    ],
+    "title": "The top slice",
+    "question": "Within each region, rank the reps by sales from highest to lowest and cut each region's list into four groups of as equal size as possible, with any extra reps going to the earlier groups (6 reps make groups of 2, 2, 1 and 1; 5 reps make 2, 1, 1 and 1). Show the region and name of every rep in the first group of their region.",
+    "tables": [
+     {
+      "name": "reps",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "name",
+        "type": "TEXT"
+       },
+       {
+        "name": "region",
+        "type": "TEXT"
+       },
+       {
+        "name": "sales",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "ada",
+        "north",
+        910
+       ],
+       [
+        2,
+        "ben",
+        "north",
+        450
+       ],
+       [
+        3,
+        "cy",
+        "north",
+        780
+       ],
+       [
+        4,
+        "dee",
+        "north",
+        620
+       ],
+       [
+        5,
+        "eli",
+        "north",
+        300
+       ],
+       [
+        6,
+        "fay",
+        "north",
+        880
+       ],
+       [
+        7,
+        "gus",
+        "south",
+        150
+       ],
+       [
+        8,
+        "hal",
+        "south",
+        540
+       ],
+       [
+        9,
+        "ivy",
+        "south",
+        700
+       ],
+       [
+        10,
+        "jo",
+        "south",
+        260
+       ],
+       [
+        11,
+        "kim",
+        "south",
+        820
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "region",
+       "name"
+      ],
+      "rows": [
+       [
+        "north",
+        "ada"
+       ],
+       [
+        "north",
+        "fay"
+       ],
+       [
+        "south",
+        "kim"
+       ],
+       [
+        "south",
+        "ivy"
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT region, name FROM (SELECT region, name, NTILE(4) OVER (PARTITION BY region ORDER BY sales DESC) AS q FROM reps) WHERE q = 1",
+    "reveal": {
+     "idea": "NTILE(4) cuts each partition into four groups and hands the extra rows to the earlier groups, so 6 north reps make groups of 2, 2, 1, 1 and 5 south reps make 2, 1, 1, 1: the first group has two reps in both regions. PARTITION BY region cuts each region on its own; without it the 11 reps are cut together (3, 3, 3, 2) and ivy drops out. Taking a quarter by integer division (6 / 4 = 1) would keep only one rep per region."
+    }
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "run-0018",
+  "lang": "sql",
+  "day": 15,
+  "flavour": "Empty rooms still count. So does the last word.",
+  "cases": [
+   {
+    "v": 1,
+    "id": "sql-0016-1",
+    "kind": "write",
+    "level": 2,
+    "concepts": [
+     "left-join",
+     "count",
+     "zero-rows"
+    ],
+    "title": "The empty workshops",
+    "question": "Show every workshop with the number of people seated in it, named attendees. A workshop nobody joined must still appear, with 0.",
+    "tables": [
+     {
+      "name": "workshops",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "title",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "pivot tables"
+       ],
+       [
+        2,
+        "dashboards"
+       ],
+       [
+        3,
+        "forecasting"
+       ],
+       [
+        4,
+        "data cleaning"
+       ],
+       [
+        5,
+        "charts"
+       ]
+      ]
+     },
+     {
+      "name": "seats",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "workshop_id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "attendee",
+        "type": "TEXT"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        1,
+        "ada"
+       ],
+       [
+        2,
+        1,
+        "ben"
+       ],
+       [
+        3,
+        1,
+        "cy"
+       ],
+       [
+        4,
+        2,
+        "dee"
+       ],
+       [
+        5,
+        2,
+        "eli"
+       ],
+       [
+        6,
+        4,
+        "fay"
+       ]
+      ]
+     }
+    ],
+    "check": {
+     "kind": "resultset",
+     "ordered": false,
+     "needAlias": [
+      "attendees"
+     ],
+     "allowEmpty": false,
+     "expected": {
+      "columns": [
+       "title",
+       "attendees"
+      ],
+      "rows": [
+       [
+        "pivot tables",
+        3
+       ],
+       [
+        "dashboards",
+        2
+       ],
+       [
+        "forecasting",
+        0
+       ],
+       [
+        "data cleaning",
+        1
+       ],
+       [
+        "charts",
+        0
+       ]
+      ]
+     }
+    },
+    "reference": "SELECT w.title, COUNT(s.id) AS attendees FROM workshops w LEFT JOIN seats s ON s.workshop_id = w.id GROUP BY w.id",
+    "reveal": {
+     "idea": "A LEFT JOIN keeps every workshop, matched or not. For a workshop with no seats the seat columns are missing, and COUNT(s.id) skips missing values, so it gives 0. COUNT(*) is the trap: it counts the single joined row, so empty workshops show 1. An inner JOIN, or a WHERE on the seat side, throws the empty workshops away entirely."
+    }
+   },
+   {
+    "v": 1,
+    "id": "sql-0016-2",
+    "kind": "read",
+    "level": 5,
+    "concepts": [
+     "last-value",
+     "window",
+     "default-frame",
+     "partition"
+    ],
+    "title": "The last price",
+    "question": "What is the gap value for bolt?",
+    "tables": [
+     {
+      "name": "quotes",
+      "columns": [
+       {
+        "name": "id",
+        "type": "INTEGER"
+       },
+       {
+        "name": "product",
+        "type": "TEXT"
+       },
+       {
+        "name": "quoted_on",
+        "type": "TEXT"
+       },
+       {
+        "name": "price",
+        "type": "INTEGER"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "bolt",
+        "2026-03-02",
+        140
+       ],
+       [
+        2,
+        "nut",
+        "2026-03-01",
+        50
+       ],
+       [
+        3,
+        "bolt",
+        "2026-03-01",
+        100
+       ],
+       [
+        4,
+        "washer",
+        "2026-03-02",
+        80
+       ],
+       [
+        5,
+        "bolt",
+        "2026-03-04",
+        120
+       ],
+       [
+        6,
+        "nut",
+        "2026-03-03",
+        70
+       ],
+       [
+        7,
+        "washer",
+        "2026-03-01",
+        30
+       ],
+       [
+        8,
+        "bolt",
+        "2026-03-03",
+        90
+       ],
+       [
+        9,
+        "nut",
+        "2026-03-02",
+        40
+       ]
+      ]
+     }
+    ],
+    "query": "WITH q AS (\n  SELECT product, price,\n         LAST_VALUE(price) OVER (PARTITION BY product ORDER BY quoted_on) AS last_default,\n         LAST_VALUE(price) OVER (PARTITION BY product ORDER BY quoted_on\n                                 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS last_full\n  FROM quotes\n)\nSELECT product, SUM(last_full - last_default) AS gap\nFROM q\nGROUP BY product\nORDER BY product",
+    "check": {
+     "kind": "answer",
+     "type": "number",
+     "answer": 30,
+     "result": {
+      "columns": [
+       "product",
+       "gap"
+      ],
+      "rows": [
+       [
+        "bolt",
+        30
+       ],
+       [
+        "nut",
+        50
+       ],
+       [
+        "washer",
+        50
+       ]
+      ]
+     }
+    },
+    "reveal": {
+     "idea": "With ORDER BY and no frame, a window runs from the first row up to the current row, so LAST_VALUE returns the current row's own price. With the full frame it returns the true last price. Bolt's prices by date are 100, 140, 90, 120: last_full is 120 on every row, last_default is the row's own price, and the differences are 20, -20, 30 and 0, which add up to 30. Assuming both columns hold the same value would give 0."
+    }
+   }
+  ]
  }
 ]

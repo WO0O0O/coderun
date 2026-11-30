@@ -21,7 +21,8 @@ const MODE = arg('mode', 'full'), PRM = !!arg('prm', false), BLOCK_MOTION = !!ar
 const HANG_MOTION = !!arg('hang-motion', false), BREAK_BOOT = !!arg('break-boot', false);
 const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (backlog day -2 played from the archive, -1 left open, days 0 and 1 played on their own day)
 const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), CASES = !!arg('cases', false), DATE = arg('date', dayIso(arg('cases', false) ? 1 : 2)), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
-const DAYN = [2, 3, 4, 5, 6, 7, 8, 9].find((n) => dayIso(n) === DATE) || 0; // authored pool day played by --cases (0 when the date is another day)
+const LASTDAY = Math.max(...DAYS.map((d) => d.day)); // last authored pool day (15 since the spread)
+const DAYN = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].find((n) => dayIso(n) === DATE) || 0; // authored pool day played by --cases (0 when the date is another day)
 const TAG = arg('tag', `${W}x${H}-${MODE}${DATE !== dayIso(2) ? '-' + DATE : ''}${HISTORY ? '-hist' : ''}${BLOCK_MOTION ? '-nomotion' : ''}${STUB ? '-stub' + STUB : ''}${BLOCK_FONTS ? '-nofonts' : ''}${BLOCK_STORAGE ? '-nostorage' : ''}${HANG_MOTION ? '-hangmotion' : ''}${BREAK_BOOT ? '-breakboot' : ''}`);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -443,17 +444,17 @@ try {
   } else if (DATE < dayIso(0)) {
     check('before launch day shows the launches-soon screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")) === 'Launches soon', first);
     await state('err-soon');
-  } else if (DATE > dayIso(9) && !BLOCK_DATA) {
-    // after the last day (day 9) the pool is used up: Play says so (never a wrapped repeat), the archive still lists and plays all 12
-    check('after day 9 the game boots to Home', first === 'home', first);
+  } else if (DATE > dayIso(LASTDAY) && !BLOCK_DATA) {
+    // after the last day (day 15) the pool is used up: Play says so (never a wrapped repeat), the archive still lists and plays all 18
+    check('after the last day the game boots to Home', first === 'home', first);
     await state('home-later');
     let n = await tlen(); await key('Enter'); await waitTl(n); await state('err-later');
-    check('after day 9 Play shows the no-puzzle-today screen', (await ev("document.getElementById('errTitle').textContent")) === 'No puzzle today', await ev("document.getElementById('errTitle').textContent"));
+    check('after the last day Play shows the no-puzzle-today screen', (await ev("document.getElementById('errTitle').textContent")) === 'No puzzle today', await ev("document.getElementById('errTitle').textContent"));
     n = await tlen(); await click('#errBtn'); await waitTl(n);
     n = await tlen(); await click('[data-go="arch"]'); await waitTl(n); await state('archive-later');
     const cells = await ev("document.querySelectorAll('[data-day]').length");
-    check('after day 9 the archive lists all 12 published days', cells === 12, String(cells));
-    check('after day 9 the archive highlights no day and the detail says no puzzle today', await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length === 0 && document.getElementById('dtl').textContent.includes('No puzzle today')"), await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length + ' pressed, ' + document.getElementById('dtl').textContent.slice(0, 60)"));
+    check('after the last day the archive lists all published days', cells === LASTDAY + 3, String(cells));
+    check('after the last day the archive highlights no day and the detail says no puzzle today', await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length === 0 && document.getElementById('dtl').textContent.includes('No puzzle today')"), await ev("document.querySelectorAll('[data-day][aria-pressed=true]').length + ' pressed, ' + document.getElementById('dtl').textContent.slice(0, 60)"));
   } else if (BLOCK_DATA) {
     check('failed data load shows the error screen', first === 'err' && (await ev("document.getElementById('errTitle').textContent")).startsWith('Could not load'), first);
     await state('err-load');
@@ -617,7 +618,7 @@ try {
     n = await tlen(); await click('[data-go="arch"]'); r = await waitTl(n); await state('archive');
     const tiles = await ev("[...document.querySelectorAll('[data-day]')].map((b) => b.dataset.day + ':' + b.className.includes('un')).join()");
     const dayNow = Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(LY, LM - 1, LD)) / 86400000);
-    check('archive offers every published day from -2 to today (backlog included)', tiles.split(',').length === Math.min(dayNow, 9) + 3 && tiles.startsWith('-2:'), tiles);
+    check('archive offers every published day from -2 to today (backlog included)', tiles.split(',').length === Math.min(dayNow, Math.max(...DAYS.map((d) => d.day))) + 3 && tiles.startsWith('-2:'), tiles);
     check('archive shows the played days with a score and the others as open', HISTORY ? (await ev("[...document.querySelectorAll('[data-day]')].filter((b) => !b.className.includes('un')).length")) >= 3 : true, '');
     const archN = Number(await ev("document.querySelector('.day.un').dataset.day")); // the first open archive day (-2, or -1 once -2 is played)
     await click('.day.un'); await sleep(200); await state('archive-detail');
@@ -665,7 +666,7 @@ try {
 } catch (e) { fatal = e; }
 
 // ---- After-settle, skip, timeout and Full-vs-Lite checks (Droideka review 2026-11-28, findings 1 and 5). Run once after the main flow, on a fresh page. ----
-const FULL_RUN = MODE === 'full' && !PRM && !BLOCK_MOTION && !STUB && !HANG_MOTION && !BREAK_BOOT && !BLOCK_STORAGE && !BLOCK_DATA && DATE >= dayIso(0) && DATE <= dayIso(9);
+const FULL_RUN = MODE === 'full' && !PRM && !BLOCK_MOTION && !STUB && !HANG_MOTION && !BREAK_BOOT && !BLOCK_STORAGE && !BLOCK_DATA && DATE >= dayIso(0) && DATE <= dayIso(LASTDAY);
 async function freshHome(m) {
   await ev("localStorage.setItem('quipu.v1', JSON.stringify({ v: 1, seenStrip: false, prefs: { motion: " + JSON.stringify(m) + ", sound: 'off' }, langs: { sql: { days: {} } } })); 0");
   await cdp('Page.navigate', { url: BASE }); await sleep(300);
@@ -743,7 +744,7 @@ const ent = rows.find((r) => r.edge === '->home' && r.used === 'entrance');
 if (ent) check(`home entrance (skyline, title slam, menu stagger) settles within the 600 ms budget (SANITY under load)`, ent.ms <= 600, `${ent.ms} ms`);
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
 if (BLOCK_STORAGE === false && DATE >= dayIso(0)) { /* storage is exercised by the reload check above */ }
-check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run and the launch-day run are exempt, they run a query; so is any run that plays a pool day, and since B4 every pool day is real)', CASES || (DATE >= dayIso(0) && DATE <= dayIso(9)) || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
+check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run and the launch-day run are exempt, they run a query; so is any run that plays a pool day, and since B4 every pool day is real)', CASES || (DATE >= dayIso(0) && DATE <= dayIso(LASTDAY)) || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
 check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' || '));
 check('no CSP violations', cspv.length === 0, cspv.slice(0, 4).join(' || '));
 check('no request to a foreign origin', foreign.length === 0, foreign.slice(0, 4).join(' '));

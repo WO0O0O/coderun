@@ -487,9 +487,100 @@ const SOURCE_DAYS = [
 
 // ---- S17 (Daniel, 2026-11-30): two cases a day from day 5. Days -2 to 4 were played with five cases and stay as authored. The 15 unplayed cases of the old
 // days 5, 6 and 7 are re-packed: slot 1 EASIER (level 3 or less), slot 2 HARDER (level 4 or 5), the kinds alternate across days. Case ids do not change.
-// Five cases are left over (the old pool had five easy, five middle and five hard; only five are hard). They are authored and checked, but NOT shipped and not
-// on any day: RESERVE waits for hard partners. dev/make-cases.mjs writes their concept tags to tools/reserve-concepts.json so a lesson cannot spoil them.
-const BY_ID = new Map(SOURCE_DAYS.flatMap((d) => d.cases).map((c) => [c.id, c]));
+// Five cases were left over (the old pool had five easy, five middle and five hard; only five are hard); they waited in RESERVE and are scheduled on days 10 to 12 by the spread below.
+// dev/make-cases.mjs still writes the concept tags of any unscheduled case to tools/reserve-concepts.json so a lesson cannot spoil them.
+// ---- Spread (Daniel, 2026-11-30): "just 2 cases per day so you can spread out the backlog we have over more days". The five reserve cases are scheduled on days 10 to 12
+// (easier first, the second case always a higher level) and seven NEW cases (sql-0015-1 to sql-0016-2) carry the pool to day 15 = 2026-12-11. The reserve is empty.
+// New cases use fresh topic tags only: no tag that a published lesson teaches (tools/site-content.mjs), so no lesson date moves.
+const buys = T('buys', [['id', 'INTEGER'], ['customer', 'TEXT'], ['item', 'TEXT']], [
+  [1, 'ada', 'rope'], [2, 'ada', 'torch'], [3, 'ben', 'rope'], [4, 'ben', 'torch'], [5, 'ben', 'drill'], [6, 'cy', 'rope'], [7, 'cy', 'rope'], [8, 'dee', 'torch'],
+  [9, 'dee', 'mask'], [10, 'eli', 'rope'], [11, 'eli', 'torch'], [12, 'eli', 'tape'], [13, 'fay', 'drill'], [14, 'gus', 'rope'], [15, 'gus', 'torch'], [16, 'gus', 'torch']]);
+const calls = T('calls', [['id', 'INTEGER'], ['agent', 'TEXT'], ['priority', 'TEXT'], ['minutes', 'INTEGER']], [
+  [1, 'ann', 'urgent', 10], [2, 'ann', 'normal', 30], [3, 'bob', 'normal', 20], [4, 'bob', 'urgent', 20], [5, 'cy', 'normal', 40], [6, 'cy', 'normal', 10], [7, 'dee', 'urgent', 30], [8, 'dee', 'normal', 20]]);
+const checkins = T('checkins', [['id', 'INTEGER'], ['member', 'TEXT'], ['day', 'TEXT']], [
+  [1, 'ada', '2026-03-01'], [2, 'ben', '2026-03-04'], [3, 'ada', '2026-03-02'], [4, 'cy', '2026-03-03'], [5, 'dee', '2026-03-01'], [6, 'ada', '2026-03-03'], [7, 'ben', '2026-03-02'],
+  [8, 'ben', '2026-03-05'], [9, 'cy', '2026-03-01'], [10, 'ada', '2026-03-05'], [11, 'dee', '2026-02-28'], [12, 'ben', '2026-03-06'], [13, 'ada', '2026-03-06'], [14, 'ben', '2026-03-07'],
+  [15, 'cy', '2026-03-05'], [16, 'dee', '2026-03-02'], [17, 'ben', '2026-03-09']]);
+const supportTickets = T('support_tickets', [['id', 'INTEGER'], ['opened_at', 'TEXT']], [
+  [1, '2026-03-02 09:05'], [2, '2026-03-02 09:50'], [3, '2026-03-03 09:15'], [4, '2026-03-02 10:20'], [5, '2026-03-03 10:45'], [6, '2026-03-04 14:00'],
+  [7, '2026-03-04 16:30'], [8, '2026-03-05 16:59'], [9, '2026-03-05 09:00'], [10, '2026-03-06 17:10'], [11, '2026-03-06 16:05']]);
+const reps = T('reps', [['id', 'INTEGER'], ['name', 'TEXT'], ['region', 'TEXT'], ['sales', 'INTEGER']], [
+  [1, 'ada', 'north', 910], [2, 'ben', 'north', 450], [3, 'cy', 'north', 780], [4, 'dee', 'north', 620], [5, 'eli', 'north', 300], [6, 'fay', 'north', 880],
+  [7, 'gus', 'south', 150], [8, 'hal', 'south', 540], [9, 'ivy', 'south', 700], [10, 'jo', 'south', 260], [11, 'kim', 'south', 820]]);
+const workshops = T('workshops', [['id', 'INTEGER'], ['title', 'TEXT']], [[1, 'pivot tables'], [2, 'dashboards'], [3, 'forecasting'], [4, 'data cleaning'], [5, 'charts']]);
+const seats = T('seats', [['id', 'INTEGER'], ['workshop_id', 'INTEGER'], ['attendee', 'TEXT']], [
+  [1, 1, 'ada'], [2, 1, 'ben'], [3, 1, 'cy'], [4, 2, 'dee'], [5, 2, 'eli'], [6, 4, 'fay']]);
+const quotes = T('quotes', [['id', 'INTEGER'], ['product', 'TEXT'], ['quoted_on', 'TEXT'], ['price', 'INTEGER']], [
+  [1, 'bolt', '2026-03-02', 140], [2, 'nut', '2026-03-01', 50], [3, 'bolt', '2026-03-01', 100], [4, 'washer', '2026-03-02', 80], [5, 'bolt', '2026-03-04', 120],
+  [6, 'nut', '2026-03-03', 70], [7, 'washer', '2026-03-01', 30], [8, 'bolt', '2026-03-03', 90], [9, 'nut', '2026-03-02', 40]]);
+
+const NEW_CASES = [
+  { id: 'sql-0015-1', kind: 'write', level: 4, concepts: ['set-operations', 'intersect', 'except'], title: 'The full kit',
+    question: 'Which customers bought both rope and a torch, but never a drill? Show each such customer once, in a column named customer.',
+    tables: [buys], needAlias: ['customer'],
+    reference: "SELECT customer FROM buys WHERE item = 'rope' INTERSECT SELECT customer FROM buys WHERE item = 'torch' EXCEPT SELECT customer FROM buys WHERE item = 'drill'",
+    alternatives: ["SELECT customer FROM buys GROUP BY customer HAVING SUM(item = 'rope') > 0 AND SUM(item = 'torch') > 0 AND SUM(item = 'drill') = 0",
+      "SELECT customer FROM buys WHERE item IN ('rope', 'torch') AND customer NOT IN (SELECT customer FROM buys WHERE item = 'drill') GROUP BY customer HAVING COUNT(DISTINCT item) = 2",
+      "SELECT customer FROM buys WHERE item = 'rope' EXCEPT SELECT customer FROM buys WHERE item = 'drill' INTERSECT SELECT customer FROM buys WHERE item = 'torch'"],
+    mutants: ["SELECT customer FROM buys WHERE item = 'rope' INTERSECT SELECT customer FROM buys WHERE item = 'torch'",
+      "SELECT customer FROM buys WHERE item = 'rope' UNION SELECT customer FROM buys WHERE item = 'torch' EXCEPT SELECT customer FROM buys WHERE item = 'drill'",
+      "SELECT customer FROM buys WHERE item IN ('rope', 'torch') GROUP BY customer HAVING COUNT(*) = 2",
+      "SELECT customer FROM buys WHERE item = 'rope' INTERSECT SELECT customer FROM buys WHERE item != 'drill'"],
+    expected: { columns: ['customer'], rows: [['ada'], ['eli'], ['gus']] },
+    idea: 'INTERSECT keeps the customers found in both lists (rope and torch), and EXCEPT then removes the ones found in the drill list. Set operations also remove duplicates, so cy (rope twice) and gus (torch twice) appear at most once. Counting rows instead (HAVING COUNT(*) = 2) is the trap: cy bought rope twice and would pass without ever buying a torch. Ben has rope and torch but also a drill, so EXCEPT drops him.' },
+  { id: 'sql-0015-2', kind: 'write', level: 2, concepts: ['conditional-aggregation', 'case', 'avg', 'null-else'], title: 'Urgent minutes',
+    question: 'How long do calls take? Show the average minutes of the urgent calls and the average minutes of all calls, named urgent_avg and all_avg.',
+    tables: [calls], needAlias: ['urgent_avg', 'all_avg'],
+    reference: "SELECT AVG(CASE WHEN priority = 'urgent' THEN minutes END) AS urgent_avg, AVG(minutes) AS all_avg FROM calls",
+    alternatives: ["SELECT (SELECT AVG(minutes) FROM calls WHERE priority = 'urgent') AS urgent_avg, AVG(minutes) AS all_avg FROM calls",
+      "SELECT SUM(CASE WHEN priority = 'urgent' THEN minutes END) * 1.0 / COUNT(CASE WHEN priority = 'urgent' THEN 1 END) AS urgent_avg, AVG(minutes) AS all_avg FROM calls"],
+    mutants: ["SELECT AVG(CASE WHEN priority = 'urgent' THEN minutes ELSE 0 END) AS urgent_avg, AVG(minutes) AS all_avg FROM calls",
+      "SELECT AVG(minutes) AS urgent_avg, AVG(minutes) AS all_avg FROM calls WHERE priority = 'urgent'",
+      "SELECT AVG(minutes) AS urgent_avg, AVG(CASE WHEN priority = 'urgent' THEN minutes END) AS all_avg FROM calls",
+      "SELECT SUM(CASE WHEN priority = 'urgent' THEN minutes END) / COUNT(*) AS urgent_avg, AVG(minutes) AS all_avg FROM calls"],
+    expected: { columns: ['urgent_avg', 'all_avg'], rows: [[20, 22.5]] },
+    idea: 'A CASE with no ELSE gives a missing value for the rows that do not match, and AVG skips missing values, so AVG(CASE WHEN priority = \'urgent\' THEN minutes END) averages only the three urgent calls: (10 + 20 + 30) / 3 = 20. Writing ELSE 0 is the trap: the five other calls then count as zero minutes and drag the average down to 7.5.' },
+  { id: 'sql-0015-3', kind: 'read', level: 4, concepts: ['gaps-and-islands', 'streak', 'window'], title: 'The longest streak',
+    question: 'What is the longest value for ben?',
+    query: "WITH d AS (\n  SELECT member, day,\n         date(day, '-' || ROW_NUMBER() OVER (PARTITION BY member ORDER BY day) || ' days') AS grp\n  FROM checkins\n),\nstreaks AS (\n  SELECT member, grp, COUNT(*) AS n\n  FROM d\n  GROUP BY member, grp\n)\nSELECT member, MAX(n) AS longest\nFROM streaks\nGROUP BY member\nORDER BY member", tables: [checkins],
+    result: { columns: ['member', 'longest'], rows: [['ada', 3], ['ben', 4], ['cy', 1], ['dee', 3]] }, rule: 'find:ben:1', answer: 4, trap: 6,
+    idea: 'Number each member\'s check-in days 1, 2, 3 in date order and subtract that number of days from the date. Days in an unbroken run all land on the same date; a gap makes the date jump to a new group. Ben\'s days are 2, 4, 5, 6, 7 and 9 March: 4 to 7 share one group (4 days), while the 2nd and the 9th stand alone. So the longest streak is 4, not his 6 check-ins in all.' },
+  { id: 'sql-0015-4', kind: 'read', level: 2, concepts: ['group-by-alias', 'having-alias', 'group-by'], title: 'The busy hours',
+    question: 'What is the n value for hour 09?',
+    query: "SELECT strftime('%H', opened_at) AS hour, COUNT(*) AS n\nFROM support_tickets\nWHERE opened_at >= '2026-03-03'\nGROUP BY hour\nHAVING n >= 2\nORDER BY hour", tables: [supportTickets],
+    result: { columns: ['hour', 'n'], rows: [['09', 2], ['16', 3]] }, rule: 'find:09:1', answer: 2, trap: 4,
+    idea: 'SQLite lets GROUP BY and HAVING use the names from the SELECT list (hour and n); other databases may refuse that. The order is: WHERE first drops everything before 3 March (three tickets, two of them from the 09 hour), then GROUP BY hour counts what is left. Hour 09 has 2 tickets from 3 March on (4 over all days, which is the trap), hour 10 has only 1 and is cut by HAVING.' },
+  { id: 'sql-0015-5', kind: 'write', level: 4, concepts: ['ntile', 'window', 'partition', 'quantile'], title: 'The top slice',
+    question: 'Within each region, rank the reps by sales from highest to lowest and cut each region\'s list into four groups of as equal size as possible, with any extra reps going to the earlier groups (6 reps make groups of 2, 2, 1 and 1; 5 reps make 2, 1, 1 and 1). Show the region and name of every rep in the first group of their region.',
+    tables: [reps],
+    reference: 'SELECT region, name FROM (SELECT region, name, NTILE(4) OVER (PARTITION BY region ORDER BY sales DESC) AS q FROM reps) WHERE q = 1',
+    alternatives: ['SELECT region, name FROM (SELECT region, name, ROW_NUMBER() OVER (PARTITION BY region ORDER BY sales DESC) AS rn, COUNT(*) OVER (PARTITION BY region) AS c FROM reps) WHERE rn <= (c + 3) / 4',
+      'SELECT r.region, r.name FROM reps r WHERE (SELECT COUNT(*) FROM reps x WHERE x.region = r.region AND x.sales > r.sales) < (SELECT (COUNT(*) + 3) / 4 FROM reps y WHERE y.region = r.region)'],
+    mutants: ['SELECT region, name FROM (SELECT region, name, NTILE(4) OVER (ORDER BY sales DESC) AS q FROM reps) WHERE q = 1',
+      'SELECT region, name FROM (SELECT region, name, NTILE(4) OVER (PARTITION BY region ORDER BY sales) AS q FROM reps) WHERE q = 1',
+      'SELECT region, name FROM (SELECT region, name, NTILE(4) OVER (PARTITION BY region ORDER BY sales DESC) AS q FROM reps) WHERE q <= 2',
+      'SELECT region, name FROM (SELECT region, name, ROW_NUMBER() OVER (PARTITION BY region ORDER BY sales DESC) AS rn, COUNT(*) OVER (PARTITION BY region) AS c FROM reps) WHERE rn <= c / 4'],
+    expected: { columns: ['region', 'name'], rows: [['north', 'ada'], ['north', 'fay'], ['south', 'kim'], ['south', 'ivy']] },
+    idea: 'NTILE(4) cuts each partition into four groups and hands the extra rows to the earlier groups, so 6 north reps make groups of 2, 2, 1, 1 and 5 south reps make 2, 1, 1, 1: the first group has two reps in both regions. PARTITION BY region cuts each region on its own; without it the 11 reps are cut together (3, 3, 3, 2) and ivy drops out. Taking a quarter by integer division (6 / 4 = 1) would keep only one rep per region.' },
+  { id: 'sql-0016-1', kind: 'write', level: 2, concepts: ['left-join', 'count', 'zero-rows'], title: 'The empty workshops',
+    question: 'Show every workshop with the number of people seated in it, named attendees. A workshop nobody joined must still appear, with 0.',
+    tables: [workshops, seats], needAlias: ['attendees'],
+    reference: 'SELECT w.title, COUNT(s.id) AS attendees FROM workshops w LEFT JOIN seats s ON s.workshop_id = w.id GROUP BY w.id',
+    alternatives: ['SELECT w.title, COUNT(s.id) AS attendees FROM workshops w LEFT JOIN seats s ON s.workshop_id = w.id GROUP BY w.title',
+      'SELECT w.title, (SELECT COUNT(*) FROM seats s WHERE s.workshop_id = w.id) AS attendees FROM workshops w'],
+    mutants: ['SELECT w.title, COUNT(s.id) AS attendees FROM workshops w JOIN seats s ON s.workshop_id = w.id GROUP BY w.id',
+      'SELECT w.title, COUNT(*) AS attendees FROM workshops w LEFT JOIN seats s ON s.workshop_id = w.id GROUP BY w.id',
+      'SELECT w.title, COUNT(s.id) AS attendees FROM workshops w LEFT JOIN seats s ON s.workshop_id = w.id WHERE s.attendee IS NOT NULL GROUP BY w.id'],
+    expected: { columns: ['title', 'attendees'], rows: [['pivot tables', 3], ['dashboards', 2], ['forecasting', 0], ['data cleaning', 1], ['charts', 0]] },
+    idea: 'A LEFT JOIN keeps every workshop, matched or not. For a workshop with no seats the seat columns are missing, and COUNT(s.id) skips missing values, so it gives 0. COUNT(*) is the trap: it counts the single joined row, so empty workshops show 1. An inner JOIN, or a WHERE on the seat side, throws the empty workshops away entirely.' },
+  { id: 'sql-0016-2', kind: 'read', level: 5, concepts: ['last-value', 'window', 'default-frame', 'partition'], title: 'The last price',
+    question: 'What is the gap value for bolt?',
+    query: 'WITH q AS (\n  SELECT product, price,\n         LAST_VALUE(price) OVER (PARTITION BY product ORDER BY quoted_on) AS last_default,\n         LAST_VALUE(price) OVER (PARTITION BY product ORDER BY quoted_on\n                                 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS last_full\n  FROM quotes\n)\nSELECT product, SUM(last_full - last_default) AS gap\nFROM q\nGROUP BY product\nORDER BY product', tables: [quotes],
+    result: { columns: ['product', 'gap'], rows: [['bolt', 30], ['nut', 50], ['washer', 50]] }, rule: 'find:bolt:1', answer: 30, trap: 0,
+    idea: 'With ORDER BY and no frame, a window runs from the first row up to the current row, so LAST_VALUE returns the current row\'s own price. With the full frame it returns the true last price. Bolt\'s prices by date are 100, 140, 90, 120: last_full is 120 on every row, last_default is the row\'s own price, and the differences are 20, -20, 30 and 0, which add up to 30. Assuming both columns hold the same value would give 0.' },
+];
+
+const BY_ID = new Map([...SOURCE_DAYS.flatMap((d) => d.cases), ...NEW_CASES].map((c) => [c.id, c]));
 const caseOf = (id) => { const c = BY_ID.get(id); if (!c) throw new Error('no such case ' + id); return c; };
 const REPACK = [
   { day: 5, flavour: 'Every night leaves a gap. Find it.', ids: ['sql-0013-1', 'sql-0012-5'] },
@@ -498,5 +589,13 @@ const REPACK = [
   { day: 8, flavour: 'Who came back? Follow the crew to the next night.', ids: ['sql-0014-3', 'sql-0013-5'] },
   { day: 9, flavour: 'Clocks drift. Midnight is a matter of opinion.', ids: ['sql-0012-4', 'sql-0014-5'] },
 ];
-export const DAYS = [...SOURCE_DAYS.filter((d) => d.day < 5), ...REPACK.map((r) => ({ day: r.day, flavour: r.flavour, cases: r.ids.map(caseOf) }))];
-export const RESERVE = ['sql-0012-1', 'sql-0013-2', 'sql-0012-3', 'sql-0013-3', 'sql-0014-2'].map(caseOf);
+const SPREAD = [
+  { day: 10, flavour: 'Names slip, bands blur. Draw the line with care.', ids: ['sql-0012-1', 'sql-0014-2'] },
+  { day: 11, flavour: 'Two ledgers, one total. Check the books twice.', ids: ['sql-0013-2', 'sql-0013-3'] },
+  { day: 12, flavour: 'The middle is not always where you left it.', ids: ['sql-0012-3', 'sql-0015-1'] },
+  { day: 13, flavour: 'Streaks end quietly. Count the days that held.', ids: ['sql-0015-2', 'sql-0015-3'] },
+  { day: 14, flavour: 'Same hour, different day. Cut the list in four.', ids: ['sql-0015-4', 'sql-0015-5'] },
+  { day: 15, flavour: 'Empty rooms still count. So does the last word.', ids: ['sql-0016-1', 'sql-0016-2'] },
+];
+export const DAYS = [...SOURCE_DAYS.filter((d) => d.day < 5), ...[...REPACK, ...SPREAD].map((r) => ({ day: r.day, flavour: r.flavour, cases: r.ids.map(caseOf) }))];
+export const RESERVE = []; // empty since the spread: all five old reserve cases are on days 10 to 12. The lesson guard and tools/reserve-concepts.json stay for the next overflow.

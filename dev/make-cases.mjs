@@ -1,4 +1,4 @@
-// Writes the real days (days -2 to 4 with five cases, days 5 to 9 with two, S17) into data/puzzles.json from dev/cases-source.mjs. Every query is run on TWO SQLite
+// Writes the real days (days -2 to 4 with five cases, days 5 to 15 with two, S17) into data/puzzles.json from dev/cases-source.mjs. Every query is run on TWO SQLite
 // builds (sql.js and node:sqlite). The file is written only if the engines agree with each other AND with the hand-derived values in the source,
 // alternatives pass, mutants fail, and READ answers follow their rule. Placeholder days are created for the other days of day -2 to 7 (10 days, S9: 5 cases x 10 days).
 // Usage: node dev/make-cases.mjs   (dev only, not shipped). All data is made up.
