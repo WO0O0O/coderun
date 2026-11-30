@@ -54,7 +54,7 @@
 .rv-list li.hit .rv-st{background:var(--hue);color:var(--black);border-color:var(--hue)}
 .rv-list .rv-t{font-weight:700;font-size:19px}
 .rv-list .rv-i{font-size:17px;color:var(--w70)}
-.rv-list .rv-m{font-family:var(--f-mono);font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere;grid-column:2}
+.rv-list .rv-m{font-family:var(--f-mono);font-size:16px;white-space:pre-wrap;overflow-wrap:break-word;grid-column:2;min-width:0;max-width:100%}
 
 /* ---- result splash: one per answered case ---- */
 .splash{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:25}
@@ -81,6 +81,9 @@
 }
 @media (max-width:700px){
   .pz-box,.rv-box,.pz-tbl{padding:10px 12px}
+  .rv-list li{grid-template-columns:minmax(0,1fr);padding:10px 12px}
+  .rv-list .rv-st{grid-row:auto;justify-self:start}
+  .rv-list .rv-m{grid-column:1;font-size:14px}
   .pz-q{font-size:20px}
   .pz-t th,.pz-t td{padding:2px 5px}
   .sp-in{padding:10px 30px 6px}
