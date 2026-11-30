@@ -22,7 +22,7 @@ const HANG_MOTION = !!arg('hang-motion', false), BREAK_BOOT = !!arg('break-boot'
 const HISTORY = !!arg('history', false); // seed localStorage with earlier plays (backlog day -2 played from the archive, -1 left open, days 0 and 1 played on their own day)
 const BLOCK_STORAGE = !!arg('block-storage', false), BLOCK_DATA = !!arg('block-data', false), CASES = !!arg('cases', false), DATE = arg('date', dayIso(arg('cases', false) ? 1 : 2)), SHOTS = arg('shots', ''), THROTTLE = Number(arg('throttle', 1));
 const LASTDAY = Math.max(...DAYS.map((d) => d.day)); // last authored pool day (15 since the spread)
-const DAYN = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].find((n) => dayIso(n) === DATE) || 0; // authored pool day played by --cases (0 when the date is another day)
+const DAYN = DAYS.map((d) => d.day).filter((n) => n >= 2).find((n) => dayIso(n) === DATE) || 0; // authored pool day played by --cases (0 when the date is another day)
 const TAG = arg('tag', `${W}x${H}-${MODE}${DATE !== dayIso(2) ? '-' + DATE : ''}${HISTORY ? '-hist' : ''}${BLOCK_MOTION ? '-nomotion' : ''}${STUB ? '-stub' + STUB : ''}${BLOCK_FONTS ? '-nofonts' : ''}${BLOCK_STORAGE ? '-nostorage' : ''}${HANG_MOTION ? '-hangmotion' : ''}${BREAK_BOOT ? '-breakboot' : ''}`);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -745,7 +745,8 @@ if (ent) check(`home entrance (skyline, title slam, menu stagger) settles within
 rows.forEach((r) => { check(`transition ${r.edge} (${r.used}) within ${r.budget} ms`, r.ok, r.ms + ' ms'); check(`transition ${r.edge}: at most one flash`, r.flashes <= 1, String(r.flashes)); if (MODE === 'calm' || PRM) check(`transition ${r.edge}: no flash in Calm`, r.flashes === 0, String(r.flashes)); });
 if (BLOCK_STORAGE === false && DATE >= dayIso(0)) { /* storage is exercised by the reload check above */ }
 check('the SQL engine and its worker are not requested by the shell (lazy: only when a query runs; the cases run and the launch-day run are exempt, they run a query; so is any run that plays a pool day, and since B4 every pool day is real)', CASES || (DATE >= dayIso(0) && DATE <= dayIso(LASTDAY)) || engineReq.length === 0, engineReq.slice(0, 3).join(' '));
-check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' || '));
+check('the authored pool still ends on day 15 (LASTDAY === 15; losing or adding a day fails here until this pin is changed on purpose)', LASTDAY === 15, 'LASTDAY ' + LASTDAY);
+check('no console errors',consoleErrors.length === 0, consoleErrors.slice(0, 4).join(' || '));
 check('no CSP violations', cspv.length === 0, cspv.slice(0, 4).join(' || '));
 check('no request to a foreign origin', foreign.length === 0, foreign.slice(0, 4).join(' '));
 if (fatal) check('run completed', false, String(fatal.message || fatal));

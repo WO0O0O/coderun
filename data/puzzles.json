@@ -6210,7 +6210,10 @@
     "concepts": [
      "gaps-and-islands",
      "streak",
-     "window"
+     "window",
+     "row-number",
+     "cte",
+     "dates"
     ],
     "title": "The longest streak",
     "question": "What is the longest value for ben?",
@@ -6259,61 +6262,31 @@
        ],
        [
         6,
-        "ada",
-        "2026-03-03"
+        "ben",
+        "2026-03-02"
        ],
        [
         7,
         "ben",
-        "2026-03-02"
+        "2026-03-05"
        ],
        [
         8,
-        "ben",
-        "2026-03-05"
+        "dee",
+        "2026-03-02"
        ],
        [
         9,
-        "cy",
-        "2026-03-01"
-       ],
-       [
-        10,
-        "ada",
-        "2026-03-05"
-       ],
-       [
-        11,
-        "dee",
-        "2026-02-28"
-       ],
-       [
-        12,
         "ben",
         "2026-03-06"
        ],
        [
-        13,
-        "ada",
-        "2026-03-06"
-       ],
-       [
-        14,
+        10,
         "ben",
         "2026-03-07"
        ],
        [
-        15,
-        "cy",
-        "2026-03-05"
-       ],
-       [
-        16,
-        "dee",
-        "2026-03-02"
-       ],
-       [
-        17,
+        11,
         "ben",
         "2026-03-09"
        ]
@@ -6333,7 +6306,7 @@
       "rows": [
        [
         "ada",
-        3
+        2
        ],
        [
         "ben",
@@ -6345,7 +6318,7 @@
        ],
        [
         "dee",
-        3
+        2
        ]
       ]
      }
@@ -6758,7 +6731,9 @@
      "last-value",
      "window",
      "default-frame",
-     "partition"
+     "partition",
+     "cte",
+     "frame"
     ],
     "title": "The last price",
     "question": "What is the gap value for bolt?",

@@ -44,6 +44,13 @@ export const CONCEPT_KEYWORDS = {
   'not-in': /\bNOT IN\b/i,
   rank: /\bRANK\b/i,
   'dense-rank': /dense_rank/i,
+  'last-value': /last_value|first_value/i,
+  ntile: /\bNTILE\b/i,
+  'gaps-and-islands': /gaps?[- ]and[- ]islands?/i,
+  'set-operations': /\bINTERSECT\b|\bEXCEPT\b/i,
+  intersect: /\bINTERSECT\b/i,
+  except: /\bEXCEPT\b/i,
+  'conditional-aggregation': /conditional aggregat/i,
   julianday: /julianday/i,
   null: /\bNULL\b|IS NOT NULL|IS NULL/i, // NULL logic is used on days 1, 3, 4 and 7
   dates: /strftime|\bBETWEEN\b|[Mm]onth-end|[Ee]nd date|[Ee]xclusive end|[Ii]nclusive end/, // case-sensitive on purpose: the English word "between" is not the operator // range ends (day 2) and month buckets (day 5); plain day differences are the julianday tag
@@ -109,7 +116,7 @@ const SEL = 'https://www.sqlite.org/lang_select.html';
 
 export const LESSONS = [
   {
-    slug: 'rank-vs-dense-rank', day: 9, concepts: ['rank', 'dense-rank', 'row-number', 'ties', 'cte'], // ROW_NUMBER is used on days 4 and 6, ties on 3, 7 and 8, CTE on 2, 4, 8 and 9 (S17 day map)
+    slug: 'rank-vs-dense-rank', day: 15, concepts: ['rank', 'dense-rank', 'row-number', 'ties', 'cte'], // ROW_NUMBER is used on days 4, 6 and 13, ties on 3, 7 and 8, CTE on 2, 4, 8, 9, 13 and 15 (S17 day map, then the honest tags of days 13 and 15)
     title: 'RANK vs DENSE_RANK vs ROW_NUMBER in SQL',
     summary: 'RANK leaves gaps after a tie, DENSE_RANK does not, ROW_NUMBER never ties. A worked example on a small table, and which one to use for the Nth place.',
     body: `<p><strong>RANK</strong> and <strong>DENSE_RANK</strong> are SQL window functions that number rows in a sorted order and give tied rows the same number. They differ in what happens after a tie: RANK skips numbers, DENSE_RANK does not. <strong>ROW_NUMBER</strong> never gives two rows the same number.</p>

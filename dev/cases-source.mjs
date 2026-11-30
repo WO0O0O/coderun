@@ -491,16 +491,15 @@ const SOURCE_DAYS = [
 // dev/make-cases.mjs still writes the concept tags of any unscheduled case to tools/reserve-concepts.json so a lesson cannot spoil them.
 // ---- Spread (Daniel, 2026-11-30): "just 2 cases per day so you can spread out the backlog we have over more days". The five reserve cases are scheduled on days 10 to 12
 // (easier first, the second case always a higher level) and seven NEW cases (sql-0015-1 to sql-0016-2) carry the pool to day 15 = 2026-12-11. The reserve is empty.
-// New cases use fresh topic tags only: no tag that a published lesson teaches (tools/site-content.mjs), so no lesson date moves.
+// Tags are honest: sql-0015-3 (day 13) uses ROW_NUMBER, a WITH query and date arithmetic, sql-0016-2 (day 15) a WITH query and a ROWS BETWEEN frame, so they carry those tags and the build guard dates the lessons teaching them after day 15 (tools/site-content.mjs). The other five use topics no lesson teaches.
 const buys = T('buys', [['id', 'INTEGER'], ['customer', 'TEXT'], ['item', 'TEXT']], [
   [1, 'ada', 'rope'], [2, 'ada', 'torch'], [3, 'ben', 'rope'], [4, 'ben', 'torch'], [5, 'ben', 'drill'], [6, 'cy', 'rope'], [7, 'cy', 'rope'], [8, 'dee', 'torch'],
   [9, 'dee', 'mask'], [10, 'eli', 'rope'], [11, 'eli', 'torch'], [12, 'eli', 'tape'], [13, 'fay', 'drill'], [14, 'gus', 'rope'], [15, 'gus', 'torch'], [16, 'gus', 'torch']]);
 const calls = T('calls', [['id', 'INTEGER'], ['agent', 'TEXT'], ['priority', 'TEXT'], ['minutes', 'INTEGER']], [
   [1, 'ann', 'urgent', 10], [2, 'ann', 'normal', 30], [3, 'bob', 'normal', 20], [4, 'bob', 'urgent', 20], [5, 'cy', 'normal', 40], [6, 'cy', 'normal', 10], [7, 'dee', 'urgent', 30], [8, 'dee', 'normal', 20]]);
 const checkins = T('checkins', [['id', 'INTEGER'], ['member', 'TEXT'], ['day', 'TEXT']], [
-  [1, 'ada', '2026-03-01'], [2, 'ben', '2026-03-04'], [3, 'ada', '2026-03-02'], [4, 'cy', '2026-03-03'], [5, 'dee', '2026-03-01'], [6, 'ada', '2026-03-03'], [7, 'ben', '2026-03-02'],
-  [8, 'ben', '2026-03-05'], [9, 'cy', '2026-03-01'], [10, 'ada', '2026-03-05'], [11, 'dee', '2026-02-28'], [12, 'ben', '2026-03-06'], [13, 'ada', '2026-03-06'], [14, 'ben', '2026-03-07'],
-  [15, 'cy', '2026-03-05'], [16, 'dee', '2026-03-02'], [17, 'ben', '2026-03-09']]);
+  [1, 'ada', '2026-03-01'], [2, 'ben', '2026-03-04'], [3, 'ada', '2026-03-02'], [4, 'cy', '2026-03-03'], [5, 'dee', '2026-03-01'], [6, 'ben', '2026-03-02'],
+  [7, 'ben', '2026-03-05'], [8, 'dee', '2026-03-02'], [9, 'ben', '2026-03-06'], [10, 'ben', '2026-03-07'], [11, 'ben', '2026-03-09']]);
 const supportTickets = T('support_tickets', [['id', 'INTEGER'], ['opened_at', 'TEXT']], [
   [1, '2026-03-02 09:05'], [2, '2026-03-02 09:50'], [3, '2026-03-03 09:15'], [4, '2026-03-02 10:20'], [5, '2026-03-03 10:45'], [6, '2026-03-04 14:00'],
   [7, '2026-03-04 16:30'], [8, '2026-03-05 16:59'], [9, '2026-03-05 09:00'], [10, '2026-03-06 17:10'], [11, '2026-03-06 16:05']]);
@@ -540,10 +539,10 @@ const NEW_CASES = [
       "SELECT SUM(CASE WHEN priority = 'urgent' THEN minutes END) / COUNT(*) AS urgent_avg, AVG(minutes) AS all_avg FROM calls"],
     expected: { columns: ['urgent_avg', 'all_avg'], rows: [[20, 22.5]] },
     idea: 'A CASE with no ELSE gives a missing value for the rows that do not match, and AVG skips missing values, so AVG(CASE WHEN priority = \'urgent\' THEN minutes END) averages only the three urgent calls: (10 + 20 + 30) / 3 = 20. Writing ELSE 0 is the trap: the five other calls then count as zero minutes and drag the average down to 7.5.' },
-  { id: 'sql-0015-3', kind: 'read', level: 4, concepts: ['gaps-and-islands', 'streak', 'window'], title: 'The longest streak',
+  { id: 'sql-0015-3', kind: 'read', level: 4, concepts: ['gaps-and-islands', 'streak', 'window', 'row-number', 'cte', 'dates'], title: 'The longest streak',
     question: 'What is the longest value for ben?',
     query: "WITH d AS (\n  SELECT member, day,\n         date(day, '-' || ROW_NUMBER() OVER (PARTITION BY member ORDER BY day) || ' days') AS grp\n  FROM checkins\n),\nstreaks AS (\n  SELECT member, grp, COUNT(*) AS n\n  FROM d\n  GROUP BY member, grp\n)\nSELECT member, MAX(n) AS longest\nFROM streaks\nGROUP BY member\nORDER BY member", tables: [checkins],
-    result: { columns: ['member', 'longest'], rows: [['ada', 3], ['ben', 4], ['cy', 1], ['dee', 3]] }, rule: 'find:ben:1', answer: 4, trap: 6,
+    result: { columns: ['member', 'longest'], rows: [['ada', 2], ['ben', 4], ['cy', 1], ['dee', 2]] }, rule: 'find:ben:1', answer: 4, trap: 6,
     idea: 'Number each member\'s check-in days 1, 2, 3 in date order and subtract that number of days from the date. Days in an unbroken run all land on the same date; a gap makes the date jump to a new group. Ben\'s days are 2, 4, 5, 6, 7 and 9 March: 4 to 7 share one group (4 days), while the 2nd and the 9th stand alone. So the longest streak is 4, not his 6 check-ins in all.' },
   { id: 'sql-0015-4', kind: 'read', level: 2, concepts: ['group-by-alias', 'having-alias', 'group-by'], title: 'The busy hours',
     question: 'What is the n value for hour 09?',
@@ -573,7 +572,7 @@ const NEW_CASES = [
       'SELECT w.title, COUNT(s.id) AS attendees FROM workshops w LEFT JOIN seats s ON s.workshop_id = w.id WHERE s.attendee IS NOT NULL GROUP BY w.id'],
     expected: { columns: ['title', 'attendees'], rows: [['pivot tables', 3], ['dashboards', 2], ['forecasting', 0], ['data cleaning', 1], ['charts', 0]] },
     idea: 'A LEFT JOIN keeps every workshop, matched or not. For a workshop with no seats the seat columns are missing, and COUNT(s.id) skips missing values, so it gives 0. COUNT(*) is the trap: it counts the single joined row, so empty workshops show 1. An inner JOIN, or a WHERE on the seat side, throws the empty workshops away entirely.' },
-  { id: 'sql-0016-2', kind: 'read', level: 5, concepts: ['last-value', 'window', 'default-frame', 'partition'], title: 'The last price',
+  { id: 'sql-0016-2', kind: 'read', level: 5, concepts: ['last-value', 'window', 'default-frame', 'partition', 'cte', 'frame'], title: 'The last price',
     question: 'What is the gap value for bolt?',
     query: 'WITH q AS (\n  SELECT product, price,\n         LAST_VALUE(price) OVER (PARTITION BY product ORDER BY quoted_on) AS last_default,\n         LAST_VALUE(price) OVER (PARTITION BY product ORDER BY quoted_on\n                                 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS last_full\n  FROM quotes\n)\nSELECT product, SUM(last_full - last_default) AS gap\nFROM q\nGROUP BY product\nORDER BY product', tables: [quotes],
     result: { columns: ['product', 'gap'], rows: [['bolt', 30], ['nut', 50], ['washer', 50]] }, rule: 'find:bolt:1', answer: 30, trap: 0,
