@@ -83,7 +83,8 @@
   .pz-box,.rv-box,.pz-tbl{padding:10px 12px}
   .rv-list li{grid-template-columns:minmax(0,1fr);padding:10px 12px}
   .rv-list .rv-st{grid-row:auto;justify-self:start}
-  .rv-list .rv-m{grid-column:1;font-size:14px}
+  .rv-list .rv-m{grid-column:1}
+  .rv-list .rv-m,.pz-code{white-space:break-spaces}
   .pz-q{font-size:20px}
   .pz-t th,.pz-t td{padding:2px 5px}
   .sp-in{padding:10px 30px 6px}
