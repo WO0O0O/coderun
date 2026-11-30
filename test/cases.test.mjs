@@ -96,11 +96,12 @@ test('spread: days 10 to 15 hold exactly these ids, two a day, the second case h
   for (const [dn, ids] of Object.entries(NEW_DAYS)) assert.deepEqual(DAYS.find((x) => x.day === Number(dn)).cases.map((c) => c.id), ids, 'day ' + dn + ' untouched');
 });
 
-test('spread: the seven new cases use fresh topic tags (no tag a published lesson teaches) and the planned topics', () => {
+test('spread: the seven new cases carry the planned topics and tag honestly (day 13 and day 15 name the lesson topics they use)', () => {
   const NEW = ['sql-0015-1', 'sql-0015-2', 'sql-0015-3', 'sql-0015-4', 'sql-0015-5', 'sql-0016-1', 'sql-0016-2'].map((id) => ALL.find((c) => c.id === id));
   assert.ok(NEW.every(Boolean), 'all seven exist');
-  const lessonTags = new Set(['rank', 'dense-rank', 'row-number', 'ties', 'cte', 'julianday', 'days-between', 'alias', 'arithmetic', 'integer-division', 'coalesce', 'null', 'not-in', 'not-exists', 'anti-join', 'fan-out', 'dates', 'lag', 'frame', 'running-total', 'cohort', 'sessionization']);
-  for (const c of NEW) for (const k of c.concepts) assert.ok(!lessonTags.has(k), c.id + ' uses the lesson-embargoed tag ' + k);
+  const has = (id, ...tags) => tags.forEach((k) => assert.ok(NEW.find((c) => c.id === id).concepts.includes(k), id + ' is tagged ' + k));
+  has('sql-0015-3', 'row-number', 'cte', 'dates'); // ROW_NUMBER, a WITH query, date(day, '-N days') arithmetic
+  has('sql-0016-2', 'cte', 'frame'); // a WITH query and an explicit ROWS BETWEEN frame
   const topics = ['set-operations', 'conditional-aggregation', 'gaps-and-islands', 'group-by-alias', 'ntile', 'left-join', 'last-value'];
   topics.forEach((t, i) => assert.ok(NEW[i].concepts.includes(t), NEW[i].id + ' carries ' + t));
   for (const c of NEW) assert.ok(c.title.length >= 5 && !/sql/i.test(c.title + c.question), c.id + ' is language-neutral');
