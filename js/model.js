@@ -115,6 +115,13 @@ export function buildResult(entry) {
   return { score: entry.score, total: entry.results.length, results: entry.results.slice() };
 }
 
+// Stored days whose result count matches the day's case count (sizeOf(n) is null while the size is unknown). A tampered or stale entry is skipped, never deleted.
+export function validDays(days, sizeOf) {
+  const out = {};
+  for (const k of Object.keys(days || {})) { const z = sizeOf(Number(k)); const e = days[k]; if (e && Array.isArray(e.results) && (z === null || z === e.results.length)) out[k] = e; }
+  return out;
+}
+
 // Streak from the stored days: consecutive day numbers played on their own day, not archive plays.
 // Current streak counts back from today if today is played, else from yesterday (a streak is alive until midnight).
 export function streakInfo(days, today) {

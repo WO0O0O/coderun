@@ -3,7 +3,7 @@
 import { shareLine } from '../engine/share.mjs';
 import { createRouter, SCREENS } from './router.js';
 import { createStore } from './store.js';
-import { langLabel, buildResult, streakInfo, dayNumberOf, puzzleFor, validDay, nowMs, puzzleNumber, archiveDays, lastDayOf } from './model.js';
+import { langLabel, buildResult, streakInfo, dayNumberOf, puzzleFor, validDay, nowMs, puzzleNumber, archiveDays, lastDayOf, validDays } from './model.js';
 import { createSqlClient } from './sqlclient.js';
 import { newRun, answerCase, noteRun, canRun, isDone, skipCase, entryFrom, judgeSubmit, checkRead, splashFor, createPhase, createPeakBuild } from './play.js';
 import { weakSignals, judgeFrames, resolveMode, sampleFrames } from './quality.js';
@@ -68,7 +68,8 @@ function openDay(n) {
   S.view = { dayN: n, arch: n !== S.today, day, entry, res: null, run: newRun(results, sizeOfDay(n) || 2) };
   S.running = false;
 }
-const streakNow = () => streakInfo(store.days(), S.today);
+const daysOk = () => validDays(store.days(), sizeOfDay);
+const streakNow = () => streakInfo(daysOk(), S.today);
 
 // Briefing warm-up: the briefing (s-dash) is built into its hidden screen before the click, at idle after load and on hover or focus of Play today, so the
 // first move off home does not pay for the build (the cold first build cost one 60 to 90 ms frame at 4x CPU throttle). Keyed by everything fillDash reads.
@@ -94,12 +95,12 @@ function prep(to) {
   else if (to === 'reveal') fillReveal(doc, S.view);
   else if (to === 'share') {
     const v = S.view;
-    fillShare(doc, { res: v.res, arch: v.arch, streak: streakNow(), today: S.today, dayN: v.dayN, days: store.days(), text: shareLine(puzzleNumber(v.dayN), v.res.results, langLabel(v.day.lang)) });
+    fillShare(doc, { res: v.res, arch: v.arch, streak: streakNow(), today: S.today, dayN: v.dayN, days: daysOk(), text: shareLine(puzzleNumber(v.dayN), v.res.results, langLabel(v.day.lang)) });
   } else if (to === 'arch') {
     const list = archiveDays(S.today, S.last);
     // past the last published day there is no "today" cell: nothing is selected until the player picks a day
     if (list.indexOf(S.archSel) < 0) S.archSel = list.length && S.today <= S.last ? list[list.length - 1] : null;
-    fillArch(doc, { today: S.today, last: S.last, days: store.days(), sel: S.archSel });
+    fillArch(doc, { today: S.today, last: S.last, days: daysOk(), sel: S.archSel });
   } else if (to === 'set') fillSettings(doc, { mode: S.mode, pref: S.pref, persistent: store.persistent });
 }
 
@@ -313,7 +314,7 @@ doc.addEventListener('click', (e) => {
   if (t.id === 'pzSkipYes') { skipNow(); return; }
   if (t.dataset.day) {
     S.archSel = Number(t.dataset.day);
-    fillArch(doc, { today: S.today, last: S.last, days: store.days(), sel: S.archSel });
+    fillArch(doc, { today: S.today, last: S.last, days: daysOk(), sel: S.archSel });
     const nt = $('[data-day="' + S.archSel + '"]');
     if (nt) { nt.focus(); if (S.motion) S.motion.pop(nt); }
     return;

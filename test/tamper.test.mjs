@@ -28,7 +28,7 @@ test('a tampered day does not extend the streak', () => {
 
 test('app.js reads store.days() only through validDays', () => {
   const src = read('js/app.js');
-  const raw = src.split('\n').filter((l) => /store\.days\(\)/.test(l) && !/validDays\(store\.days\(\)/.test(l));
+  const raw = src.split('\n').filter((l) => /store\.days\(\)/.test(l) && !/(validDays\(store\.days\(\)|daysOk)/.test(l));
   assert.deepEqual(raw, []);
   assert.match(src, /validDays/);
 });

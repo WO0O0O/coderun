@@ -18,7 +18,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" v
 <text x="120" y="250" class="a" font-size="190" fill="#fff">QUIPU</text>
 <rect x="120" y="280" width="460" height="10" fill="#8B5CFF"/>
 <text x="120" y="360" class="b" font-size="46" font-weight="700" fill="#fff">The daily SQL game</text>
-<text x="120" y="418" class="b" font-size="34" fill="#cfcfcf">Five cases a day.</text>
+<text x="120" y="418" class="b" font-size="34" fill="#cfcfcf">Two cases a day.</text>
 <text x="120" y="462" class="b" font-size="34" fill="#cfcfcf">Steal the right rows.</text>
 <text x="120" y="560" class="b" font-size="28" fill="#8B5CFF" font-weight="700">For data analysts, scientists and engineers</text>
 <text x="700" y="278" class="b" font-size="22" fill="#cfcfcf" letter-spacing="2">SELECT guest, days * fee AS total</text>
